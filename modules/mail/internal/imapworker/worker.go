@@ -355,6 +355,23 @@ func (m *Manager) ingestMessage(ctx context.Context, acc *Account, uid int64, ra
 	if len(inReplyToList) > 0 {
 		inReplyTo = inReplyToList[0]
 	}
+	referencesList, _ := hdr.MsgIDList("References")
+	referencesHdr := sdk.CleanUTF8(strings.Join(referencesList, " "))
+	headersMetaMap := map[string]string{}
+	for _, kv := range [][2]string{
+		{"x_spam_flag", "X-Spam-Flag"},
+		{"x_spam_status", "X-Spam-Status"},
+		{"auto_submitted", "Auto-Submitted"},
+		{"precedence", "Precedence"},
+		{"list_id", "List-Id"},
+		{"list_unsubscribe", "List-Unsubscribe"},
+		{"x_auto_response_suppress", "X-Auto-Response-Suppress"},
+	} {
+		if v := strings.TrimSpace(sdk.CleanUTF8(hdr.Get(kv[1]))); v != "" {
+			headersMetaMap[kv[0]] = sdk.TruncateRunes(v, 512)
+		}
+	}
+	headersMetaRaw, _ := json.Marshal(headersMetaMap)
 
 	var fromAddr, fromName string
 	if fromList, err := hdr.AddressList("From"); err == nil && len(fromList) > 0 {
@@ -482,18 +499,18 @@ func (m *Manager) ingestMessage(ctx context.Context, acc *Account, uid int64, ra
 	defer tx.Rollback(ctx)
 	tag, err := tx.Exec(ctx, `
 		INSERT INTO mail_messages (
-			id, account_id, folder, imap_uid, message_id_hdr, in_reply_to, thread_key,
+			id, account_id, folder, imap_uid, message_id_hdr, in_reply_to, references_hdr, headers_meta, thread_key,
 			from_addr, from_name, to_addrs, to_addrs_text, cc_addrs,
 			subject, snippet, body_plain, body_html,
 			is_read, is_starred, is_archived, is_spam, labels, has_attachments, raw_blob_sha, received_at,uidvalidity,backfill,auth_spf,auth_dkim,auth_dmarc
 		) VALUES (
-			$1, $2, 'INBOX', $3, $4, $5, $6,
-			$7, $8, $9, $10, $11,
-			$12, $13, $14, $15,
-			$16, $17, $18, $19, $20, $21, $22,$23,$24,$25,$26,$27,$28
+			$1, $2, 'INBOX', $3, $4, $5, $6, $7, $8,
+			$9, $10, $11, $12, $13,
+			$14, $15, $16, $17,
+			$18, $19, $20, $21, $22, $23, $24, $25,$26,$27,$28,$29,$30
 		) ON CONFLICT (account_id, folder,uidvalidity, imap_uid) DO NOTHING
 	`,
-		id, acc.ID, uid, msgIDHdr, inReplyTo, threadKey,
+		id, acc.ID, uid, msgIDHdr, inReplyTo, referencesHdr, headersMetaRaw, threadKey,
 		fromAddr, fromName, toAddrs, strings.Join(toAddrs, " "), ccAddrs,
 		subject, snippet, plain, sanitizedHTML,
 		isRead, isStarred, outcome.Archive, outcome.MarkSpam, labels, len(attachments) > 0, sha, date, acc.UIDValidity, backfill, auth.SPF, auth.DKIM, auth.DMARC,

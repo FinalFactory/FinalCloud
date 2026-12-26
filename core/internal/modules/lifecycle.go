@@ -61,6 +61,8 @@ func allowedUserEnvKeys(moduleID string) map[string]bool {
 		return map[string]bool{"TAILSCALE_AUTH_KEY": true}
 	case "core.finance":
 		return map[string]bool{"OLLAMA_URL": true, "OLLAMA_MODEL": true, "FINANCE_SYNC_INTERVAL_HOURS": true, "FINANCE_OLLAMA_ENABLED": true}
+	case "core.desk":
+		return map[string]bool{"OLLAMA_URL": true, "OLLAMA_MODEL": true, "OPENAI_BASE_URL": true, "LLM_API_KEY": true, "DESK_DISCORD_TOKEN": true}
 	case "core.calendar", "core.accounting":
 		return map[string]bool{}
 	default:
@@ -151,7 +153,7 @@ func (m *Manager) buildModuleEnv(rec *ModuleRecord, userEnv map[string]string) (
 		envMap["DATABASE_URL"] = opts.DatabaseURL
 	}
 
-	if rec.ID == "core.llm-sorter" || rec.ID == "core.finance" {
+	if rec.ID == "core.llm-sorter" || rec.ID == "core.finance" || rec.ID == "core.desk" {
 		envMap["OLLAMA_URL"] = firstNonEmpty(opts.DefaultOllamaURL, "http://host.docker.internal:11434")
 		envMap["OLLAMA_MODEL"] = firstNonEmpty(opts.DefaultOllamaModel, "qwen3.5:4b")
 	}
@@ -165,6 +167,16 @@ func (m *Manager) buildModuleEnv(rec *ModuleRecord, userEnv map[string]string) (
 		} else {
 			envMap["MAIL_INITIAL_SYNC_DAYS"] = "30"
 		}
+	case "core.desk":
+		if opts.MasterKeyHex != "" {
+			envMap["HOMECORE_MASTER_KEY"] = opts.MasterKeyHex
+		}
+		if opts.InternalSecret != "" {
+			envMap["HOMECORE_INTERNAL_SECRET"] = opts.InternalSecret
+		}
+		envMap["MAIL_URL"] = "http://mail:8081"
+		envMap["DESK_DATA_DIR"] = "/data/desk"
+		envMap["OPENAI_BASE_URL"] = "https://api.openai.com"
 	case "core.llm-sorter", "core.accounting":
 		if opts.InternalSecret != "" {
 			envMap["HOMECORE_INTERNAL_SECRET"] = opts.InternalSecret
@@ -220,6 +232,8 @@ func (m *Manager) buildModuleBinds(rec *ModuleRecord) []string {
 		mountTarget = "/data/finance"
 	case "core.accounting":
 		mountTarget = "/data/accounting-vault"
+	case "core.desk":
+		mountTarget = "/data/desk"
 	case "core.tailscale":
 		mountTarget = "/data/tailscale"
 	default:

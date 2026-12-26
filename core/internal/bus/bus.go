@@ -53,7 +53,7 @@ func StartEmbedded(host string, port int, storeDir string) (*Bus, error) {
 	}
 
 	// Ensure durable HOMECORE stream exists.
-	subjects := []string{"finance.>", "accounting.>", "assistant.>"}
+	subjects := []string{"finance.>", "accounting.>", "assistant.>", "desk.>"}
 	info, err := js.StreamInfo(sdk.StreamName)
 	if errors.Is(err, nats.ErrStreamNotFound) {
 		_, err = js.AddStream(&nats.StreamConfig{

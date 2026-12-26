@@ -44,6 +44,9 @@ func NewHub(authSvc *auth.Service, nc *nats.Conn, allowOrigin func(*http.Request
 			sdk.SubjectApprovalResolved,
 			sdk.SubjectMailEnriched,
 			sdk.SubjectMailSuspicious,
+			sdk.SubjectDeskConversationCreated,
+			sdk.SubjectDeskMessageAdded,
+			sdk.SubjectDeskConversationUpdated,
 			sdk.SubjectModuleLifecycle,
 		} {
 			s := subj

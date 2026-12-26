@@ -42,6 +42,7 @@ type Config struct {
 	TailscaleAuthKey   string
 	FinanceURL         string
 	AccountingURL      string
+	DeskURL            string
 	MailURL            string
 	CalendarURL        string
 	LLMURL             string
@@ -74,6 +75,7 @@ func Load() Config {
 		SkinsDir:           envOr("HOMECORE_SKINS_DIR", "../skins"),
 		FinanceURL:         envOr("HOMECORE_FINANCE_URL", "http://finance:8085"),
 		AccountingURL:      envOr("HOMECORE_ACCOUNTING_URL", "http://accounting:8086"),
+		DeskURL:            envOr("HOMECORE_DESK_URL", "http://desk:8087"),
 		MailURL:            os.Getenv("HOMECORE_MAIL_URL"),
 	}
 

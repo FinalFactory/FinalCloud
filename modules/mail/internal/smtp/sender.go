@@ -37,6 +37,7 @@ type OutgoingMessage struct {
 	Subject     string
 	BodyPlain   string
 	InReplyTo   string
+	References  []string
 	Attachments []Attachment
 }
 
@@ -162,7 +163,27 @@ func prepare(acc AccountConfig, msg OutgoingMessage, msgID string) (string, []st
 	b.WriteString("Message-ID: " + msgID + "\r\n")
 	if msg.InReplyTo != "" {
 		b.WriteString("In-Reply-To: " + msg.InReplyTo + "\r\n")
-		b.WriteString("References: " + msg.InReplyTo + "\r\n")
+	}
+	refs := make([]string, 0, len(msg.References)+1)
+	seenRef := map[string]bool{}
+	for _, r := range msg.References {
+		r = strings.TrimSpace(r)
+		if r == "" {
+			continue
+		}
+		if unsafeHeader(r) || !reference.MatchString(r) {
+			return "", nil, ErrInvalid
+		}
+		if !seenRef[r] {
+			seenRef[r] = true
+			refs = append(refs, r)
+		}
+	}
+	if msg.InReplyTo != "" && !seenRef[msg.InReplyTo] {
+		refs = append(refs, msg.InReplyTo)
+	}
+	if len(refs) > 0 {
+		b.WriteString("References: " + strings.Join(refs, " ") + "\r\n")
 	}
 	b.WriteString("MIME-Version: 1.0\r\n")
 	if len(msg.Attachments) > 0 {

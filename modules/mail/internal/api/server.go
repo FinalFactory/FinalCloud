@@ -70,7 +70,8 @@ func (s *Server) Routes(keys *sdk.PublicKeyProvider) http.Handler {
 	mux.HandleFunc("GET /search", s.handleGlobalSearch)
 	return sdk.RequireModuleEd25519(keys, "core.mail", sdk.ServiceRoutes(mux, map[string]string{
 		"GET /accounts": "mail:read_list", "GET /labels": "mail:read_list", "GET /messages": "mail:read_list", "GET /search": "mail:read_list",
-		"GET /messages/{id}": "mail:read_body", "GET /messages/{id}/attachments/{attID}": "mail:read_attachments", "POST /send": "mail:send",
+		"GET /messages/{id}": "mail:read_body", "GET /messages/{id}/attachments/{attID}": "mail:read_attachments",
+		"PATCH /messages/{id}": "mail:update_flags", "POST /send": "mail:send",
 	}))
 }
 
@@ -381,9 +382,12 @@ func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {
 		messageSummary
 		Attachments  []attachmentDTO `json:"attachments"`
 		AuthResults  json.RawMessage `json:"auth_results"`
+		HeadersMeta  json.RawMessage `json:"headers_meta,omitempty"`
 		Enrichment   json.RawMessage `json:"enrichment,omitempty"`
 		BccAddrs     []string        `json:"bcc_addrs"`
 		MessageIDHdr string          `json:"message_id_hdr"`
+		InReplyTo    string          `json:"in_reply_to,omitempty"`
+		References   string          `json:"references,omitempty"`
 		CcAddrs      []string        `json:"cc_addrs"`
 		BodyPlain    string          `json:"body_plain"`
 		BodyHTML     string          `json:"body_html"`
@@ -393,7 +397,7 @@ func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {
 		SELECT m.id, m.account_id, a.email_address, a.color, m.folder,
 		       m.from_addr, m.from_name, m.to_addrs, m.subject, m.snippet,
 		       m.is_read, m.is_starred, m.is_deleted, m.is_archived, m.is_spam, COALESCE(m.llm_category,''), m.labels, m.has_attachments, m.received_at,m.possible_prompt_injection,
-		       m.message_id_hdr, m.cc_addrs, m.body_plain, m.body_html,m.bcc_addrs, m.raw_blob_sha,
+		       m.message_id_hdr, m.in_reply_to, m.references_hdr, m.headers_meta, m.cc_addrs, m.body_plain, m.body_html,m.bcc_addrs, m.raw_blob_sha,
  json_build_object('spf',m.auth_spf,'dkim',m.auth_dkim,'dmarc',m.auth_dmarc),
  CASE WHEN m.enriched_at IS NOT NULL THEN json_build_object('category',m.llm_category,'summary',m.llm_summary,'labels',m.llm_labels,
  'possible_prompt_injection',m.possible_prompt_injection,'provider',m.llm_provider,'model',m.llm_model,'extracted',m.llm_extracted) END
@@ -404,7 +408,7 @@ func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {
 		&detail.ID, &detail.AccountID, &detail.AccountEmail, &detail.AccountColor, &detail.Folder,
 		&detail.FromAddr, &detail.FromName, &detail.ToAddrs, &detail.Subject, &detail.Snippet,
 		&detail.IsRead, &detail.IsStarred, &detail.IsDeleted, &detail.IsArchived, &detail.IsSpam, &detail.LLMCategory, &detail.Labels, &detail.HasAttachments, &detail.ReceivedAt, &detail.Suspicious,
-		&detail.MessageIDHdr, &detail.CcAddrs, &detail.BodyPlain, &detail.BodyHTML, &detail.BccAddrs, &rawBlobSHA, &detail.AuthResults, &detail.Enrichment,
+		&detail.MessageIDHdr, &detail.InReplyTo, &detail.References, &detail.HeadersMeta, &detail.CcAddrs, &detail.BodyPlain, &detail.BodyHTML, &detail.BccAddrs, &rawBlobSHA, &detail.AuthResults, &detail.Enrichment,
 	)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
@@ -495,6 +499,7 @@ func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 		Subject     string                `json:"subject"`
 		BodyPlain   string                `json:"body_plain"`
 		InReplyTo   string                `json:"in_reply_to"`
+		References  []string              `json:"references"`
 		Attachments []mailsmtp.Attachment `json:"attachments"`
 	}
 	if err := sdk.DecodeJSON(w, r, 16<<20, &req); err != nil {
@@ -544,6 +549,7 @@ func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 		Subject:     req.Subject,
 		BodyPlain:   req.BodyPlain,
 		InReplyTo:   req.InReplyTo,
+		References:  req.References,
 	})
 	if err != nil {
 		if errors.Is(err, mailsmtp.ErrInvalid) {
@@ -560,11 +566,11 @@ func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 	err = pgx.BeginFunc(r.Context(), s.db, func(tx pgx.Tx) error {
 		_, err := tx.Exec(r.Context(), `
 		INSERT INTO mail_messages (
-			id, account_id, folder, imap_uid, message_id_hdr, in_reply_to,
+			id, account_id, folder, imap_uid, message_id_hdr, in_reply_to, references_hdr,
 			from_addr, from_name, to_addrs, to_addrs_text, cc_addrs,bcc_addrs,
 			subject, snippet, body_plain, is_read, received_at,has_attachments
-		) VALUES ($1,$2,'SENT',$3,$4,$5,$6,$7,COALESCE($8::text[],'{}'),$9,COALESCE($10::text[],'{}'),COALESCE($11::text[],'{}'),$12,$13,$14,TRUE,NOW(),$15)
-	`, id, req.AccountID, time.Now().UnixNano(), msgID, req.InReplyTo,
+		) VALUES ($1,$2,'SENT',$3,$4,$5,$6,$7,$8,COALESCE($9::text[],'{}'),$10,COALESCE($11::text[],'{}'),COALESCE($12::text[],'{}'),$13,$14,$15,TRUE,NOW(),$16)
+	`, id, req.AccountID, time.Now().UnixNano(), msgID, req.InReplyTo, strings.Join(req.References, " "),
 			acc.FromAddress, acc.FromName, req.To, strings.Join(req.To, " "), req.Cc, req.Bcc,
 			req.Subject, snippet, req.BodyPlain, len(req.Attachments) > 0)
 		if err != nil {

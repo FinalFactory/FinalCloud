@@ -205,6 +205,13 @@ const installFieldsByModule: Record<string, InstallField[]> = {
       hint: 'Optional. You can also connect later from the module.',
     },
   ],
+  'core.desk': [
+    { env: 'DESK_DISCORD_TOKEN', label: 'Discord Bot Token', secret: true, hint: 'Optional. Can also be configured in Desk Settings.' },
+    { env: 'OLLAMA_URL', label: 'Ollama URL', placeholder: 'http://host.docker.internal:11434' },
+    { env: 'OLLAMA_MODEL', label: 'Ollama model', placeholder: 'qwen3.5:4b' },
+    { env: 'OPENAI_BASE_URL', label: 'OpenAI-compatible base URL', placeholder: 'https://api.openai.com' },
+    { env: 'LLM_API_KEY', label: 'LLM API key', secret: true, hint: 'Only needed for a cloud AI Assist provider.' },
+  ],
   'core.calendar': [],
 };
 
