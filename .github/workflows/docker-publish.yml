@@ -316,8 +316,8 @@ jobs:
           if [[ "${IS_PRERELEASE}" == "true" ]]; then
             flags+=(--prerelease)
           fi
-          if gh release view "${tag}" >/dev/null 2>&1; then
-            gh release edit "${tag}" --title "HomeCore ${tag}" --notes-file release-notes.md
+          if gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release edit "${tag}" --repo "${GITHUB_REPOSITORY}" --title "HomeCore ${tag}" --notes-file release-notes.md
           else
-            gh release create "${tag}" "${flags[@]}"
+            gh release create "${tag}" --repo "${GITHUB_REPOSITORY}" "${flags[@]}"
           fi
