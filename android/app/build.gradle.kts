@@ -24,7 +24,7 @@ android {
     sourceSets["androidTest"].assets.srcDir("schemas")
 
     defaultConfig {
-        applicationId = "de.finalcloud.app"
+        applicationId = "de.finalfactory.finalcloud"
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
