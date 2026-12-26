@@ -1,0 +1,1322 @@
+<!doctype html>
+<html lang="en" data-skin="forest-dusk" data-scheme="dark" data-density="balanced" data-radius="rounded" data-layout="mobile">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>HomeCore · Support Desk (core.desk) — mobile mockup · 390 px · Fable 5.2</title>
+<style>
+/* ==========================================================================
+   HomeCore · core.desk — omnichannel support desk (Email + Discord)
+   The desktop and the mobile mockup share this stylesheet and script; they
+   differ only in <html data-layout>. "desktop" is the 3-pane workspace,
+   "mobile" is the ~390px drill-down stack for the Android Companion webview.
+
+   1 · HomeCore skin tokens
+   In production Core posts these to the module frame (homecore:skin, see
+   sdk/go/moduleui/skin.js). Values: sdk/go/moduleui/base.css + the derived
+   tokens used by mockups/finance-fable-5.2.html. The mockup switches the
+   scheme with a data attribute instead of a postMessage.
+   ========================================================================== */
+:root{color-scheme:dark;
+  --surface-base:#0c1316;--surface-bar:#101a1e;--surface-panel:#162125;--surface-raised:#1b292e;--surface-hover:#213338;--surface-selected:#20372f;
+  --border:#384b50;--border-strong:#637d7d;
+  --text:#eef3f1;--text-strong:#fff;--text-muted:#a5b7b1;--text-body:#d3dcd8;--text-subtle:#9fb3ac;
+  --accent:#55d39a;--on-accent:#10211b;--accent-wash:#263f30;
+  --success:#55d39a;--warning:#f5c469;--danger:#ff8c8c;--info:#7ec8ff;--ai:#c7a6ff;--link:#7ddfe8;
+  --hue-blue:#7ec8ff;--hue-purple:#c7a6ff;--hue-peach:#ffb38a;--hue-green:#55d39a;--hue-rose:#ff8fb1;--hue-cyan:#63e0d8;--hue-gold:#f5c469;
+  --tint-fill:13%;--tint-border:34%;--mark-bg:#ffe197;--mark-text:#352007;--shadow:#00000077;--scrim:#03090baf;
+  --font-sans:"Inter","Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  --font-mono:ui-monospace,"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  --type-caption:12px;--type-meta:13px;--type-body:14px;--type-reading:15px;--type-title-sm:16px;--type-title:18px;
+  --space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-5:20px;--space-6:24px;
+  --radius-xs:5px;--radius-sm:8px;--radius:12px;--radius-lg:16px;--radius-pill:999px;--control:36px;--fast:150ms}
+:root[data-scheme=light]{color-scheme:light;
+  --surface-base:#eef2ed;--surface-bar:#f7f9f6;--surface-panel:#fff;--surface-raised:#f2f5f1;--surface-hover:#e6ede7;--surface-selected:#d9ede1;
+  --border:#c3d0c8;--border-strong:#71877e;
+  --text:#1a352e;--text-strong:#091b16;--text-muted:#425c54;--text-body:#2c453d;--text-subtle:#4d665e;
+  --accent:#0d6b4f;--on-accent:#fff;--accent-wash:#def1e4;
+  --success:#0d6b4f;--warning:#8c5206;--danger:#a62b2b;--info:#165c96;--ai:#593b9c;--link:#005e68;
+  --hue-blue:#165c96;--hue-purple:#593b9c;--hue-peach:#9e4816;--hue-green:#0d6b4f;--hue-rose:#9c2855;--hue-cyan:#0c6770;--hue-gold:#8c5206;
+  --tint-fill:9%;--tint-border:30%;--mark-bg:#ffdc7a;--mark-text:#342303;--shadow:#192e2826;--scrim:#14292270}
+
+/* Module vocabulary, built only from skin tokens. A channel keeps its hue and
+   glyph everywhere; amber always means "internal", purple always means "AI". */
+:root{--ch-email:var(--hue-cyan);--ch-discord:var(--hue-blue);--st-waiting:var(--hue-peach)}
+
+/* ==========================================================================
+   2 · Primitives (base.css, tightened the way the Mail module does)
+   ========================================================================== */
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;color:var(--text);background:var(--surface-base);font:var(--type-body)/1.45 var(--font-sans);font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
+h1,h2,h3,p,pre,dl,dd,ol,ul{margin:0;padding:0}
+h1,h2,h3{font-weight:600;line-height:1.25;color:var(--text-strong)}
+h1{font-size:var(--type-title-sm);letter-spacing:-.01em}
+h2{font-size:var(--type-title-sm);letter-spacing:-.01em}
+h3{font-size:var(--type-body)}
+small,.muted{color:var(--text-muted);font-size:var(--type-meta)}
+a{color:var(--accent)}
+code,.mono{font-family:var(--font-mono);font-size:.92em}
+kbd{font:600 11px/1 var(--font-mono);padding:3px 5px;border-radius:4px;border:1px solid var(--border-strong);border-bottom-width:2px;color:var(--text-muted);background:var(--surface-base)}
+.label{font-size:var(--type-caption);letter-spacing:.07em;font-weight:600;text-transform:uppercase;color:var(--text-muted)}
+.grow{flex:1;min-width:0}
+.ell{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row{display:flex;align-items:center;gap:var(--space-2);min-width:0}
+.sprite{position:absolute;width:0;height:0;overflow:hidden}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+mark{background:var(--mark-bg);color:var(--mark-text);border-radius:3px;box-shadow:0 0 0 1.5px var(--mark-bg)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@supports not selector(::-webkit-scrollbar){*{scrollbar-width:thin;scrollbar-color:var(--border) transparent}}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-thumb{background:var(--border);background-clip:content-box;border:3px solid transparent;border-radius:999px}
+
+button{font:inherit;color:inherit;cursor:pointer}
+.btn{--bg:transparent;--fg:var(--text);--bd:var(--border-strong);display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:var(--control);padding:0 14px;border:1px solid var(--bd);border-radius:var(--radius-sm);background:var(--bg);color:var(--fg);font-weight:600;white-space:nowrap;text-decoration:none;transition:background var(--fast),box-shadow var(--fast),border-color var(--fast)}
+.btn:hover{background:var(--surface-hover)}
+.btn:active{transform:translateY(1px)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{--bg:var(--accent);--fg:var(--on-accent);--bd:transparent}
+.btn.primary:hover{background:var(--bg);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--fg) 55%,transparent)}
+.btn.ghost{--bd:transparent}
+.btn.tone{--c:var(--accent);--bg:color-mix(in srgb,var(--c) 14%,transparent);--fg:color-mix(in srgb,var(--c) 78%,var(--text));--bd:color-mix(in srgb,var(--c) var(--tint-border),transparent)}
+.btn.tone:hover{background:color-mix(in srgb,var(--c) 22%,transparent)}
+.btn.sm{min-height:30px;padding:0 10px;font-size:var(--type-meta);gap:6px}
+.btn.sm svg.i{width:14px;height:14px}
+.btn.icon{--bd:transparent;--fg:var(--text-muted);width:32px;min-height:32px;padding:0;flex:none}
+.btn.icon:hover{color:var(--text-strong)}
+.btn.block{width:100%}
+.spin svg.i{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+input,select,textarea{font:inherit;color:var(--text);background:var(--surface-base);border:1px solid var(--border-strong);border-radius:var(--radius-sm);min-width:0;width:100%}
+input,select{height:var(--control);padding:0 12px}
+textarea{padding:9px 12px;resize:vertical;line-height:1.5}
+input::placeholder,textarea::placeholder{color:var(--text-subtle);opacity:.8}
+input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:-1px;border-color:var(--accent)}
+input[readonly]{border-style:dashed;color:var(--text-body)}
+.field{display:grid;gap:5px;min-width:0}
+.field>span{font-size:var(--type-meta);font-weight:550;color:var(--text-muted)}
+
+.seg{display:inline-flex;gap:2px;padding:2px;background:var(--surface-base);border:1px solid var(--border);border-radius:var(--radius-pill);flex:none}
+.seg button{--c:var(--accent);display:inline-flex;align-items:center;justify-content:center;gap:6px;height:calc(var(--control) - 8px);padding:0 12px;border:0;border-radius:var(--radius-pill);background:none;color:var(--text-muted);font-weight:600;font-size:var(--type-meta);white-space:nowrap;transition:background var(--fast),color var(--fast)}
+.seg button:hover{color:var(--text-strong)}
+.seg button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 18%,transparent);color:color-mix(in srgb,var(--c) 80%,var(--text-strong))}
+.seg.sm button{height:24px;padding:0 9px;font-size:var(--type-caption)}
+.seg svg.i{width:14px;height:14px}
+
+/* Tinted badge: the hue as fill + hairline, ink mixed towards text so it stays readable in both schemes. */
+.bd{--c:var(--text-muted);display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:var(--radius-pill);font-size:11.5px;font-weight:550;line-height:1;white-space:nowrap;flex:none;color:color-mix(in srgb,var(--c) 68%,var(--text));background:color-mix(in srgb,var(--c) var(--tint-fill),transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) var(--tint-border),transparent)}
+.bd svg.i{width:12px;height:12px}
+.bd.ok{--c:var(--success)}.bd.wn{--c:var(--warning)}.bd.dg{--c:var(--danger)}.bd.ai{--c:var(--ai)}.bd.in{--c:var(--info)}
+.bd.em{--c:var(--ch-email)}.bd.dc{--c:var(--ch-discord)}.bd.wt{--c:var(--st-waiting)}
+.bd.plain{background:none}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--success);box-shadow:0 0 0 0 color-mix(in srgb,var(--success) 60%,transparent);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 6px transparent}100%{box-shadow:0 0 0 0 transparent}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.callout{--c:var(--info);display:flex;gap:var(--space-3);align-items:flex-start;padding:var(--space-3) var(--space-4);border-radius:var(--radius);background:color-mix(in srgb,var(--c) var(--tint-fill),var(--surface-panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) var(--tint-border),transparent)}
+.callout>svg.i{color:var(--c);margin-top:2px;width:18px;height:18px}
+.callout b{color:var(--text-strong)}
+.callout p{color:var(--text-body);font-size:var(--type-meta)}
+.callout.ai{--c:var(--ai)}.callout.wn{--c:var(--warning)}
+
+/* Switch */
+.sw{position:relative;width:38px;height:22px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-base);padding:0;flex:none;transition:background var(--fast)}
+.sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--text-muted);transition:transform var(--fast),background var(--fast)}
+.sw[aria-checked=true]{background:var(--accent);border-color:transparent}
+.sw[aria-checked=true]::after{transform:translateX(16px);background:var(--on-accent)}
+
+/* Avatar with channel badge */
+.av{--c:var(--hue-blue);position:relative;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;font-weight:700;font-size:13px;letter-spacing:.02em;color:color-mix(in srgb,var(--c) 72%,var(--text-strong));background:color-mix(in srgb,var(--c) 20%,var(--surface-panel))}
+.av.sm{width:30px;height:30px;font-size:11px}
+.av.lg{width:46px;height:46px;font-size:15px}
+.chb{position:absolute;right:-4px;bottom:-3px;width:19px;height:19px;border-radius:50%;display:grid;place-items:center;color:var(--chc);background:color-mix(in srgb,var(--chc) 18%,var(--surface-panel));box-shadow:0 0 0 2px var(--surface-bar)}
+.chb svg.i{width:11px;height:11px}
+.em{--chc:var(--ch-email)}.dc{--chc:var(--ch-discord)}
+.tg{display:inline-flex;align-items:center;gap:5px;height:20px;padding:0 7px;border-radius:var(--radius-xs);font-size:11.5px;font-weight:550;white-space:nowrap;color:var(--text-body);background:var(--surface-raised);box-shadow:inset 0 0 0 1px var(--border)}
+.tg i{width:6px;height:6px;border-radius:50%;background:var(--c,var(--text-muted))}
+.tg button{border:0;background:none;padding:0;margin:0 -3px 0 0;display:grid;color:var(--text-muted)}
+.tg button:hover{color:var(--danger)}
+.tg button svg.i{width:12px;height:12px}
+
+/* ==========================================================================
+   3 · Mockup chrome (not part of the module) + a hint of Core's shell
+   ========================================================================== */
+body{display:flex;flex-direction:column}
+.mock{display:flex;align-items:center;gap:6px var(--space-4);flex-wrap:wrap;min-height:46px;padding:6px 14px;background:var(--surface-bar);border-bottom:1px dashed var(--border-strong);font-size:var(--type-caption);color:var(--text-muted);flex:none}
+.mock b{color:var(--text-strong);font-size:var(--type-meta)}
+.mock .grp{display:flex;align-items:center;gap:7px}
+.stage{flex:1;min-height:0;display:flex}
+[data-layout=desktop] .stage{min-height:640px}
+.frame{position:relative;flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden;background:var(--surface-base)}
+.statusbar{display:none}
+.corenav{display:flex;align-items:center;gap:4px;height:46px;padding:0 var(--space-4);background:var(--surface-bar);border-bottom:1px solid var(--border);user-select:none;flex:none}
+.corenav .logo{display:flex;align-items:center;gap:8px;font-weight:700;color:var(--text-strong);margin-right:var(--space-4)}
+.corenav .logo i{width:22px;height:22px;border-radius:7px;background:var(--accent);display:grid;place-items:center;color:var(--on-accent)}
+.corenav .logo svg.i{width:14px;height:14px}
+.ni{display:flex;align-items:center;gap:7px;height:32px;padding:0 10px;border-radius:var(--radius-sm);color:var(--text-muted);font-weight:550;font-size:var(--type-meta)}
+.ni.on{background:var(--accent-wash);color:var(--accent)}
+#notice{position:absolute;z-index:60;bottom:18px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:9px;background:var(--surface-raised);color:var(--text);padding:9px 14px;border:1px solid var(--border-strong);border-radius:var(--radius);box-shadow:0 8px 26px var(--shadow);width:max-content;max-width:min(92%,620px);font-size:var(--type-meta)}
+#notice svg.i{color:var(--success)}
+#notice button{border:0;background:none;color:var(--accent);font-weight:700;padding:2px 4px}
+.scrim{position:absolute;inset:0;z-index:25;background:var(--scrim)}
+.scrim.over{z-index:35} /* a dialog or bottom sheet is open: dim the contact sheet as well */
+
+/* ==========================================================================
+   4 · Module frame: header, inbox (list · conversation · contact), settings
+   ========================================================================== */
+.desk{flex:1;min-height:0;display:flex;flex-direction:column}
+.mh{display:flex;align-items:center;gap:var(--space-3);height:50px;padding:0 var(--space-4);border-bottom:1px solid var(--border);flex:none}
+.mh .ttl{display:flex;align-items:center;gap:9px}
+.tile{--c:var(--accent);width:30px;height:30px;border-radius:9px;display:grid;place-items:center;flex:none;color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.tabs{display:flex;gap:2px;align-self:stretch;margin-left:var(--space-3)}
+.tab{display:inline-flex;align-items:center;gap:7px;padding:0 12px;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:var(--text-muted);font-weight:600}
+.tab:hover{color:var(--text-strong)}
+.tab[aria-selected=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.desk[data-view=inbox] .settings,.desk[data-view=settings] .inbox{display:none}
+
+.inbox{position:relative;flex:1;min-height:0;display:grid;grid-template-columns:340px minmax(0,1fr) 316px}
+[data-side=sheet] .inbox,[data-side=dock][data-sideopen=false] .inbox{grid-template-columns:340px minmax(0,1fr)}
+[data-side=dock][data-sideopen=false] .side{display:none}
+
+/* 4a · Conversation list */
+.list{display:flex;flex-direction:column;min-height:0;min-width:0;background:var(--surface-bar);border-right:1px solid var(--border)}
+.lhead{display:grid;gap:10px;padding:12px;border-bottom:1px solid var(--border)}
+.stabs{display:flex;gap:3px}
+.stab{flex:1 1 auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:32px;padding:0 8px;border:1px solid transparent;border-radius:var(--radius-pill);background:none;color:var(--text-muted);font-weight:600;font-size:var(--type-meta);white-space:nowrap}
+.stab:hover{background:var(--surface-hover);color:var(--text-strong)}
+.stab[aria-selected=true]{background:var(--accent-wash);color:var(--accent);border-color:color-mix(in srgb,var(--accent) var(--tint-border),transparent)}
+.stab .n{min-width:18px;height:18px;padding:0 5px;border-radius:999px;display:inline-grid;place-items:center;font-size:11px;font-weight:700;background:var(--surface-raised);color:var(--text-muted)}
+.stab .n.un{background:var(--accent);color:var(--on-accent)}
+.search{position:relative;display:flex;align-items:center}
+.search>svg.i{position:absolute;left:11px;color:var(--text-muted);pointer-events:none}
+.search input{padding:0 78px 0 34px}
+.search .trgm{position:absolute;right:8px;font:500 10.5px var(--font-mono);color:var(--text-subtle);padding:2px 6px;border-radius:var(--radius-xs);background:var(--surface-raised)}
+.chips{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;border:1px solid var(--border);border-radius:var(--radius-pill);background:none;color:var(--text-muted);font-size:var(--type-meta);font-weight:550;white-space:nowrap}
+.chip:hover{background:var(--surface-hover);color:var(--text-strong)}
+.chip[aria-pressed=true]{background:var(--surface-selected);color:var(--accent);border-color:var(--accent)}
+.chip svg.i{width:13px;height:13px}
+.rows{flex:1;min-height:0;overflow:auto}
+.cr{position:relative;display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;padding:11px 12px 11px 14px;border-bottom:1px solid var(--border);cursor:pointer}
+.cr:hover{background:var(--surface-hover)}
+.cr.sel{background:var(--surface-selected)}
+.cr.sel::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--accent)}
+.cr:focus-visible{outline-offset:-2px}
+.cb{display:grid;gap:3px;min-width:0}
+.r1{display:flex;align-items:baseline;gap:8px;min-width:0}
+.r1 .nm{font-weight:550;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r1 time{font-size:var(--type-caption);color:var(--text-muted);white-space:nowrap;margin-left:auto}
+.r2{font-size:var(--type-meta);color:var(--text-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r3{display:flex;gap:8px;align-items:center;min-width:0}
+.r3 .sn{flex:1;min-width:0;font-size:var(--type-meta);color:var(--text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.r3 .cnt{min-width:19px;height:19px;padding:0 6px;border-radius:999px;display:inline-grid;place-items:center;font-size:11px;font-weight:700;background:var(--accent);color:var(--on-accent);flex:none}
+.r4{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin-top:3px;max-height:20px;overflow:hidden}
+.cr.un .nm{font-weight:700;color:var(--text-strong)}
+.cr.un .r2{font-weight:600;color:var(--text-strong)}
+.cr.un time{color:var(--accent);font-weight:600}
+.lempty{padding:36px 20px;text-align:center;color:var(--text-muted);display:grid;gap:10px;justify-items:center}
+.lfoot{padding:7px 12px;border-top:1px solid var(--border);font-size:var(--type-caption);color:var(--text-subtle);display:flex;gap:8px;align-items:center}
+
+/* 4b · Conversation */
+.conv{display:flex;flex-direction:column;min-width:0;min-height:0}
+.ch{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;border-bottom:1px solid var(--border);background:var(--surface-bar);flex:none}
+.chtile{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;color:var(--chc);background:color-mix(in srgb,var(--chc) 16%,transparent)}
+.chtile svg.i{width:18px;height:18px}
+.ht{flex:1 1 280px;min-width:0;display:grid;gap:4px}
+.ht h1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;font-size:var(--type-meta);color:var(--text-muted);min-width:0}
+.jl{display:inline-flex;align-items:center;gap:4px;font-weight:600;text-decoration:none;white-space:nowrap}
+.jl:hover{text-decoration:underline}
+.jl svg.i{width:13px;height:13px}
+.hact{display:flex;align-items:center;gap:6px;flex:none;margin-left:auto}
+.hact .sep{width:1px;height:20px;background:var(--border);margin:0 2px}
+.back,.moreb{display:none}
+
+.aibar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 16px;border-bottom:1px solid var(--border);background:color-mix(in srgb,var(--ai) 7%,var(--surface-base));font-size:var(--type-meta);flex:none}
+.aibar>b{display:inline-flex;align-items:center;gap:6px;color:color-mix(in srgb,var(--ai) 75%,var(--text-strong))}
+.aibar .prov{color:var(--text-subtle);font-size:var(--type-caption)}
+
+.tl{position:relative;flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:14px;padding:16px 20px 12px}
+.day,.sys{align-self:center;display:flex;align-items:center;gap:6px;font-size:var(--type-caption);color:var(--text-subtle);text-align:center}
+.day{font-weight:600;color:var(--text-muted);padding:2px 10px;border-radius:999px;background:var(--surface-raised)}
+.sys svg.i{width:13px;height:13px}
+.msg{display:flex;gap:10px;align-items:flex-start;max-width:min(700px,88%)}
+.msg.out,.msg.note{align-self:flex-end}
+.col{min-width:0;display:grid;gap:4px}
+.meta{display:flex;flex-wrap:wrap;gap:2px 7px;align-items:baseline;font-size:var(--type-caption);color:var(--text-muted)}
+.meta b{color:var(--text-strong);font-size:var(--type-meta);font-weight:600}
+.msg.out .meta,.msg.out .foot{justify-content:flex-end}
+.bub{padding:10px 14px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface-panel);font-size:var(--type-reading);line-height:1.55;color:var(--text-body);min-width:0}
+.bub p+p{margin-top:.6em}
+.msg.in .bub{border-top-left-radius:var(--radius-xs)}
+.msg.out .bub{border-top-right-radius:var(--radius-xs);background:var(--accent-wash);border-color:color-mix(in srgb,var(--accent) var(--tint-border),var(--border))}
+.msg.note .bub{border:1px dashed color-mix(in srgb,var(--warning) 60%,transparent);background:color-mix(in srgb,var(--warning) 11%,var(--surface-panel))}
+.msg.note .bub>header{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:6px;font-size:var(--type-caption);color:var(--text-muted)}
+.msg.note .bub>header>svg.i{color:var(--warning)}
+.foot{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:center;min-height:22px;font-size:var(--type-caption);color:var(--text-muted)}
+.dlv{display:inline-flex;align-items:center;gap:5px}
+.dlv svg.i{width:14px;height:14px;color:var(--success)}
+.lnk{display:inline-flex;align-items:center;gap:5px;border:0;background:none;padding:3px 6px;border-radius:var(--radius-xs);color:var(--text-muted);font-size:var(--type-caption);font-weight:600;text-decoration:none}
+.lnk:hover{color:var(--text-strong);background:var(--surface-hover)}
+.lnk svg.i{width:13px;height:13px}
+.lnk.ai{color:color-mix(in srgb,var(--ai) 78%,var(--text))}
+.atts{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.att{display:inline-flex;align-items:center;gap:8px;max-width:100%;padding:5px 9px 5px 7px;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface-base);color:var(--text);font-size:var(--type-meta);text-decoration:none}
+.att:hover{border-color:var(--accent)}
+.att>svg.i:first-child{color:var(--text-muted)}
+.att small{font-size:var(--type-caption)}
+.att .dl{color:var(--accent);width:14px;height:14px}
+.att button{border:0;background:none;padding:0;display:grid;color:var(--text-muted)}
+details.quoted{margin-top:9px}
+details.quoted>summary{display:inline-flex;align-items:center;gap:5px;list-style:none;cursor:pointer;padding:3px 8px;border-radius:var(--radius-pill);border:1px solid var(--border);font-size:var(--type-caption);font-weight:600;color:var(--text-muted)}
+details.quoted>summary::-webkit-details-marker{display:none}
+details.quoted>summary:hover{color:var(--text-strong);border-color:var(--border-strong)}
+details.quoted>summary svg.i{width:13px;height:13px;transition:transform var(--fast)}
+details.quoted[open]>summary svg.i{transform:rotate(90deg)}
+details.quoted .hideq,details.quoted[open] .showq{display:none}
+details.quoted[open] .hideq{display:inline}
+.orig{margin-top:8px;padding:8px 12px;border-left:2px solid var(--border-strong);background:var(--surface-base);border-radius:0 var(--radius-sm) var(--radius-sm) 0;font:12px/1.55 var(--font-mono);color:var(--text-muted);white-space:pre-wrap}
+.trn{margin-top:10px;padding:8px 12px;border-left:2px solid var(--ai);border-radius:0 var(--radius-sm) var(--radius-sm) 0;background:color-mix(in srgb,var(--ai) 9%,transparent)}
+.trn>header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-bottom:4px;font-size:var(--type-caption);font-weight:600;color:color-mix(in srgb,var(--ai) 75%,var(--text))}
+.trn>header svg.i{width:13px;height:13px}
+details.sum{border-radius:var(--radius);background:color-mix(in srgb,var(--ai) 9%,var(--surface-panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ai) var(--tint-border),transparent);flex:none}
+details.sum>summary{display:flex;flex-wrap:wrap;align-items:center;gap:6px 9px;padding:9px 14px;list-style:none;cursor:pointer}
+details.sum>summary::-webkit-details-marker{display:none}
+details.sum>summary>svg.i:first-child{color:var(--ai)}
+details.sum>summary .cv{transition:transform var(--fast);color:var(--text-muted)}
+details.sum[open]>summary .cv{transform:rotate(180deg)}
+details.sum ul{padding:0 14px 4px 34px;display:grid;gap:4px;color:var(--text-body)}
+details.sum footer{display:flex;flex-wrap:wrap;gap:4px;padding:6px 10px 8px}
+.jump{position:sticky;bottom:2px;align-self:center;display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface-raised);box-shadow:0 6px 18px var(--shadow);font-size:var(--type-meta);font-weight:600;flex:none}
+
+/* 4c · Composer. Reply = accent, Internal Note = amber everywhere, so the two can't be confused. */
+.cmp{display:grid;gap:8px;padding:10px 16px 12px;border-top:1px solid var(--border);background:var(--surface-bar);flex:none}
+.ctop{display:flex;align-items:center;gap:8px}
+.aidraft{display:grid;gap:6px;padding:10px 12px;border-radius:var(--radius);background:color-mix(in srgb,var(--ai) 8%,var(--surface-panel));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ai) var(--tint-border),transparent)}
+.adrow{display:flex;gap:8px;align-items:center}
+.adrow select{width:auto;flex:none}
+.cbox{display:grid;border:1.5px solid var(--border-strong);border-radius:var(--radius);background:var(--surface-panel);overflow:hidden;transition:border-color var(--fast),box-shadow var(--fast),background var(--fast)}
+.cbox:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent)}
+.route{display:flex;align-items:center;gap:7px;padding:6px 12px;font-size:var(--type-caption);color:var(--text-muted);border-bottom:1px solid var(--border);min-width:0}
+.route svg.i{width:13px;height:13px}
+.route b{color:var(--text-strong)}
+.cbox textarea{border:0;border-radius:0;background:none;resize:none;min-height:72px;max-height:200px;padding:10px 12px;font-size:var(--type-reading)}
+.cbox textarea:focus-visible{outline:none}
+.pend{display:flex;flex-wrap:wrap;gap:6px;padding:0 12px 8px}
+.pend:empty{display:none}
+.ctb{display:flex;align-items:center;gap:6px;padding:6px 8px 8px}
+.aimark{display:inline-flex;align-items:center;gap:5px;font-size:var(--type-caption);font-weight:600;color:color-mix(in srgb,var(--ai) 78%,var(--text))}
+.aimark{white-space:nowrap}
+.aimark svg.i{width:13px;height:13px}
+.sendkey{display:inline-flex;align-items:center;gap:6px;border:0;background:none;padding:4px 6px;border-radius:var(--radius-xs);font-size:var(--type-caption);color:var(--text-muted);white-space:nowrap}
+.sendkey:hover{background:var(--surface-hover)}
+.desk[data-mode=note] .cmp{box-shadow:inset 0 3px 0 var(--warning);background:color-mix(in srgb,var(--warning) 6%,var(--surface-bar))}
+.desk[data-mode=note] .cbox,.desk[data-mode=note] .cbox:focus-within{border-color:var(--warning);background:color-mix(in srgb,var(--warning) 9%,var(--surface-panel));box-shadow:0 0 0 3px color-mix(in srgb,var(--warning) 20%,transparent)}
+.desk[data-mode=note] .route{color:color-mix(in srgb,var(--warning) 70%,var(--text));border-bottom:1px dashed color-mix(in srgb,var(--warning) 55%,transparent);background:color-mix(in srgb,var(--warning) 12%,transparent);font-weight:550}
+.desk[data-mode=note] #send{--bg:var(--warning);--fg:var(--surface-base)}
+.desk[data-mode=note] #aidraft-btn,.desk[data-mode=note] .aidraft,.desk[data-mode=note] .aimark{display:none}
+
+/* 4d · Contact & context */
+.side{display:grid;gap:14px;align-content:start;padding:14px;min-height:0;overflow:auto;background:var(--surface-bar);border-left:1px solid var(--border)}
+.shd{display:none;align-items:center}
+.sec{display:grid;gap:9px;padding:12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-panel);min-width:0}
+.idr{display:flex;align-items:center;gap:8px;min-width:0;font-size:var(--type-meta)}
+.facts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:3px 12px;font-size:var(--type-meta)}
+.facts dt{color:var(--text-muted)}
+.facts dd{text-align:right;color:var(--text-body)}
+.side textarea{min-height:96px;font-size:var(--type-meta)}
+.autosave{display:inline-flex;align-items:center;gap:4px;font-size:var(--type-caption);color:var(--text-muted)}
+.autosave svg.i{width:12px;height:12px;color:var(--success)}
+.tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.taginp{width:84px;height:22px;padding:0 7px;border-style:dashed;border-radius:var(--radius-xs);font-size:var(--type-caption)}
+.past{display:grid}
+.pr{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:7px 6px;margin:0 -6px;border:0;border-radius:var(--radius-sm);background:none;text-align:left}
+.pr:hover{background:var(--surface-hover)}
+.pr .pi{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--chc);background:color-mix(in srgb,var(--chc) 15%,transparent)}
+.pr .pi svg.i{width:12px;height:12px}
+.pr .pt{font-size:var(--type-meta);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pr small{grid-column:2/4;font-size:var(--type-caption)}
+.pr.cur .pt{color:var(--accent);font-weight:600}
+
+/* 4e · Popovers (desktop) — the same elements become bottom sheets in the mobile layout */
+.pop{position:absolute;z-index:40;width:max-content;min-width:230px;max-width:min(400px,calc(100% - 16px));max-height:min(480px,calc(100% - 16px));overflow:auto;padding:6px;background:var(--surface-raised);border:1px solid var(--border-strong);border-radius:var(--radius);box-shadow:0 14px 44px var(--shadow)}
+.pop.modal{left:50%;top:50%;transform:translate(-50%,-50%);width:min(520px,calc(100% - 24px));max-width:none;padding:0;background:var(--surface-panel)}
+.pop h3{padding:6px 10px 4px}
+.mi{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:6px 10px;border:0;border-radius:var(--radius-sm);background:none;text-align:left;color:var(--text)}
+.mi:hover,.mi.act{background:var(--surface-hover)}
+.mi>svg.i{color:var(--text-muted)}
+.mi small{margin-left:auto;padding-left:14px;white-space:nowrap}
+.mi.dg,.mi.dg>svg.i{color:var(--danger)}
+.pop hr{border:0;border-top:1px solid var(--border);margin:6px 0}
+.pop .custom{display:flex;gap:6px;padding:4px 6px 6px}
+.cn{display:grid;gap:1px;width:100%;padding:7px 10px;border:0;border-radius:var(--radius-sm);background:none;text-align:left}
+.cn:hover,.cn.act{background:var(--surface-hover)}
+.cn .k{font:600 12px var(--font-mono);color:var(--accent)}
+.cn b{color:var(--text-strong);font-weight:600}
+.cn small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pfoot{display:flex;align-items:center;gap:8px;padding:6px 10px 4px;border-top:1px solid var(--border);margin-top:6px;font-size:var(--type-caption);color:var(--text-subtle)}
+.mhd{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--border)}
+.mbd{display:grid;gap:12px;padding:16px}
+.mft{display:flex;justify-content:flex-end;gap:8px;padding:12px 16px;border-top:1px solid var(--border);background:var(--surface-bar)}
+.cand{display:flex;align-items:center;gap:12px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--radius);background:var(--surface-raised)}
+
+/* ==========================================================================
+   5 · Settings
+   ========================================================================== */
+.settings{flex:1;min-height:0;display:grid;grid-template-columns:232px minmax(0,1fr)}
+.snav{display:flex;flex-direction:column;gap:2px;padding:14px 10px;background:var(--surface-bar);border-right:1px solid var(--border)}
+.snav button{display:flex;align-items:center;gap:9px;height:36px;padding:0 10px;border:0;border-radius:var(--radius-sm);background:none;color:var(--text-muted);font-weight:550;text-align:left;white-space:nowrap}
+.snav button:hover{background:var(--surface-hover);color:var(--text-strong)}
+.snav button.on{background:var(--accent-wash);color:var(--accent)}
+.sbody{min-height:0;overflow:auto;display:grid;gap:18px;align-content:start;padding:20px 28px 90px;scroll-behavior:smooth}
+.scard{display:grid;gap:16px;width:100%;max-width:920px;padding:18px 20px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface-panel);scroll-margin-top:14px;min-width:0}
+.scard>header{display:flex;flex-wrap:wrap;align-items:flex-start;gap:8px 12px}
+.scard>header .tile{width:36px;height:36px}
+.scard>header p{color:var(--text-muted);font-size:var(--type-meta)}
+.sub{display:grid;gap:8px;min-width:0}
+.tbl{border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.trw{display:grid;grid-template-columns:var(--cols);gap:12px;align-items:center;min-height:44px;padding:7px 12px;min-width:0}
+.trw+.trw{border-top:1px solid var(--border)}
+.trw.th{min-height:30px;background:var(--surface-raised);font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.trw.add{background:var(--surface-bar);grid-template-columns:minmax(0,1fr) auto}
+.trw .acts{display:flex;gap:2px;justify-content:flex-end}
+.opts{display:grid}
+.opt{display:flex;align-items:center;gap:14px;padding:10px 0}
+.opt+.opt{border-top:1px solid var(--border)}
+.opt>div{flex:1;min-width:0}
+.opt b{display:block;font-weight:600;color:var(--text-strong)}
+.opt small{display:block}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px}
+.tokrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tokrow input{flex:1 1 240px;font-family:var(--font-mono);letter-spacing:.04em}
+.kv{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:var(--type-meta);color:var(--text-muted)}
+.kv b{color:var(--text-body);font-weight:550}
+
+/* ==========================================================================
+   6 · Sheet mode for the contact pane (narrow desktop and mobile)
+   ========================================================================== */
+[data-side=sheet] .side{position:absolute;top:0;right:0;bottom:0;z-index:30;width:min(340px,90%);transform:translateX(105%);transition:transform .22s ease;box-shadow:-18px 0 44px var(--shadow)}
+[data-side=sheet][data-sideopen=true] .side{transform:none}
+[data-side=sheet] .shd{display:flex}
+
+/* ==========================================================================
+   7 · Mobile layout — phone frame + drill-down stack (list → conversation → contact sheet)
+   ========================================================================== */
+[data-layout=mobile] body{height:auto;min-height:100%}
+[data-layout=mobile] .mock .hint{display:none}
+[data-layout=mobile] .stage{display:grid;place-items:start center;padding:26px 12px 40px}
+[data-layout=mobile] .frame{flex:none;width:390px;height:844px;border-radius:36px;box-shadow:0 0 0 1px var(--border-strong),0 0 0 10px var(--surface-bar),0 0 0 11px var(--border),0 26px 70px 6px var(--shadow)}
+[data-layout=mobile] .statusbar{display:flex;align-items:center;gap:8px;height:30px;padding:4px 22px 0;font-size:12px;font-weight:600;color:var(--text-muted);background:var(--surface-bar);flex:none}
+.statusbar .bat{width:22px;height:11px;border-radius:3px;border:1.5px solid currentColor;padding:1px}
+.statusbar .bat::after{content:"";display:block;width:72%;height:100%;border-radius:1px;background:currentColor}
+[data-layout=mobile] .corenav{display:none}
+[data-layout=mobile] .mh{height:48px;padding:0 6px 0 14px;background:var(--surface-bar)}
+[data-layout=mobile] .mh .mono,[data-layout=mobile] .mh .gw{display:none}
+[data-layout=mobile] .tabs{margin-left:auto}
+[data-layout=mobile] .tab{padding:0 11px}
+[data-layout=mobile] .desk[data-view=inbox][data-screen=conv] .mh{display:none}
+[data-layout=mobile] .inbox{display:block}
+[data-layout=mobile] .list,[data-layout=mobile] .conv{position:absolute;inset:0;border:0}
+[data-layout=mobile] .desk[data-screen=list] .conv,[data-layout=mobile] .desk[data-screen=conv] .list{display:none}
+[data-layout=mobile] .desk[data-screen=conv] .conv{animation:push .2s ease}
+@keyframes push{from{transform:translateX(26px);opacity:0}}
+[data-layout=mobile] .lhead{padding:10px 10px 10px}
+[data-layout=mobile] .stabs{overflow-x:auto;scrollbar-width:none}
+[data-layout=mobile] .stab{height:36px}
+[data-layout=mobile] .chip{height:32px}
+[data-layout=mobile] .cr{padding:12px 12px 12px 14px}
+[data-layout=mobile] .lfoot{display:none}
+[data-layout=mobile] .back,[data-layout=mobile] .moreb{display:inline-flex}
+[data-layout=mobile] .btn.icon{width:40px;min-height:40px}
+[data-layout=mobile] .btn.icon svg.i{width:19px;height:19px}
+[data-layout=mobile] .ch{flex-wrap:nowrap;gap:4px;padding:6px 4px 6px 2px}
+[data-layout=mobile] .hact .ab,[data-layout=mobile] .hact .sep,[data-layout=mobile] .hs .who,[data-layout=mobile] .hs .chbd{display:none}
+[data-layout=mobile] .chtile{width:30px;height:30px;border-radius:9px}
+[data-layout=mobile] .chtile svg.i{width:16px;height:16px}
+[data-layout=mobile] .cr.sel{background:none}
+[data-layout=mobile] .cr.sel::before{display:none}
+[data-layout=mobile] .ht{flex:1 1 0;gap:3px}
+[data-layout=mobile] .ht h1{font-size:15px}
+[data-layout=mobile] .hs{flex-wrap:nowrap;overflow:hidden}
+[data-layout=mobile] .hact{gap:0}
+[data-layout=mobile] .aibar{padding:6px 12px;gap:4px 8px}
+[data-layout=mobile] .aibar .prov{display:none}
+[data-layout=mobile] .aibar .bd{order:3}
+[data-layout=mobile] .tl{padding:12px 10px 10px;gap:12px}
+[data-layout=mobile] .msg{max-width:94%;gap:7px}
+[data-layout=mobile] .msg .av{width:28px;height:28px;font-size:10.5px}
+[data-layout=mobile] .bub{padding:9px 12px}
+[data-layout=mobile] .lnk{padding:6px 8px}
+[data-layout=mobile] .cmp{padding:8px 10px 12px}
+[data-layout=mobile] .ctop .seg{flex:1}
+[data-layout=mobile] .ctop .seg button{flex:1;height:32px;padding:0 8px}
+[data-layout=mobile] .adrow{flex-wrap:wrap}
+[data-layout=mobile] .adrow input{flex:1 1 100%}
+[data-layout=mobile] .adrow select{flex:1 1 0;width:0}
+[data-layout=mobile] .adrow .btn{flex:1 1 100%;min-height:38px}
+[data-layout=mobile] .cbox textarea{min-height:58px;max-height:132px}
+[data-layout=mobile] .aimark span{display:none}
+[data-layout=mobile] .sendkey,[data-layout=mobile] .ctb kbd{display:none}
+[data-layout=mobile] .ctb .btn{min-height:40px}
+[data-layout=mobile] .route{white-space:nowrap;overflow:hidden}
+[data-layout=mobile] .side{width:min(336px,90%);padding:10px 12px 20px}
+[data-layout=mobile] .taginp{height:30px;width:96px}
+[data-layout=mobile] .pr{padding:10px 6px}
+[data-layout=mobile] #notice{bottom:auto;top:44px;max-width:94%;width:auto}
+/* popovers → bottom sheets */
+[data-layout=mobile] .pop,[data-layout=mobile] .pop.modal{left:0!important;right:0;top:auto!important;bottom:0;transform:none;width:auto;min-width:0;max-width:none;max-height:80%;padding:8px 8px 22px;border-width:1px 0 0;border-radius:22px 22px 0 0;animation:sheet .2s ease}
+[data-layout=mobile] .pop.modal{padding:0 0 10px}
+[data-layout=mobile] .pop::before{content:"";display:block;width:38px;height:4px;border-radius:2px;background:var(--border-strong);margin:2px auto 8px}
+[data-layout=mobile] .pop.modal::before{margin-top:10px}
+@keyframes sheet{from{transform:translateY(40px);opacity:0}}
+[data-layout=mobile] .mi{min-height:46px;font-size:var(--type-reading)}
+[data-layout=mobile] .cn{padding:10px}
+[data-layout=mobile] .pop .custom{flex-wrap:wrap}
+[data-layout=mobile] .pop .custom .btn{flex:1 1 100%;min-height:40px}
+[data-layout=mobile] .pop .custom input{height:42px}
+/* settings */
+[data-layout=mobile] .settings{display:flex;flex-direction:column}
+[data-layout=mobile] .snav{flex-direction:row;gap:6px;padding:8px 10px;border-right:0;border-bottom:1px solid var(--border);overflow-x:auto;scrollbar-width:none;flex:none}
+[data-layout=mobile] .snav button{height:34px;border:1px solid var(--border);border-radius:var(--radius-pill);padding:0 12px;font-size:var(--type-meta)}
+[data-layout=mobile] .snav button.on{border-color:var(--accent)}
+[data-layout=mobile] .sbody{flex:1;padding:12px 10px 60px;gap:12px}
+[data-layout=mobile] .scard{padding:14px 12px;border-radius:var(--radius)}
+[data-layout=mobile] .scard>header>.grow{flex:1 1 calc(100% - 50px)}
+[data-layout=mobile] .scard>header>.bd,[data-layout=mobile] .scard>header>.btn{margin-left:auto}
+[data-layout=mobile] .trw{display:flex;flex-wrap:wrap;gap:2px 10px;padding:9px 10px}
+[data-layout=mobile] .trw.th{display:none}
+[data-layout=mobile] .trw>:first-child{flex:1 1 100%}
+[data-layout=mobile] .trw>.acts,[data-layout=mobile] .trw>.sw{margin-left:auto}
+[data-layout=mobile] .trw.add{flex-wrap:nowrap;gap:8px}
+[data-layout=mobile] .trw.add>:first-child{flex:1 1 0}
+[data-layout=mobile] .seg.prov{display:flex;border-radius:var(--radius)}
+[data-layout=mobile] .seg.prov button{flex:1;padding:0 6px;font-size:var(--type-caption)}
+/* Real phone / Companion webview width: no device frame, the module fills the viewport */
+@media (max-width:460px){
+  [data-layout=mobile] body{height:100%;height:100dvh;min-height:0}
+  [data-layout=mobile] .mock{flex-wrap:nowrap;min-height:40px;padding:4px 10px}
+  [data-layout=mobile] .mock>b{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  [data-layout=mobile] .mock>span:first-of-type,[data-layout=mobile] .mock .gl,[data-layout=mobile] .mock>.grow{display:none}
+  [data-layout=mobile] .stage{display:flex;place-items:stretch;padding:0}
+  [data-layout=mobile] .frame{flex:1;width:auto;height:auto;min-height:0;border-radius:0;box-shadow:none}
+  [data-layout=mobile] .statusbar{display:none}
+}
+@media (max-width:1000px){[data-layout=desktop] .inbox{grid-template-columns:300px minmax(0,1fr)}[data-layout=desktop] .mh .gw{display:none}}
+</style>
+</head>
+<body>
+
+<svg class="sprite" aria-hidden="true">
+  <symbol id="i-mail" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></symbol>
+  <symbol id="i-discord" viewBox="0 0 24 24"><path d="M7.2 6.2c1.5-.6 3.1-.9 4.800-.9s3.300.3 4.800.9c1.900 2.800 2.900 5.900 2.600 9.600-1.400 1.100-2.900 1.800-4.500 2.200l-1-1.800c-.6.2-1.200.3-1.900.3s-1.300-.1-1.900-.3l-1 1.800c-1.600-.4-3.100-1.100-4.500-2.200-.3-3.700.7-6.800 2.600-9.600Z"/><circle cx="9.300" cy="12.300" r="1.100" fill="currentColor"/><circle cx="14.700" cy="12.300" r="1.100" fill="currentColor"/></symbol>
+  <symbol id="i-forum" viewBox="0 0 24 24"><path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z"/><path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.300-4.300"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.420 0l6.580-6.580a2.426 2.426 0 0 0 0-3.420z"/><circle cx="7.500" cy="7.500" r=".5" fill="currentColor"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-alarm" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M6.380 18.700 4 21M17.640 18.670 20 21"/></symbol>
+  <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-checks" viewBox="0 0 24 24"><path d="M18 6 7 17l-5-5"/><path d="m22 10-7.500 7.500L13 16"/></symbol>
+  <symbol id="i-done" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M9.937 15.500A2 2 0 0 0 8.500 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.500 9.936A2 2 0 0 0 9.937 8.500l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.500A2 2 0 0 0 15.500 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.500 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"/><path d="M20 3v4M22 5h-4"/></symbol>
+  <symbol id="i-lang" viewBox="0 0 24 24"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21.440 11.050-9.190 9.190a6 6 0 0 1-8.490-8.490l8.570-8.570A4 4 0 1 1 18 8.840l-8.590 8.570a2 2 0 0 1-2.830-2.830l8.490-8.480"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.630l9.900-10.200a.5.5 0 0 1 .86.460l-1.920 6.020A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.630l-9.900 10.200a.5.5 0 0 1-.86-.460l1.920-6.020A1 1 0 0 0 11 14z"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.500-19a.496.496 0 0 0-.635-.635l-19 6.500a.5.5 0 0 0-.024.937l7.930 3.180a2 2 0 0 1 1.112 1.110z"/><path d="m21.854 2.147-10.940 10.939"/></symbol>
+  <symbol id="i-reply" viewBox="0 0 24 24"><path d="M9 17 4 12l5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+  <symbol id="i-ext" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+  <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.900 4.900 14.200 14.200"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.220 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.730l-.43.250a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.730.730l-.22.380a2 2 0 0 0 .73 2.730l.15.100a2 2 0 0 1 1 1.720v.510a2 2 0 0 1-1 1.740l-.15.090a2 2 0 0 0-.73 2.730l.22.380a2 2 0 0 0 2.730.730l.15-.08a2 2 0 0 1 2 0l.43.250a2 2 0 0 1 1 1.730V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.730l.43-.250a2 2 0 0 1 2 0l.15.080a2 2 0 0 0 2.730-.730l.22-.390a2 2 0 0 0-.73-2.730l-.15-.080a2 2 0 0 1-1-1.740v-.500a2 2 0 0 1 1-1.740l.15-.090a2 2 0 0 0 .73-2.730l-.22-.380a2 2 0 0 0-2.730-.730l-.15.080a2 2 0 0 1-2 0l-.43-.250a2 2 0 0 1-1-1.730V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.450 5.110 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.450-6.890A2 2 0 0 0 16.760 4H7.240a2 2 0 0 0-1.790 1.110z"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
+  <symbol id="i-merge" viewBox="0 0 24 24"><circle cx="18" cy="18" r="3"/><circle cx="6" cy="6" r="3"/><path d="M6 21V9a9 9 0 0 0 9 9"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.830l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.320a2 2 0 0 0 .830-.497z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-dl" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="12" cy="5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="12" cy="19" r="1"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.500 7.500-7.660 8.950a1 1 0 0 1-.67-.010C7.500 20.500 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.500-1.200 6.240-2.720a1.170 1.170 0 0 1 1.520 0C14.510 3.810 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.010"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.930 4.930l1.410 1.410M17.660 17.660l1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.560"/></symbol>
+  <symbol id="i-headset" viewBox="0 0 24 24"><path d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"/><path d="M21 16v2a4 4 0 0 1-4 4h-5"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.300L3 13"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z"/></symbol>
+</svg>
+
+<div class="mock" role="toolbar" aria-label="Mockup controls">
+  <b>HomeCore · Support Desk <span class="mono">core.desk</span></b><span>mobile mockup · 390 px · Fable 5.2</span>
+  <span class="grp"><span class="gl">Scheme</span>
+    <span class="seg sm"><button data-act="scheme" data-v="dark" aria-pressed="true"><svg class="i"><use href="#i-moon"/></svg>Dark</button><button data-act="scheme" data-v="light" aria-pressed="false"><svg class="i"><use href="#i-sun"/></svg>Light</button></span></span>
+  <span class="grow"></span>
+  <span class="hint">Everything is clickable: open conversations · Reply ↔ Internal Note · type <kbd>/</kbd> in the composer · Summarize · Translate · Snooze · Settings</span>
+</div>
+
+<div class="stage">
+<div class="frame" id="frame">
+  <div class="statusbar" aria-hidden="true"><span>10:44</span><span class="grow"></span><span>HomeCore Companion</span><span class="bat"></span></div>
+  <nav class="corenav" aria-label="HomeCore (shell hint)">
+    <span class="logo"><i><svg class="i"><use href="#i-inbox"/></svg></i>HomeCore</span>
+    <span class="ni">Dashboard</span><span class="ni">Mail</span><span class="ni">Chat</span><span class="ni">Finance</span>
+    <span class="ni on"><svg class="i"><use href="#i-headset"/></svg>Desk</span>
+    <span class="grow"></span><span class="av sm" style="--c:var(--hue-green)">MK</span>
+  </nav>
+
+  <div class="desk" id="desk" data-view="inbox" data-screen="list" data-mode="reply">
+    <header class="mh">
+      <div class="ttl"><span class="tile"><svg class="i"><use href="#i-headset"/></svg></span><h1>Support Desk</h1><span class="mono muted">core.desk</span></div>
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-act="view" data-v="inbox" aria-selected="true"><svg class="i"><use href="#i-inbox"/></svg>Inbox</button>
+        <button class="tab" role="tab" data-act="view" data-v="settings" aria-selected="false"><svg class="i"><use href="#i-gear"/></svg>Settings</button>
+      </div>
+      <span class="grow"></span>
+      <span class="bd em gw"><svg class="i"><use href="#i-mail"/></svg>support@ · info@</span>
+      <span class="bd ok gw"><i class="pulse"></i>Discord · Connected · DeskBot</span>
+    </header>
+
+    <!-- ============================ INBOX ============================ -->
+    <section class="inbox">
+      <aside class="list" aria-label="Conversations">
+        <div class="lhead">
+          <div class="stabs" role="tablist" aria-label="Status" id="stabs"></div>
+          <label class="search"><svg class="i"><use href="#i-search"/></svg><input id="q" type="search" placeholder="Search subject, contact, message…" aria-label="Search conversations"><span class="trgm" title="Fuzzy search — typos still match (PostgreSQL pg_trgm)">pg_trgm</span></label>
+          <div class="chips" id="chips"></div>
+        </div>
+        <div class="rows" id="rows" role="listbox" aria-label="Conversation list"></div>
+        <div class="lfoot"><svg class="i"><use href="#i-shield"/></svg><span>Spam-proof intake skipped 37 mails this week</span></div>
+      </aside>
+
+      <main class="conv" aria-label="Conversation">
+        <header class="ch" id="chead"></header>
+        <div class="aibar">
+          <b><svg class="i"><use href="#i-sparkles"/></svg>AI Assist</b>
+          <span class="bd ai">On demand · human-in-the-loop · never auto-sends</span>
+          <span class="grow"></span>
+          <span class="prov">Local Ollama · mistral-small</span>
+          <button class="btn sm tone" style="--c:var(--ai)" data-act="summarize" id="sumbtn"><svg class="i"><use href="#i-sparkles"/></svg>Summarize thread</button>
+        </div>
+        <div class="tl" id="tl"></div>
+
+        <footer class="cmp" id="cmp">
+          <div class="ctop">
+            <div class="seg mode" role="group" aria-label="Composer mode">
+              <button data-act="mode" data-v="reply" aria-pressed="true"><svg class="i"><use href="#i-reply"/></svg>Reply</button>
+              <button data-act="mode" data-v="note" aria-pressed="false" style="--c:var(--warning)"><svg class="i"><use href="#i-lock"/></svg>Internal Note</button>
+            </div>
+            <span class="grow"></span>
+            <button class="btn sm tone" style="--c:var(--ai)" data-act="aidraft" id="aidraft-btn" aria-expanded="false" aria-controls="aidraft"><svg class="i"><use href="#i-sparkles"/></svg>AI Draft<svg class="i"><use href="#i-down"/></svg></button>
+          </div>
+          <div class="aidraft" id="aidraft" hidden>
+            <div class="adrow">
+              <input id="ai-inst" aria-label="Instruction for the AI draft" placeholder="Politely say this will be fixed in next patch and ask for logs">
+              <select id="ai-lang" aria-label="Draft language"><option value="match">Match customer</option><option value="en">English</option><option value="de">Deutsch</option></select>
+              <select id="ai-tone" aria-label="Tone"><option>Friendly</option><option>Neutral</option><option>Formal</option></select>
+              <button class="btn sm tone" style="--c:var(--ai)" data-act="gen" id="genbtn"><svg class="i"><use href="#i-sparkles"/></svg>Generate draft</button>
+            </div>
+            <small>The draft lands in the reply box below for you to edit. Nothing is sent until you press <b>Send Reply</b>.</small>
+          </div>
+          <div class="cbox">
+            <div class="route" id="route"></div>
+            <textarea id="ta" rows="3" aria-label="Message"></textarea>
+            <div class="pend" id="pend"></div>
+            <div class="ctb">
+              <button class="btn icon" data-act="attach" title="Attach files" aria-label="Attach files"><svg class="i"><use href="#i-clip"/></svg></button>
+              <button class="btn sm ghost" data-act="canned" id="cannedbtn" title="Canned responses"><svg class="i"><use href="#i-zap"/></svg>Canned <kbd>/</kbd></button>
+              <span class="aimark" id="aimark" hidden><svg class="i"><use href="#i-sparkles"/></svg>AI draft<span>&nbsp;— review &amp; edit</span></span>
+              <span class="grow"></span>
+              <button class="sendkey" data-act="sendkey" title="Click to switch the send shortcut"><kbd id="sk">Ctrl+Enter</kbd><span>to send</span></button>
+              <button class="btn primary" data-act="send" id="send"><svg class="i"><use href="#i-send"/></svg><span id="sendlbl">Send Reply</span></button>
+            </div>
+          </div>
+        </footer>
+      </main>
+
+      <aside class="side" id="side" aria-label="Contact and context"></aside>
+    </section>
+
+    <!-- ============================ SETTINGS ============================ -->
+    <section class="settings" id="settings">
+      <nav class="snav" aria-label="Settings sections">
+        <button class="on" data-act="sec" data-v="s-email"><svg class="i"><use href="#i-mail"/></svg>Email intake &amp; spam</button>
+        <button data-act="sec" data-v="s-discord"><svg class="i"><use href="#i-bot"/></svg>Discord bot</button>
+        <button data-act="sec" data-v="s-ai"><svg class="i"><use href="#i-sparkles"/></svg>AI Assist</button>
+        <button data-act="sec" data-v="s-canned"><svg class="i"><use href="#i-zap"/></svg>Canned responses</button>
+      </nav>
+      <div class="sbody" id="sbody">
+
+        <article class="scard" id="s-email">
+          <header><span class="tile" style="--c:var(--ch-email)"><svg class="i"><use href="#i-mail"/></svg></span>
+            <div class="grow"><h2>Email Intake &amp; Spam Protection</h2><p>Desk reads from <span class="mono">core.mail</span> — it never opens its own IMAP connection. Only mail that passes every rule below becomes a conversation.</p></div>
+            <span class="bd ok" id="alias-badge"></span></header>
+          <div class="sub"><span class="label">Watched accounts &amp; aliases</span>
+            <div class="tbl" id="aliases" style="--cols:minmax(0,1.6fr) minmax(0,1fr) 110px 38px"></div></div>
+          <div class="sub"><span class="label">Watched labels</span>
+            <div class="tags" id="labels"></div>
+            <small>Mail carrying one of these <span class="mono">core.mail</span> labels becomes a conversation even when it was sent to another address.</small></div>
+          <div class="sub"><span class="label">Spam-proof intake</span>
+            <div class="opts" id="spamopts"></div>
+            <div class="callout"><svg class="i"><use href="#i-shield"/></svg><p><b>Skipped mail is never deleted.</b> It stays untouched in <span class="mono">core.mail</span> — it just doesn't open a conversation or notify anyone.</p></div></div>
+          <div class="sub"><span class="label">Sender / domain blocklist</span>
+            <div class="tbl" id="block" style="--cols:minmax(0,1.5fr) 110px minmax(0,1fr) 60px 32px"></div>
+            <small><b>Mark Spam &amp; Mute</b> in a conversation adds the sender here automatically.</small></div>
+        </article>
+
+        <article class="scard" id="s-discord">
+          <header><span class="tile" style="--c:var(--ch-discord)"><svg class="i"><use href="#i-bot"/></svg></span>
+            <div class="grow"><h2>Discord Bot (Outbound Gateway)</h2><p>Desk connects out to Discord's Gateway WebSocket. No public URL, port-forward or webhook endpoint is needed on your HomeCore host.</p></div>
+            <span class="bd ok" id="gwbadge"><i class="pulse"></i>Connected · DeskBot</span></header>
+          <div class="sub"><span class="label">Bot token</span>
+            <div class="tokrow"><input readonly value="••••••••••••••••••••••••••••••••••••a91F" aria-label="Bot token (masked)"><span class="bd ok"><svg class="i"><use href="#i-check"/></svg>Saved · encrypted</span><button class="btn sm" data-act="toast" data-msg="Paste a new token — the old one is replaced only after the Gateway accepts it">Replace</button><button class="btn sm" data-act="reconnect"><svg class="i"><use href="#i-plug"/></svg>Reconnect</button></div>
+            <div class="kv"><span>Guild <b>Lanternworks Community</b></span><span>Gateway latency <b>48 ms</b></span><span>Intents <b>Message Content ✓ · Direct Messages ✓</b></span></div></div>
+          <div class="opts">
+            <div class="opt"><div><b>ModMail DMs</b><small>A DM to the bot opens a private conversation. Your replies are delivered as DeskBot.</small></div><button class="sw" role="switch" aria-checked="true" data-act="sw" aria-label="ModMail DMs"></button></div>
+          </div>
+          <div class="sub"><span class="label">Watched <span class="mono">#support</span> forums &amp; channels</span>
+            <div class="tbl" id="channels" style="--cols:minmax(0,1fr) minmax(0,1.2fr) 110px 38px 32px"></div></div>
+          <div class="opts">
+            <div class="opt"><div><b>Auto-archive/lock Discord thread when conversation is closed</b><small>Reopening the conversation unlocks the thread again.</small></div><button class="sw" role="switch" aria-checked="true" data-act="sw" id="autolock" aria-label="Auto-archive and lock thread on close"></button></div>
+          </div>
+        </article>
+
+        <article class="scard" id="s-ai">
+          <header><span class="tile" style="--c:var(--ai)"><svg class="i"><use href="#i-sparkles"/></svg></span>
+            <div class="grow"><h2>AI Assist (On-Demand Only)</h2><p>Summaries, translations and reply drafts — each one only when you click its button.</p></div>
+            <span class="bd ai">Human-in-the-loop</span></header>
+          <div class="callout ai"><svg class="i"><use href="#i-lock"/></svg><p><b>AI never auto-sends.</b> Nothing runs in the background and no message is sent, closed or tagged by AI. Drafts always land in the composer for you to edit and send yourself.</p></div>
+          <div class="sub"><span class="label">Provider</span>
+            <div><span class="seg prov" id="provseg"><button data-act="prov" data-v="ollama" aria-pressed="true" style="--c:var(--ai)">Local Ollama</button><button data-act="prov" data-v="openai" aria-pressed="false" style="--c:var(--ai)">OpenAI-compatible</button><button data-act="prov" data-v="core" aria-pressed="false" style="--c:var(--ai)">Core Assistant</button></span></div>
+            <div class="fgrid" id="provfields"></div>
+            <div class="row" style="flex-wrap:wrap"><button class="btn sm" data-act="testai" id="testai"><svg class="i"><use href="#i-plug"/></svg>Test connection</button><span id="testres" class="muted">Not tested in this session</span></div></div>
+          <div class="opts">
+            <div class="opt"><div><b>Summarize thread</b><small>Button in the conversation's AI Assist bar.</small></div><button class="sw" role="switch" aria-checked="true" data-act="sw" aria-label="Summarize thread"></button></div>
+            <div class="opt"><div><b>Translate message</b><small>Per-message button, English ↔ Deutsch. Shown inline — the original is never replaced.</small></div><button class="sw" role="switch" aria-checked="true" data-act="sw" aria-label="Translate message"></button></div>
+            <div class="opt"><div><b>AI Draft</b><small>Instruction → draft in the reply box. Disabled for internal notes.</small></div><button class="sw" role="switch" aria-checked="true" data-act="sw" aria-label="AI Draft"></button></div>
+          </div>
+        </article>
+
+        <article class="scard" id="s-canned">
+          <header><span class="tile"><svg class="i"><use href="#i-zap"/></svg></span>
+            <div class="grow"><h2>Canned Responses</h2><p>Type <kbd>/</kbd> in the composer to insert one. <span class="mono">{{first_name}}</span> is replaced with the contact's first name.</p></div>
+            <button class="btn sm primary" data-act="cn-new"><svg class="i"><use href="#i-plus"/></svg>Add response</button></header>
+          <div class="tbl" id="cannedtbl" style="--cols:90px minmax(0,1fr) minmax(0,2fr) 68px"></div>
+        </article>
+      </div>
+    </section>
+  </div>
+
+  <div class="scrim" id="scrim" hidden></div>
+
+  <!-- Popovers (desktop) / bottom sheets (mobile) -->
+  <div class="pop" id="pop-snooze" hidden role="menu" aria-label="Snooze until">
+    <h3>Snooze until…</h3>
+    <button class="mi" role="menuitem" data-act="snooze" data-v="Later today · 16:00"><svg class="i"><use href="#i-clock"/></svg>Later today<small>16:00</small></button>
+    <button class="mi" role="menuitem" data-act="snooze" data-v="Tomorrow 09:00"><svg class="i"><use href="#i-sun"/></svg>Tomorrow<small>09:00</small></button>
+    <button class="mi" role="menuitem" data-act="snooze" data-v="Mon 09:00"><svg class="i"><use href="#i-alarm"/></svg>Next week<small>Mon 09:00</small></button>
+    <hr>
+    <div class="custom"><input type="datetime-local" id="snz-custom" value="2026-12-30T09:00" aria-label="Custom date and time"><button class="btn sm" data-act="snooze" data-v="custom">Snooze</button></div>
+    <div class="pfoot">Reopens automatically — or as soon as the customer replies.</div>
+  </div>
+  <div class="pop" id="pop-tags" hidden role="menu" aria-label="Filter by tag"></div>
+  <div class="pop" id="pop-actions" hidden role="menu" aria-label="Conversation actions"></div>
+  <div class="pop" id="pop-canned" hidden aria-label="Canned responses"></div>
+  <div class="pop modal" id="pop-merge" hidden role="dialog" aria-label="Merge contact"></div>
+  <div class="pop modal" id="pop-cnedit" hidden role="dialog" aria-label="Edit canned response">
+    <div class="mhd"><span class="tile"><svg class="i"><use href="#i-zap"/></svg></span><h2 class="grow" id="cn-h">Canned response</h2><button class="btn icon" data-act="closepop" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button></div>
+    <div class="mbd">
+      <div class="fgrid"><label class="field"><span>Shortcut</span><input id="cn-k" class="mono" placeholder="/shortcut"></label><label class="field"><span>Title</span><input id="cn-t" placeholder="Shown in the picker"></label></div>
+      <label class="field"><span>Body</span><textarea id="cn-b" rows="7"></textarea></label>
+    </div>
+    <div class="mft"><button class="btn sm" data-act="closepop">Cancel</button><button class="btn sm primary" data-act="cn-save">Save response</button></div>
+  </div>
+
+  <div id="notice" role="status" hidden></div>
+</div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const root = document.documentElement, MOBILE = root.dataset.layout === 'mobile';
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const desk = $('#desk'), frame = $('#frame'), scrim = $('#scrim'), tl = $('#tl'), ta = $('#ta');
+const ic = (n, c = '') => `<svg class="i ${c}" aria-hidden="true"><use href="#i-${n}"/></svg>`;
+const esc = s => String(s).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]));
+const now = () => new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+const ORG = 'lanternworks.example', ME = 'You', BOT = 'DeskBot';
+
+/* ---------------------------------------------------------------- data */
+const CH = {
+  email: { icon: 'mail', cls: 'em', label: 'Email', jump: 'Open original email' },
+  dm:    { icon: 'discord', cls: 'dc', label: 'Discord DM', jump: 'Open Discord DM' },
+  forum: { icon: 'forum', cls: 'dc', label: 'Discord forum thread', jump: 'Open Discord thread' },
+};
+const TAGS = { bug: 'hue-rose', 'save-data': 'hue-cyan', '1.4.2': 'hue-gold', billing: 'hue-peach', key: 'hue-blue', 'steam-deck': 'hue-purple', linux: 'hue-green', press: 'hue-blue', refund: 'hue-peach', 'follow-up': 'hue-gold', localization: 'hue-cyan', howto: 'hue-green', invoice: 'hue-peach', achievements: 'hue-purple', spam: 'danger' };
+const ST = { open: 'Open', waiting: 'Waiting', snoozed: 'Snoozed', closed: 'Closed' };
+
+const CT = {
+  lena: { name: 'Lena Brandt', sub: 'Player · Hamburg, DE', lang: 'German', since: 'Mar 2025',
+    ids: [{ ch: 'email', v: 'lena.brandt@mailbox.example' }, { ch: 'discord', v: 'lenab_' }],
+    notes: 'Kickstarter backer (tier “Lighthouse”). Prefers German.\nHad the 1.3 cloud-save conflict in May — was very patient. Offer a goodwill key if this one drags on.',
+    dupe: { name: 'Lena Brandt', v: 'l.brandt@studio-brandt.example', ch: 'email', why: 'Same display name · 1 closed conversation (Oct 2026)' },
+    past: [{ ch: 'email', title: 'Cloud save conflict after 1.3', status: 'closed', date: 'May 14' }, { ch: 'dm', title: 'Backer key for a second platform', status: 'closed', date: 'Mar 02' }, { ch: 'forum', title: 'Suggestion: photo mode hotkeys', status: 'closed', date: 'Jan 19' }] },
+  otter: { name: 'pixel_otter', sub: 'Discord member since Aug 2026', lang: 'English', since: 'Dec 2026', ids: [{ ch: 'discord', v: 'pixel_otter' }], notes: '',
+    dupe: { name: 'otter.pix@fastmail.example', v: 'otter.pix@fastmail.example', ch: 'email', why: 'Address mentioned in this conversation · store order #LW-20418' }, past: [] },
+  night: { name: 'nightshade.dev', sub: 'Discord · role “Playtester”', lang: 'English', since: 'Jun 2025', ids: [{ ch: 'discord', v: 'nightshade.dev' }], notes: 'Linux / Steam Deck power user. Reports are always reproducible — escalate quickly.', past: [{ ch: 'forum', title: 'Vulkan shader stutter on first launch', status: 'closed', date: 'Sep 30' }, { ch: 'forum', title: 'Gamescope HDR washes out the UI', status: 'closed', date: 'Jul 08' }] },
+  tomas: { name: 'Tomás Rivera', sub: 'Editor · Pixelpost Magazine', lang: 'English', since: 'Dec 2026', ids: [{ ch: 'email', v: 't.rivera@pixelpost.example' }], notes: '', past: [] },
+  ayse: { name: 'Ayşe Demir', sub: 'Web store customer', lang: 'English', since: 'Dec 2026', ids: [{ ch: 'email', v: 'ayse.demir@postbox.example' }], notes: '', past: [] },
+  kb: { name: 'kb_wanderer', sub: 'Discord member since Feb 2026', lang: 'English', since: 'Nov 2026', ids: [{ ch: 'discord', v: 'kb_wanderer' }], notes: 'Plays on Epic.', past: [{ ch: 'dm', title: 'Cloud save not syncing (Epic)', status: 'closed', date: 'Nov 11' }] },
+  hendrik: { name: 'Hendrik Vos', sub: 'Vos Interactive BV · Utrecht', lang: 'English', since: 'Oct 2026', ids: [{ ch: 'email', v: 'hendrik@vos-interactive.example' }], notes: 'Studio licence customer (12 seats). Invoices need the Dutch VAT ID.', past: [{ ch: 'email', title: 'Quote for 12 studio licences', status: 'closed', date: 'Oct 21' }] },
+  sora: { name: 'Sora Tanaka', sub: 'Player · Osaka, JP', lang: 'English', since: 'Dec 2026', ids: [{ ch: 'email', v: 'sora.tanaka@inbox.example' }], notes: '', past: [] },
+  mo: { name: 'mo.reads', sub: 'Discord member since Nov 2026', lang: 'English', since: 'Dec 2026', ids: [{ ch: 'discord', v: 'mo.reads' }], notes: '', past: [] },
+  priya: { name: 'Priya Nair', sub: 'Player · Leeds, UK', lang: 'English', since: 'Dec 2026', ids: [{ ch: 'email', v: 'priya.nair@mailhaus.example' }], notes: '', past: [] },
+};
+
+const CONVS = [
+ { id: 'c1', ch: 'email', contact: 'lena', via: 'support@' + ORG, status: 'open', unread: 1, time: '3m', tags: ['bug', 'save-data', '1.4.2'],
+   title: 'Absturz beim Laden nach Update 1.4.2 (Spielstand hängt bei 87 %)', snippet: 'Danke für die schnelle Antwort! Hier ist die Datei. Gibt es schon einen Termin für den Fix?',
+   inst: 'Politely say this will be fixed in next patch and ask for logs',
+   sum: ['<b>Lena</b> (writes German, long-time backer) reports a crash at 87 % when loading her 60-hour save since update 1.4.2.', 'She sent <span class="mono">Player.log</span>, a screenshot and — on request — the save file <span class="mono">slot_02.sav</span>.', '<b>Internal:</b> matches the SaveMigrator regression (#412). Fixed for 1.4.3; no release date has been promised.', '<b>Open question:</b> she asks whether there is a date for the fix.', '<b>Suggested next step:</b> confirm the fix ships with the next patch without committing to a date.'],
+   msgs: [
+    { t: 'sys', html: 'Conversation opened from email to <b>support@' + ORG + '</b> · 09:58' },
+    { t: 'in', who: 'Lena Brandt', time: '09:58', lang: 'DE',
+      html: '<p>Hallo,</p><p>seit dem Update auf 1.4.2 stürzt das Spiel ab, sobald ich meinen Spielstand lade – der Ladebalken bleibt bei 87 % stehen und dann schließt sich das Fenster einfach. In dem Spielstand stecken ungefähr 60 Stunden.</p><p>Im Anhang findet ihr die Player.log und einen Screenshot. Windows 11, RTX 3060.</p><p>Viele Grüße<br>Lena</p>',
+      tr: '<p>Hello,</p><p>since updating to 1.4.2 the game crashes as soon as I load my save — the loading bar stops at 87 % and then the window just closes. There are roughly 60 hours in that save.</p><p>Attached are the Player.log and a screenshot. Windows 11, RTX 3060.</p><p>Best regards<br>Lena</p>',
+      att: [{ n: 'Player.log', s: '184 KB', k: 'file' }, { n: 'absturz-87-prozent.png', s: '1.2 MB', k: 'image' }], qlabel: 'original',
+      quoted: 'From: Lena Brandt <lena.brandt@mailbox.example>\nTo: support@' + ORG + '\nSubject: Absturz beim Laden nach Update 1.4.2 (Spielstand hängt bei 87 %)\nDate: Sat, 26 Dec 2026 09:58:12 +0100\nX-Mailer: Mailbox Mobile 7.4\n\n[…message as shown above…]\n\n-- \nGesendet mit Mailbox Mobile' },
+    { t: 'sys', html: 'Jonas added tags <b>bug</b> · <b>save-data</b> · <b>1.4.2</b>' },
+    { t: 'note', who: 'Jonas', time: '10:12', html: '<p>Matches the SaveMigrator regression (issue #412) — the log shows the same <span class="mono">NullReferenceException</span> in <span class="mono">MigrateInventoryV3</span>. Fixed on <span class="mono">release/1.4.3</span>, QA is still running.</p><p>Please ask for the save file so we can verify the migration. <b>Don’t promise a release date yet.</b></p>' },
+    { t: 'out', who: ME, time: '10:20', delivery: 'Sent via support@' + ORG,
+      html: '<p>Hallo Lena,</p><p>danke für die Log-Datei – das hilft uns sehr. Könntest du uns zusätzlich deinen Spielstand schicken? Du findest ihn hier:</p><p><span class="mono">%USERPROFILE%\\AppData\\LocalLow\\Lanternworks\\Tidewright\\Saves\\slot_02.sav</span></p><p>Dein Fortschritt ist nicht verloren – die Datei wird beim Absturz nicht verändert.</p><p>Viele Grüße<br>Mika · Lanternworks Support</p>',
+      att: [{ n: 'spielstand-finden.png', s: '86 KB', k: 'image' }] },
+    { t: 'in', who: 'Lena Brandt', time: '10:41', lang: 'DE',
+      html: '<p>Danke für die schnelle Antwort! Hier ist die Datei.</p><p>Gibt es schon einen Termin für den Fix? Ich würde über die Feiertage gern weiterspielen 🙂</p>',
+      tr: '<p>Thanks for the quick reply! Here is the file.</p><p>Is there a date for the fix yet? I’d love to keep playing over the holidays 🙂</p>',
+      att: [{ n: 'slot_02.sav', s: '2.1 MB', k: 'file' }], qlabel: 'quoted',
+      quoted: 'Am 26.12.2026 um 10:20 schrieb Lanternworks Support <support@' + ORG + '>:\n> Hallo Lena,\n>\n> danke für die Log-Datei – das hilft uns sehr. Könntest du uns\n> zusätzlich deinen Spielstand schicken? Du findest ihn hier:\n> %USERPROFILE%\\AppData\\LocalLow\\Lanternworks\\Tidewright\\Saves\\slot_02.sav\n>\n> Dein Fortschritt ist nicht verloren – die Datei wird beim Absturz\n> nicht verändert.\n>\n> Viele Grüße\n> Mika · Lanternworks Support' },
+   ] },
+ { id: 'c2', ch: 'dm', contact: 'otter', status: 'open', unread: 1, time: '11m', tags: ['billing', 'key'],
+   title: 'Supporter Pack key says “already redeemed”', snippet: 'sure, it’s otter.pix@fastmail.example',
+   sum: ['<b>pixel_otter</b> bought the Supporter Pack on the web store (order #LW-20418); Steam reports the key as already redeemed.', 'We asked for the checkout email; they answered <span class="mono">otter.pix@fastmail.example</span>.', '<b>Suggested next step:</b> check the order in the store backend and issue a replacement key via DM.'],
+   msgs: [
+    { t: 'sys', html: 'ModMail conversation opened from a DM to <b>' + BOT + '</b> · 10:31' },
+    { t: 'in', who: 'pixel_otter', time: '10:31', lang: 'EN', html: '<p>hey, bought the Supporter Pack on your site yesterday (order #LW-20418) but Steam says the key was already redeemed?? never used it before</p>', tr: '<p>Hey, ich habe gestern das Supporter Pack auf eurer Seite gekauft (Bestellung #LW-20418), aber Steam meldet, der Key sei bereits eingelöst?? Ich habe ihn vorher nie benutzt.</p>', att: [{ n: 'steam-error.png', s: '212 KB', k: 'image' }] },
+    { t: 'out', who: ME, time: '10:36', delivery: 'Delivered via Discord DM · ModMail', html: '<p>Hi! Sorry about that — I’m checking the order now. Could you confirm the email address you used at checkout? (Please don’t post the key itself here.)</p>' },
+    { t: 'in', who: 'pixel_otter', time: '10:49', lang: 'EN', html: '<p>sure, it’s otter.pix@fastmail.example</p>', tr: '<p>Klar, sie lautet otter.pix@fastmail.example</p>' },
+   ] },
+ { id: 'c3', ch: 'forum', contact: 'night', status: 'open', unread: 3, time: '37m', tags: ['bug', 'steam-deck', 'linux'], replies: 5,
+   title: '[Linux] Controller not detected on Steam Deck after 1.4.2', snippet: 'Workaround for anyone finding this: Properties → Compatibility → force Proton 9.0-4.',
+   sum: ['<b>nightshade.dev</b> reports that the native Linux build ignores Steam Deck controls since 1.4.2; a second user confirms on SteamOS 3.7.8.', 'Forcing Proton 9.0-4 works around it.', '<b>Internal:</b> the SDL gamepad database is missing from the Linux depot; a hotfix build is in QA.', '<b>Suggested next step:</b> confirm the cause publicly and endorse the Proton workaround until the hotfix is live.'],
+   msgs: [
+    { t: 'sys', html: 'Forum thread in <b>#support</b> picked up · 09:12' },
+    { t: 'in', who: 'nightshade.dev', time: '09:12', lang: 'EN', html: '<p>Since 1.4.2 the game ignores the Deck’s built-in controls. Works again if I force Proton 9.0-4, but the native build is broken. Log attached.</p>', tr: '<p>Seit 1.4.2 ignoriert das Spiel die eingebauten Bedienelemente des Decks. Mit erzwungenem Proton 9.0-4 funktioniert es wieder, aber der native Build ist kaputt. Log im Anhang.</p>', att: [{ n: 'Player.log', s: '92 KB', k: 'file' }] },
+    { t: 'out', who: ME, time: '09:30', delivery: 'Delivered to Discord #support', html: '<p>Thanks for the report — we can reproduce this on the native build. Which SteamOS version are you on (Settings → System)?</p>' },
+    { t: 'note', who: 'Jonas', time: '09:47', html: '<p>The SDL gamepad DB didn’t ship in the Linux depot (build script change in 1.4.2). Hotfix build is in QA — should not need a full patch.</p>' },
+    { t: 'in', who: 'nightshade.dev', time: '10:02', lang: 'EN', html: '<p>SteamOS 3.7.8 stable. Same on a friend’s OLED Deck.</p>', tr: '<p>SteamOS 3.7.8 stable. Auf dem OLED-Deck eines Freundes ist es genauso.</p>' },
+    { t: 'in', who: 'juno_plays', time: '10:05', lang: 'EN', html: '<p>+1, same here on 3.7.8. Input works in the launcher but not in-game.</p>', tr: '<p>+1, bei mir genauso auf 3.7.8. Die Eingabe funktioniert im Launcher, aber nicht im Spiel.</p>' },
+    { t: 'in', who: 'nightshade.dev', time: '10:07', lang: 'EN', html: '<p>Workaround for anyone finding this: Properties → Compatibility → force Proton 9.0-4.</p>', tr: '<p>Workaround für alle, die das hier finden: Eigenschaften → Kompatibilität → Proton 9.0-4 erzwingen.</p>' },
+   ] },
+ { id: 'c4', ch: 'email', contact: 'tomas', via: 'info@' + ORG, status: 'open', unread: 0, time: '2h', tags: ['press'],
+   title: 'Review key request — Pixelpost holiday indie roundup', snippet: 'We’re putting together our holiday indie roundup and would love to include Tidewright.',
+   msgs: [{ t: 'in', who: 'Tomás Rivera', time: '08:40', lang: 'EN', html: '<p>Hello,</p><p>I’m an editor at Pixelpost Magazine. We’re putting together our holiday indie roundup and would love to include Tidewright. Could you provide a Steam review key? Our deadline is January 4.</p><p>Best,<br>Tomás</p>', tr: '<p>Hallo,</p><p>ich bin Redakteur beim Pixelpost Magazine. Wir stellen gerade unsere Indie-Auswahl für die Feiertage zusammen und würden Tidewright gern aufnehmen. Könntet ihr uns einen Steam-Review-Key zur Verfügung stellen? Unsere Deadline ist der 4. Januar.</p><p>Viele Grüße<br>Tomás</p>', qlabel: 'original', quoted: 'From: Tomás Rivera <t.rivera@pixelpost.example>\nTo: info@' + ORG + '\nSubject: Review key request — Pixelpost holiday indie roundup\n\n[…message as shown above…]\n\n--\nTomás Rivera · Pixelpost Magazine\nThis e-mail may contain confidential information.' }] },
+ { id: 'c5', ch: 'email', contact: 'ayse', via: 'support@' + ORG, status: 'open', unread: 0, time: '3h', tags: ['refund', 'billing'],
+   title: 'Refund request — bought the Deluxe Edition twice', snippet: 'I accidentally purchased the Deluxe Edition twice on your web store.',
+   msgs: [{ t: 'in', who: 'Ayşe Demir', time: '07:52', lang: 'EN', html: '<p>Hi,</p><p>I accidentally purchased the Deluxe Edition twice on your web store (orders #LW-20391 and #LW-20392). Could you refund the second one?</p><p>Thanks,<br>Ayşe</p>', tr: '<p>Hallo,</p><p>ich habe die Deluxe Edition in eurem Webshop versehentlich zweimal gekauft (Bestellungen #LW-20391 und #LW-20392). Könntet ihr die zweite erstatten?</p><p>Danke,<br>Ayşe</p>', att: [{ n: 'receipt-LW-20392.pdf', s: '48 KB', k: 'file' }] }] },
+ { id: 'c6', ch: 'dm', contact: 'kb', status: 'waiting', unread: 0, time: '1d', tags: ['achievements'], last: 'out',
+   title: 'Achievement “Lamplighter” not unlocking on Epic', snippet: 'Thanks! Could you send your Player.log right after finishing the chapter?',
+   msgs: [{ t: 'in', who: 'kb_wanderer', time: 'Fri 16:20', lang: 'EN', html: '<p>finished chapter 3 twice now and “Lamplighter” never unlocks on Epic. friends on steam got it fine</p>', tr: '<p>Ich habe Kapitel 3 jetzt zweimal abgeschlossen und „Lamplighter“ wird auf Epic nie freigeschaltet. Freunde auf Steam haben es problemlos bekommen.</p>' },
+          { t: 'out', who: ME, time: 'Fri 16:41', delivery: 'Delivered via Discord DM · ModMail', html: '<p>Thanks! Could you send your Player.log right after finishing the chapter? You’ll find it under <span class="mono">%USERPROFILE%\\AppData\\LocalLow\\Lanternworks\\Tidewright</span>.</p>' },
+          { t: 'sys', html: 'Status set to <b>Waiting</b> on customer · Fri 16:41' }] },
+ { id: 'c7', ch: 'email', contact: 'hendrik', via: 'info@' + ORG, status: 'waiting', unread: 0, time: '2d', tags: ['invoice'], last: 'out',
+   title: 'Invoice with VAT ID for 12 studio licences', snippet: 'Invoice attached — please confirm the VAT ID is correct.',
+   msgs: [{ t: 'in', who: 'Hendrik Vos', time: 'Thu 11:05', lang: 'EN', html: '<p>Hello, could you send us an invoice for the 12 studio licences that includes our VAT ID (NL 8123.45.678.B01)? Our accounting needs it before year end.</p>', tr: '<p>Hallo, könnten Sie uns für die 12 Studio-Lizenzen eine Rechnung mit unserer USt-IdNr. (NL 8123.45.678.B01) schicken? Unsere Buchhaltung braucht sie vor Jahresende.</p>' },
+          { t: 'out', who: ME, time: 'Thu 13:30', delivery: 'Sent via info@' + ORG, html: '<p>Hello Hendrik,</p><p>invoice attached — please confirm the VAT ID is correct and we’ll mark it as final.</p>', att: [{ n: 'invoice-2026-0412.pdf', s: '71 KB', k: 'file' }] }] },
+ { id: 'c8', ch: 'email', contact: 'sora', via: 'support@' + ORG, status: 'snoozed', until: 'Tomorrow 09:00', unread: 0, time: '3d', tags: ['follow-up', 'localization'], last: 'note',
+   title: 'Missing glyphs in Japanese item tooltips', snippet: 'Follow up once 1.4.3 is live and ask Sora to confirm the glyphs render.',
+   msgs: [{ t: 'in', who: 'Sora Tanaka', time: 'Wed 05:14', lang: 'EN', html: '<p>Hi, in the Japanese UI some kanji in item tooltips show as empty boxes (see screenshot). The main menu is fine.</p>', tr: '<p>Hallo, in der japanischen Oberfläche werden einige Kanji in den Item-Tooltips als leere Kästchen angezeigt (siehe Screenshot). Das Hauptmenü ist in Ordnung.</p>', att: [{ n: 'tooltip-tofu.png', s: '640 KB', k: 'image' }] },
+          { t: 'out', who: ME, time: 'Wed 09:02', delivery: 'Sent via support@' + ORG, html: '<p>Hi Sora, thank you — we found the missing font subset and the fix is part of the next patch. I’ll get back to you as soon as it is live.</p>' },
+          { t: 'note', who: ME, time: 'Wed 09:03', html: '<p>Follow up once 1.4.3 is live and ask Sora to confirm the glyphs render.</p>' },
+          { t: 'sys', html: ic('alarm') + 'Snoozed until <b>Tomorrow 09:00</b>' }] },
+ { id: 'c9', ch: 'forum', contact: 'mo', status: 'closed', unread: 0, time: 'Dec 21', tags: ['howto'], last: 'out', replies: 2,
+   title: 'How do I move my save to another PC?', snippet: 'Copy the Saves folder — or just enable Steam Cloud in the game’s properties.',
+   msgs: [{ t: 'in', who: 'mo.reads', time: 'Dec 21 18:02', lang: 'EN', html: '<p>Getting a new PC for Christmas 🎄 how do I move my save over?</p>', tr: '<p>Ich bekomme zu Weihnachten einen neuen PC 🎄 – wie übertrage ich meinen Spielstand?</p>' },
+          { t: 'out', who: ME, time: 'Dec 21 18:20', delivery: 'Delivered to Discord #support', html: '<p>Copy the Saves folder — or just enable Steam Cloud in the game’s properties and it syncs automatically.</p>' },
+          { t: 'sys', html: 'Closed · Discord thread archived &amp; locked · Dec 21 19:00' }] },
+ { id: 'c10', ch: 'email', contact: 'priya', via: 'support@' + ORG, status: 'closed', unread: 0, time: 'Dec 19', tags: [],
+   title: 'Thanks for the quick fix!', snippet: 'Just wanted to say the 1.4.1 hotfix solved the audio crackling. Great support!',
+   msgs: [{ t: 'in', who: 'Priya Nair', time: 'Dec 19 20:11', lang: 'EN', html: '<p>Just wanted to say the 1.4.1 hotfix solved the audio crackling. Great support!</p>', tr: '<p>Ich wollte nur sagen, dass der Hotfix 1.4.1 das Audioknacken behoben hat. Toller Support!</p>' }, { t: 'sys', html: 'Closed · Dec 19 20:30' }] },
+];
+
+let CANNED = [
+  { k: '/logs', t: 'Ask for log files', b: 'Hi {{first_name}},\n\nto look into this we need your log file. You can find it here:\n\n%USERPROFILE%\\AppData\\LocalLow\\Lanternworks\\Tidewright\\Player.log\n\nPlease attach it to your reply right after the problem happened.\n\nThanks!' },
+  { k: '/patch', t: 'Fix is coming in the next patch', b: 'Hi {{first_name}},\n\ngood news: we found the cause and the fix is part of the next patch. You don’t need to do anything — your progress is safe.\n\nWe’ll let you know here as soon as it is live.' },
+  { k: '/refund', t: 'Refund — web store purchase', b: 'Hi {{first_name}},\n\nno problem, I’ve refunded the order. Depending on your bank it can take 3–5 business days to show up.\n\nPurchases on Steam, Epic or GOG are refunded by the store itself — happy to point you to the right page.' },
+  { k: '/key', t: 'Replacement key sent', b: 'Hi {{first_name}},\n\nsorry for the trouble! I’ve deactivated the old key and sent a fresh one to the email address of your order.' },
+];
+const BLOCK = [
+  { v: 'promo@dealblast.example', type: 'Sender', src: 'Mark Spam & Mute · Dec 12', n: 14 },
+  { v: '*.seo-rocket.example', type: 'Domain', src: 'Manual · Nov 30', n: 41 },
+  { v: 'discord:freenitro_gifts', type: 'Discord user', src: 'Mark Spam & Mute · Nov 18', n: 3 },
+];
+const ALIASES = [
+  { v: 'support@' + ORG, acct: 'Studio Mail (IMAP)', n: 214, on: true },
+  { v: 'info@' + ORG, acct: 'Studio Mail (IMAP)', n: 37, on: true },
+  { v: 'jobs@' + ORG, acct: 'Studio Mail (IMAP)', n: 0, on: false },
+];
+const LABELS = ['Support', 'Desk/Inbox'];
+const CHANNELS = [
+  { name: '#support', id: '1184467201339400214', type: 'Forum', on: true },
+  { name: '#bug-reports', id: '1184467388120066089', type: 'Forum', on: true },
+  { name: '#help-chat', id: '1201930557731289140', type: 'Text · threads', on: false },
+];
+const SPAMOPTS = [
+  ['Skip Spam and Trash folders', 'Mail that core.mail already filed there is never picked up.'],
+  ['Skip <span class="mono">X-Spam-Flag: YES</span>', 'Respects the verdict of your mail server’s spam filter.'],
+  ['Skip <span class="mono">Auto-Submitted</span> mail', 'Out-of-office replies, bounces and other auto-generated messages.'],
+  ['Skip <span class="mono">Precedence: bulk | list</span>', 'Mailing lists and bulk mailers.'],
+  ['Skip <span class="mono">noreply@</span> / <span class="mono">no-reply@</span> / <span class="mono">mailer-daemon@</span> senders', 'Nobody reads a reply there anyway.'],
+  ['Skip mail that <span class="mono">core.llm-sorter</span> classified as spam', 'Uses the sorter’s existing category — Desk runs no AI of its own here.'],
+  ['Skip mail that <span class="mono">core.llm-sorter</span> classified as newsletter', 'Promotions and newsletters stay in Mail.'],
+];
+const PROV = {
+  ollama: { ep: 'http://127.0.0.1:11434', model: 'mistral-small:24b', name: 'Local Ollama', key: false, note: 'Runs on your HomeCore host. Message text never leaves your network.' },
+  openai: { ep: 'https://llm.example/v1', model: 'gpt-oss-20b', name: 'OpenAI-compatible', key: true, note: 'Message text is sent to this endpoint each time you click an AI button.' },
+  core:   { name: 'Core Assistant', core: true, note: 'Uses the provider and model configured in core.assistant — nothing to set up here.' },
+};
+
+/* ---------------------------------------------------------------- state */
+const S = { status: 'open', channel: 'all', tag: null, q: '', sel: 'c1', mode: 'reply', sendKey: 'ctrl', sum: { c1: true }, trn: { 'c1:1': true }, pend: [], pop: null, anchor: null, prov: 'ollama', cnEdit: null, slash: false };
+const cur = () => CONVS.find(c => c.id === S.sel);
+const first = n => n.split(/[\s._]/)[0].replace(/^./, m => m.toUpperCase());
+
+/* ---------------------------------------------------------------- helpers */
+const HUES = ['blue', 'purple', 'peach', 'green', 'rose', 'cyan', 'gold'];
+const hash = s => [...s].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+const initials = n => n.split(/[\s._]+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+const av = (name, ch, cls = '') => `<span class="av ${cls}" style="--c:var(--hue-${HUES[hash(name) % HUES.length]})" aria-hidden="true">${esc(initials(name))}${ch ? `<i class="chb ${CH[ch].cls}">${ic(CH[ch].icon)}</i>` : ''}</span>`;
+const tagChip = (t, rm) => `<span class="tg"><i style="--c:var(--${TAGS[t] || 'text-muted'})"></i>${esc(t)}${rm ? `<button data-act="tag-rm" data-v="${esc(t)}" aria-label="Remove tag ${esc(t)}">${ic('x')}</button>` : ''}</span>`;
+const strip = h => h.replace(/<[^>]+>/g, ' ');
+const tri = s => { s = '  ' + s + ' '; const o = new Set(); for (let i = 0; i < s.length - 2; i++) o.add(s.slice(i, i + 3)); return o; };
+const words = s => s.toLowerCase().split(/[^\p{L}\p{N}@.#]+/u).filter(Boolean);
+/* Stand-in for the pg_trgm index: every query word has to share most of its trigrams with
+   some word of the conversation, so "controler deck" still finds the Steam Deck thread. */
+function match(c, q) {
+  if (!q) return true;
+  const text = [CT[c.contact].name, c.title, c.snippet, c.tags.join(' '), ...c.msgs.map(m => strip(m.html))].join(' ').toLowerCase();
+  if (text.includes(q.toLowerCase())) return true;
+  const tw = [...new Set(words(text))].map(tri);
+  return words(q).every(w => { const a = tri(w); return tw.some(b => { let n = 0; a.forEach(t => b.has(t) && n++); return n / a.size >= .6; }); });
+}
+const hl = s => { const e = esc(s), q = S.q.trim(); if (q.length < 2) return e; const i = e.toLowerCase().indexOf(esc(q).toLowerCase()); return i < 0 ? e : e.slice(0, i) + '<mark>' + e.slice(i, i + esc(q).length) + '</mark>' + e.slice(i + esc(q).length); };
+function statusBd(c) {
+  if (c.spam) return `<span class="bd dg">${ic('ban')}Spam · muted</span>`;
+  if (c.status === 'open') return `<span class="bd ok">Open</span>`;
+  if (c.status === 'waiting') return `<span class="bd wt">${ic('hourglass')}Waiting on customer</span>`;
+  if (c.status === 'snoozed') return `<span class="bd wn">${ic('alarm')}Snoozed · ${esc(c.until)}</span>`;
+  return `<span class="bd">${ic('done')}Closed</span>`;
+}
+const chShort = c => c.ch === 'email' ? c.via.split('@')[0] + '@' : c.ch === 'dm' ? 'DM' : '#support';
+let noticeT;
+function notice(html, undo) {
+  const n = $('#notice'); n.innerHTML = html + (undo ? `<button data-act="undo">Undo</button>` : ''); n.hidden = false; S.undo = undo || null;
+  clearTimeout(noticeT); noticeT = setTimeout(() => n.hidden = true, undo ? 6000 : 3200);
+}
+
+/* ---------------------------------------------------------------- list */
+function renderList() {
+  const cnt = s => CONVS.filter(c => c.status === s).length, unread = CONVS.filter(c => c.status === 'open' && c.unread).length;
+  $('#stabs').innerHTML = Object.keys(ST).map(s => `<button class="stab" role="tab" data-act="status" data-v="${s}" aria-selected="${S.status === s}" title="${cnt(s)} ${ST[s].toLowerCase()}${s === 'open' ? ' · ' + unread + ' unread' : ''}">${ST[s]}${s === 'open' ? (unread ? `<span class="n un" aria-label="${unread} unread">${unread}</span>` : '') : s !== 'closed' && cnt(s) ? `<span class="n">${cnt(s)}</span>` : ''}</button>`).join('');
+  $('#chips').innerHTML = [['all', 'All', ''], ['email', 'Email', 'mail'], ['discord', 'Discord', 'discord']].map(([v, l, i]) => `<button class="chip" data-act="chan" data-v="${v}" aria-pressed="${S.channel === v}">${i ? ic(i) : ''}${l}</button>`).join('') +
+    `<span class="grow"></span><button class="chip" data-act="tagmenu" aria-pressed="${!!S.tag}" aria-haspopup="menu">${ic('tag')}${S.tag ? esc(S.tag) : 'Tag'}${ic('down')}</button>`;
+  const rows = CONVS.filter(c => c.status === S.status && (S.channel === 'all' || (S.channel === 'email') === (c.ch === 'email')) && (!S.tag || c.tags.includes(S.tag)) && match(c, S.q.trim()));
+  $('#rows').innerHTML = rows.length ? rows.map(c => {
+    const ct = CT[c.contact], ch = CH[c.ch], pre = c.last === 'out' ? 'You: ' : c.last === 'note' ? 'Note: ' : '';
+    return `<div class="cr${c.id === S.sel ? ' sel' : ''}${c.unread ? ' un' : ''}" role="option" tabindex="0" data-act="open" data-id="${c.id}" aria-selected="${c.id === S.sel}">
+      ${av(ct.name, c.ch)}
+      <div class="cb">
+        <div class="r1"><span class="nm">${hl(ct.name)}</span><time>${c.time}</time></div>
+        <div class="r2">${hl(c.title)}</div>
+        <div class="r3"><span class="sn">${pre}${hl(c.snippet)}</span>${c.unread ? `<span class="cnt" aria-label="${c.unread} unread">${c.unread}</span>` : ''}</div>
+        <div class="r4"><span class="bd ${ch.cls}" title="${ch.label}">${ic(ch.icon)}${chShort(c)}${c.replies ? ' · ' + c.replies : ''}</span>${c.status === 'snoozed' ? `<span class="bd wn">${ic('alarm')}${esc(c.until)}</span>` : ''}${c.tags.map(t => tagChip(t)).join('')}</div>
+      </div></div>`;
+  }).join('') : `<div class="lempty">${ic('inbox')}<span>No ${ST[S.status].toLowerCase()} conversations match.</span><button class="btn sm" data-act="clear">Clear filters</button></div>`;
+}
+function renderTagMenu() {
+  const all = [...new Set(CONVS.flatMap(c => c.tags))].sort();
+  $('#pop-tags').innerHTML = `<h3>Filter by tag</h3><button class="mi${!S.tag ? ' act' : ''}" data-act="tagpick" data-v="">${ic('tag')}Any tag</button><hr>` +
+    all.map(t => `<button class="mi${S.tag === t ? ' act' : ''}" data-act="tagpick" data-v="${esc(t)}">${tagChip(t)}<small>${CONVS.filter(c => c.tags.includes(t)).length}</small></button>`).join('');
+}
+
+/* ---------------------------------------------------------------- conversation */
+function actions(c, sheet) {
+  const b = (act, icon, label, cls = '', extra = '') => sheet
+    ? `<button class="mi ${cls === 'dg' ? 'dg' : ''}" role="menuitem" data-act="${act}" ${extra}>${ic(icon)}${label}</button>`
+    : `<button class="btn sm ab ${cls === 'dg' ? 'tone' : cls === 'ok' ? 'tone' : ''}" ${cls === 'dg' ? 'style="--c:var(--danger)"' : ''} data-act="${act}" ${extra}>${ic(icon)}${label}${act === 'snoozemenu' && !sheet ? ic('down') : ''}</button>`;
+  let h = '';
+  if (c.status !== 'open') h += b('setstatus', 'undo', c.status === 'snoozed' ? 'Unsnooze' : 'Reopen', '', 'data-v="open"');
+  if (c.status === 'open') h += b('setstatus', 'hourglass', 'Wait', '', 'data-v="waiting" title="Waiting on customer"');
+  if (c.status !== 'closed') h += b('snoozemenu', 'alarm', sheet ? 'Snooze…' : 'Snooze', '', 'aria-haspopup="menu"') + b('setstatus', 'done', 'Close', 'ok', 'data-v="closed"');
+  if (!c.spam) h += (sheet ? '<hr>' : '<span class="sep"></span>') + b('spam', 'ban', 'Mark Spam &amp; Mute', 'dg', 'title="Close, tag as spam and block this sender"');
+  return h;
+}
+function attHTML(a, pending, i) {
+  return pending
+    ? `<span class="att">${ic(a.k === 'image' ? 'image' : 'file')}<span class="ell">${esc(a.n)}</span><small>${a.s}</small><button data-act="att-rm" data-v="${i}" aria-label="Remove ${esc(a.n)}">${ic('x')}</button></span>`
+    : `<a class="att" href="#" data-act="dl" data-v="${esc(a.n)}" title="Download ${esc(a.n)}">${ic(a.k === 'image' ? 'image' : 'file')}<span class="ell">${esc(a.n)}</span><small>${a.s}</small>${ic('dl', 'dl')}</a>`;
+}
+function msgHTML(c, m, i) {
+  const k = c.id + ':' + i, atts = m.att && m.att.length ? `<div class="atts">${m.att.map(a => attHTML(a)).join('')}</div>` : '';
+  if (m.t === 'sys') return `<div class="sys">${m.html}</div>`;
+  if (m.t === 'note') return `<article class="msg note"><div class="col"><div class="bub"><header>${ic('lock')}<span class="bd wn">Internal note · never sent to customer</span><span class="grow"></span><span><b>${esc(m.who)}</b> · ${m.time}</span></header>${m.html}${atts}</div></div></article>`;
+  if (m.t === 'out') return `<article class="msg out"><div class="col"><div class="meta"><b>${esc(m.who)}</b><span>${m.time}</span></div><div class="bub">${m.html}${atts}</div><div class="foot"><span class="dlv${m.delivery ? '' : ' spin'}">${m.delivery ? ic('checks') + esc(m.delivery) : ic('loader') + 'Sending…'}</span></div></div></article>`;
+  const to = m.lang === 'DE' ? 'EN' : 'DE', st = S.trn[k];
+  const trn = st === 'load' ? `<div class="trn"><header class="spin">${ic('loader')}Translating ${m.lang} → ${to}…</header></div>`
+    : st ? `<div class="trn"><header>${ic('lang')}Translated ${m.lang} → ${to}<span class="bd ai">AI · on demand</span></header>${m.tr}</div>` : '';
+  const q = m.quoted ? `<details class="quoted"><summary>${ic('right')}<span class="showq">Show ${m.qlabel === 'original' ? 'original' : 'quoted'}</span><span class="hideq">Hide ${m.qlabel === 'original' ? 'original' : 'quoted'}</span></summary><pre class="orig">${esc(m.quoted)}</pre></details>` : '';
+  return `<article class="msg in">${av(m.who, null, 'sm')}<div class="col"><div class="meta"><b>${esc(m.who)}</b><span>${m.time}</span>${c.ch === 'email' ? '<span>· stripped of quotes &amp; signature</span>' : ''}</div><div class="bub">${m.html}${trn}${q}${atts}</div><div class="foot"><button class="lnk ai" data-act="translate" data-k="${k}" aria-pressed="${!!st}">${ic('lang')}${st && st !== 'load' ? 'Hide translation' : 'Translate ' + m.lang + ' → ' + to}</button></div></div></article>`;
+}
+function sumHTML(c) {
+  const st = S.sum[c.id]; if (!st) return '';
+  if (st === 'load') return `<details class="sum" open><summary class="spin">${ic('loader')}<b>Summarizing ${c.msgs.filter(m => m.t !== 'sys').length} messages…</b></summary></details>`;
+  const ct = CT[c.contact], items = c.sum || [`<b>${esc(ct.name)}</b> contacted you via ${CH[c.ch].label}: “${esc(c.title)}”.`, esc(c.snippet), '<b>Suggested next step:</b> ' + (c.status === 'open' ? 'reply to the customer.' : 'no action needed right now (' + ST[c.status].toLowerCase() + ').')];
+  return `<details class="sum" open><summary>${ic('sparkles')}<b>AI summary</b><span class="bd ai">Generated on demand · not sent</span><span class="grow"></span><small>${c.msgs.filter(m => m.t !== 'sys').length} messages incl. notes</small>${ic('down', 'cv')}</summary><ul>${items.map(i => `<li>${i}</li>`).join('')}</ul><footer><button class="lnk" data-act="sum-note">${ic('lock')}Copy into an internal note</button><button class="lnk ai" data-act="summarize">${ic('sparkles')}Regenerate</button><button class="lnk" data-act="sum-x">${ic('x')}Dismiss</button></footer></details>`;
+}
+function renderConv(scroll) {
+  const c = cur(), ct = CT[c.contact], ch = CH[c.ch], st = tl.scrollTop;
+  const who = c.ch === 'email' ? `to <span class="mono">${esc(c.via)}</span>` : c.ch === 'dm' ? `DM with ${BOT}` : `in <span class="mono">#support</span> · ${c.replies} replies`;
+  $('#chead').innerHTML = `<button class="btn icon back" data-act="back" aria-label="Back to conversations">${ic('left')}</button>
+    <span class="chtile ${ch.cls}" title="${ch.label}">${ic(ch.icon)}</span>
+    <div class="ht"><h1 title="${esc(c.title)}">${esc(c.title)}</h1>
+      <div class="hs">${statusBd(c)}<span class="bd chbd ${ch.cls}">${ic(ch.icon)}${ch.label}</span><span class="who">${esc(ct.name)} · ${who}</span><a class="jl" href="#" data-act="jump">${ic('ext')}${ch.jump}</a></div></div>
+    <div class="hact">${actions(c)}<button class="btn icon" data-act="side" aria-label="Contact and context" title="Contact &amp; context">${ic('user')}</button><button class="btn icon moreb" data-act="more" aria-label="Conversation actions" aria-haspopup="menu">${ic('more')}</button></div>`;
+  tl.innerHTML = sumHTML(c) + `<div class="day">${c.time.startsWith('Dec') ? c.time : /d$/.test(c.time) ? 'Earlier this week' : 'Today · Sat, Dec 26'}</div>` + c.msgs.map((m, i) => msgHTML(c, m, i)).join('') + `<button class="jump" id="jump" data-act="latest" hidden>${ic('down')}Jump to latest</button>`;
+  tl.scrollTop = scroll === 'bottom' ? tl.scrollHeight : scroll === 'top' ? 0 : st;
+  updJump();
+}
+const updJump = () => { const j = $('#jump'); if (j) j.hidden = tl.scrollHeight - tl.scrollTop - tl.clientHeight < 90; };
+tl.addEventListener('scroll', updJump, { passive: true });
+
+function syncComposer() {
+  const c = cur(), ct = CT[c.contact], note = S.mode === 'note';
+  desk.dataset.mode = S.mode;
+  $$('[data-act=mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.mode));
+  $('#route').innerHTML = note
+    ? `${ic('lock')}<span class="ell"><b>Internal note</b> — only your team sees this. It is never sent to ${esc(first(ct.name))}.</span>`
+    : `${ic(CH[c.ch].icon)}<span class="ell">Reply goes to <b>${esc(ct.name)}</b> ${c.ch === 'email' ? 'via <span class="mono">' + esc(c.via) + '</span>' : c.ch === 'dm' ? 'as a Discord DM from ' + BOT : 'in the Discord <span class="mono">#support</span> thread as ' + BOT}</span>`;
+  ta.placeholder = note ? 'Write an internal note for your team…' : MOBILE ? 'Write a reply…' : 'Write a reply…  type / for canned responses';
+  $('#sendlbl').textContent = note ? 'Add Internal Note' : MOBILE ? 'Send' : 'Send Reply';
+  $('#send').firstElementChild.firstElementChild.setAttribute('href', note ? '#i-lock' : '#i-send');
+  $('#sk').textContent = S.sendKey === 'ctrl' ? 'Ctrl+Enter' : 'Enter';
+  $('#ai-lang').options[0].textContent = 'Match customer (' + ct.lang + ')';
+  $('#ai-inst').placeholder = c.inst || 'Tell the AI what the reply should say…';
+  $('#pend').innerHTML = S.pend.map((a, i) => attHTML(a, true, i)).join('');
+}
+function autogrow() { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight, MOBILE ? 132 : 200) + 'px'; }
+
+/* ---------------------------------------------------------------- contact pane */
+function renderSide() {
+  const c = cur(), ct = CT[c.contact];
+  const past = [...CONVS.filter(x => x.contact === c.contact).map(x => ({ id: x.id, ch: x.ch, title: x.title, status: x.status, date: x.id === c.id ? 'This conversation' : x.time })), ...ct.past];
+  $('#side').innerHTML = `
+    <div class="shd"><h2 class="grow">Contact &amp; context</h2><button class="btn icon" data-act="side" aria-label="Close">${ic('x')}</button></div>
+    <section class="sec">
+      <div class="row">${av(ct.name, null, 'lg')}<div class="grow"><h2>${esc(ct.name)}</h2><small>${esc(ct.sub)}</small></div></div>
+      <span class="label">Linked identities</span>
+      ${ct.ids.map(i => `<div class="idr"><span class="bd ${i.ch === 'email' ? 'em' : 'dc'}">${ic(i.ch === 'email' ? 'mail' : 'discord')}${i.ch === 'email' ? 'Email' : 'Discord'}</span><span class="mono ell grow">${esc(i.v)}</span>${i.merged ? '<span class="bd ok">merged</span>' : ''}</div>`).join('')}
+      <button class="btn sm block" data-act="merge">${ic('merge')}Merge contact</button>
+      <dl class="facts"><dt>First contact</dt><dd>${ct.since}</dd><dt>Conversations</dt><dd>${past.length} · all channels</dd><dt>Writes in</dt><dd>${ct.lang}</dd></dl>
+    </section>
+    <section class="sec">
+      <div class="row"><span class="label grow">Contact notes · private</span><span class="autosave" id="autosave">${ic('check')}Saved</span></div>
+      <textarea id="cnotes" aria-label="Private contact notes" placeholder="Anything your team should remember about this contact…">${esc(ct.notes)}</textarea>
+      <small>Team-only. Follows this contact across every channel and conversation.</small>
+    </section>
+    <section class="sec">
+      <span class="label">Conversation tags</span>
+      <div class="tags">${c.tags.map(t => tagChip(t, true)).join('')}<input class="taginp" id="taginp" placeholder="+ Tag" list="taglist" aria-label="Add tag"><datalist id="taglist">${Object.keys(TAGS).filter(t => !c.tags.includes(t)).map(t => `<option value="${t}">`).join('')}</datalist></div>
+    </section>
+    <section class="sec">
+      <div class="row"><span class="label grow">Past conversations</span><small>${past.length}</small></div>
+      <div class="past">${past.map(p => `<button class="pr${p.id === c.id ? ' cur' : ''}" data-act="past" data-id="${p.id || ''}"><span class="pi ${CH[p.ch].cls}" title="${CH[p.ch].label}">${ic(CH[p.ch].icon)}</span><span class="pt">${esc(p.title)}</span><span class="bd ${p.status === 'open' ? 'ok' : p.status === 'waiting' ? 'wt' : p.status === 'snoozed' ? 'wn' : ''}">${ST[p.status]}</span><small>${CH[p.ch].label} · ${p.date}</small></button>`).join('')}</div>
+    </section>`;
+}
+function renderMerge() {
+  const ct = CT[cur().contact], d = ct.dupe && !ct.dupeDone ? ct.dupe : null;
+  $('#pop-merge').innerHTML = `<div class="mhd"><span class="tile">${ic('merge')}</span><div class="grow"><h2>Merge contact</h2><small>into ${esc(ct.name)}</small></div><button class="btn icon" data-act="closepop" aria-label="Close">${ic('x')}</button></div>
+    <div class="mbd"><label class="search"><svg class="i"><use href="#i-search"/></svg><input type="search" placeholder="Search contacts by name, email or Discord handle…" aria-label="Search contacts" style="padding-right:12px"></label>
+      <span class="label">${d ? 'Likely the same person' : 'No likely duplicates found'}</span>
+      ${d ? `<div class="cand">${av(d.name, d.ch)}<div class="grow"><b class="ell" style="display:block">${esc(d.v)}</b><small>${esc(d.why)}</small></div><button class="btn sm primary" data-act="merge-do">${ic('merge')}Merge</button></div>` : ''}
+      <div class="callout"><svg class="i"><use href="#i-info"/></svg><p>Merging combines identities, private notes and the conversation history of both contacts. Nothing is sent to the customer, and you can split them again from the contact card.</p></div></div>`;
+}
+
+/* ---------------------------------------------------------------- popovers / sheets */
+function openPop(id, anchor, opt = {}) {
+  closePop();
+  const p = $('#' + id); p.hidden = false; S.pop = p; S.anchor = anchor || null;
+  const modal = p.classList.contains('modal');
+  if (!MOBILE && !modal && anchor) {
+    const f = frame.getBoundingClientRect(), a = anchor.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+    let left = (opt.right ? a.right - w : a.left) - f.left, top = a.bottom - f.top + 6;
+    if (opt.up || top + h > f.height - 8) top = a.top - f.top - h - 6;
+    p.style.left = Math.max(8, Math.min(left, f.width - w - 8)) + 'px'; p.style.top = Math.max(8, top) + 'px';
+  }
+  syncScrim();
+}
+function closePop() { if (S.pop) { S.pop.hidden = true; S.pop = null; S.anchor = null; S.slash = false; syncScrim(); } }
+const sheetOpen = () => root.dataset.side === 'sheet' && root.dataset.sideopen === 'true';
+function syncScrim() { const over = !!S.pop && (MOBILE || S.pop.classList.contains('modal')); scrim.hidden = !(over || sheetOpen()); scrim.classList.toggle('over', over); }
+function setSide(open) { root.dataset.sideopen = open; syncScrim(); }
+const mq = matchMedia('(min-width:1240px)');
+function fitSide() { root.dataset.side = MOBILE || !mq.matches ? 'sheet' : 'dock'; setSide(root.dataset.side === 'dock'); }
+mq.addEventListener('change', fitSide);
+
+function renderCanned(filter = '') {
+  const f = filter.toLowerCase(), list = CANNED.filter(c => !f || c.k.includes(f) || c.t.toLowerCase().includes(f.replace('/', '')));
+  $('#pop-canned').innerHTML = `<h3>Canned responses</h3>` + (list.length ? list.map((c, i) => `<button class="cn${i === 0 ? ' act' : ''}" data-act="cn-pick" data-v="${esc(c.k)}"><span class="row"><span class="k">${esc(c.k)}</span><b class="ell">${esc(c.t)}</b></span><small>${esc(c.b.replace(/\s+/g, ' ').slice(0, 78))}…</small></button>`).join('') : `<div class="lempty" style="padding:18px">No response matches “${esc(filter)}”.</div>`) +
+    `<div class="pfoot"><span class="grow">Inserted into the composer — you still press send.</span><button class="lnk" data-act="cn-manage">${ic('gear')}Manage</button></div>`;
+}
+
+/* ---------------------------------------------------------------- settings */
+const sw = (on, label, act = 'sw', v = '') => `<button class="sw" role="switch" aria-checked="${!!on}" data-act="${act}" data-v="${v}" aria-label="${label}"></button>`;
+function renderSettings() {
+  $('#alias-badge').innerHTML = `${ic('check')}Watching ${ALIASES.filter(a => a.on).length} addresses`;
+  $('#aliases').innerHTML = `<div class="trw th"><span>Address</span><span>Mail account</span><span>Conversations</span><span></span></div>` +
+    ALIASES.map((a, i) => `<div class="trw"><span class="mono ell">${esc(a.v)}</span><small>${a.acct}</small><small>${a.n} conversations</small>${sw(a.on, 'Watch ' + a.v, 'alias', i)}</div>`).join('') +
+    `<div class="trw add"><input id="alias-in" placeholder="alias@${ORG}" aria-label="Add watched address"><button class="btn sm" data-act="alias-add">${ic('plus')}Add</button></div>`;
+  $('#labels').innerHTML = LABELS.map((l, i) => `<span class="tg">${ic('tag')}${esc(l)}<button data-act="label-rm" data-v="${i}" aria-label="Remove label ${esc(l)}">${ic('x')}</button></span>`).join('') + `<input class="taginp" id="label-in" placeholder="+ Label" aria-label="Add watched label">`;
+  if (!$('#spamopts').children.length) $('#spamopts').innerHTML = SPAMOPTS.map(([t, d]) => `<div class="opt"><div><b>${t}</b><small>${d}</small></div>${sw(true, strip(t))}</div>`).join('');
+  $('#block').innerHTML = `<div class="trw th"><span>Sender / domain</span><span>Type</span><span>Added</span><span>Blocked</span><span></span></div>` +
+    BLOCK.map((b, i) => `<div class="trw"><span class="mono ell">${esc(b.v)}</span><span><span class="bd ${b.type === 'Domain' ? 'wn' : b.type === 'Sender' ? 'em' : 'dc'}">${b.type}</span></span><small>${esc(b.src)}</small><small>${b.n}×</small><span class="acts"><button class="btn icon" data-act="block-rm" data-v="${i}" aria-label="Unblock ${esc(b.v)}" title="Unblock">${ic('trash')}</button></span></div>`).join('') +
+    `<div class="trw add"><input id="block-in" placeholder="sender@example.com or *.example.com" aria-label="Block sender or domain"><button class="btn sm" data-act="block-add">${ic('ban')}Block</button></div>`;
+  $('#channels').innerHTML = `<div class="trw th"><span>Channel</span><span>ID</span><span>Type</span><span></span><span></span></div>` +
+    CHANNELS.map((c, i) => `<div class="trw"><b class="mono">${esc(c.name)}</b><span class="mono muted ell">${c.id}</span><span><span class="bd dc">${ic(c.type === 'Forum' ? 'forum' : 'discord')}${c.type}</span></span>${sw(c.on, 'Watch ' + c.name, 'chan-sw', i)}<span class="acts"><button class="btn icon" data-act="chan-rm" data-v="${i}" aria-label="Remove ${esc(c.name)}">${ic('trash')}</button></span></div>`).join('') +
+    `<div class="trw add"><input id="chan-in" class="mono" inputmode="numeric" placeholder="Forum or channel ID, e.g. 1184467201339400214" aria-label="Add forum or channel ID"><button class="btn sm" data-act="chan-add">${ic('plus')}Add</button></div>`;
+  $('#cannedtbl').innerHTML = `<div class="trw th"><span>Shortcut</span><span>Title</span><span>Body</span><span></span></div>` +
+    CANNED.map((c, i) => `<div class="trw"><b class="mono" style="color:var(--accent)">${esc(c.k)}</b><span class="ell">${esc(c.t)}</span><small class="ell">${esc(c.b.replace(/\s+/g, ' '))}</small><span class="acts"><button class="btn icon" data-act="cn-edit" data-v="${i}" aria-label="Edit ${esc(c.k)}" title="Edit">${ic('edit')}</button><button class="btn icon" data-act="cn-del" data-v="${i}" aria-label="Delete ${esc(c.k)}" title="Delete">${ic('trash')}</button></span></div>`).join('');
+  const p = PROV[S.prov];
+  $$('[data-act=prov]').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === S.prov));
+  $('#provfields').innerHTML = (p.core ? '' : `<label class="field"><span>Endpoint</span><input class="mono" value="${p.ep}"></label><label class="field"><span>Model</span><input class="mono" value="${p.model}"></label>` + (p.key ? `<label class="field"><span>API key</span><input class="mono" type="password" value="sk-mock-key-not-real" autocomplete="off"></label>` : '')) +
+    `<div class="callout ${S.prov === 'openai' ? 'wn' : ''}" style="grid-column:1/-1"><svg class="i"><use href="#i-info"/></svg><p><b>${p.name}.</b> ${p.note}</p></div>`;
+}
+
+/* ---------------------------------------------------------------- actions */
+function refresh(scroll) { renderList(); renderConv(scroll); renderSide(); syncComposer(); }
+function openConv(id) {
+  const c = CONVS.find(x => x.id === id); if (!c) return;
+  const firstOpen = !c.seen; c.seen = true;
+  S.sel = id; c.unread = 0; S.status = c.status; S.pend = []; ta.value = ''; autogrow(); $('#aimark').hidden = true; $('#ai-inst').value = '';
+  desk.dataset.screen = 'conv'; if (root.dataset.side === 'sheet') setSide(false);
+  refresh(firstOpen && S.sum[id] ? 'top' : 'bottom');
+}
+function setView(v) {
+  desk.dataset.view = v; $$('.tab').forEach(t => t.setAttribute('aria-selected', t.dataset.v === v));
+  if (v === 'settings') { renderSettings(); if (root.dataset.side === 'sheet') setSide(false); }
+}
+function delivery(c) { return c.ch === 'email' ? 'Sent via ' + c.via : c.ch === 'dm' ? 'Delivered via Discord DM · ModMail' : 'Delivered to Discord #support'; }
+function send() {
+  const txt = ta.value.trim(), c = cur(); if (!txt && !S.pend.length) { ta.focus(); return; }
+  const html = txt.split(/\n{2,}/).filter(Boolean).map(p => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+  if (S.mode === 'note') { c.msgs.push({ t: 'note', who: ME, time: now(), html, att: S.pend.slice() }); c.last = 'note'; notice(`${ic('lock')}Internal note added — not sent to ${esc(first(CT[c.contact].name))}`); }
+  else { const m = { t: 'out', who: ME, time: now(), html, att: S.pend.slice(), delivery: null }; c.msgs.push(m); c.last = 'out'; c.time = 'now';
+    setTimeout(() => { m.delivery = delivery(c); if (cur() === c) renderConv(); }, 900); }
+  c.snippet = txt.replace(/\s+/g, ' ') || S.pend[0].n;
+  ta.value = ''; S.pend = []; $('#aimark').hidden = true; autogrow(); refresh('bottom');
+}
+function insertCanned(k) {
+  const c = CANNED.find(x => x.k === k); if (!c) return;
+  const body = c.b.replace(/\{\{first_name\}\}/g, first(CT[cur().contact].name));
+  ta.value = S.slash ? ta.value.replace(/(^|\n)\/\S*$/, '$1') + body : (ta.value ? ta.value.replace(/\s*$/, '\n\n') : '') + body;
+  closePop(); autogrow(); ta.focus();
+}
+function draft(c, lang, tone) {
+  const n = first(CT[c.contact].name), de = lang === 'de';
+  const hi = de ? (tone === 'Formal' ? 'Guten Tag ' + CT[c.contact].name : 'Hallo ' + n) : (tone === 'Formal' ? 'Dear ' + CT[c.contact].name : tone === 'Neutral' ? 'Hello ' + n : 'Hi ' + n);
+  const bye = de ? (tone === 'Formal' ? 'Mit freundlichen Grüßen' : 'Viele Grüße') + '\nMika · Lanternworks Support' : (tone === 'Formal' ? 'Kind regards' : 'Best') + '\nMika · Lanternworks Support';
+  const body = c.id === 'c1'
+    ? (de ? 'vielen Dank für den Spielstand – damit konnten wir den Fehler nachvollziehen. Der Absturz beim Laden wird mit dem nächsten Patch behoben, und dein Fortschritt bleibt vollständig erhalten.\n\nSollte das Spiel bis dahin an einer anderen Stelle abstürzen, schick uns bitte noch einmal die aktuelle Player.log – dann prüfen wir den Fix direkt gegen deinen Fall.'
+          : 'thank you for the save file — with it we were able to reproduce the problem. The crash on load will be fixed in the next patch, and your progress stays fully intact.\n\nIf the game crashes anywhere else in the meantime, please send us the current Player.log again so we can check the fix against your case.')
+    : (de ? 'danke für deine Nachricht und die Details. Wir sehen uns das gerade an und melden uns, sobald wir mehr wissen.\n\nFalls du noch eine aktuelle Player.log hast, hilft uns die sehr weiter.'
+          : 'thanks for reaching out and for the details. We’re looking into this right now and will get back to you as soon as we know more.\n\nIf you have a recent Player.log at hand, that would help us a lot.');
+  return hi + ',\n\n' + body + '\n\n' + bye;
+}
+const setSw = (el, on) => el.setAttribute('aria-checked', on);
+
+const A = {
+  scheme(el) { root.dataset.scheme = el.dataset.v; $$('[data-act=scheme]').forEach(b => b.setAttribute('aria-pressed', b === el)); },
+  view(el) { setView(el.dataset.v); },
+  status(el) { S.status = el.dataset.v; renderList(); },
+  chan(el) { S.channel = el.dataset.v; renderList(); },
+  tagmenu(el) { renderTagMenu(); openPop('pop-tags', el, { right: true }); },
+  tagpick(el) { S.tag = el.dataset.v || null; closePop(); renderList(); },
+  clear() { S.q = ''; $('#q').value = ''; S.tag = null; S.channel = 'all'; renderList(); },
+  open(el) { openConv(el.dataset.id); },
+  back() { desk.dataset.screen = 'list'; renderList(); },
+  side() { setSide(root.dataset.sideopen !== 'true'); },
+  more(el) { $('#pop-actions').innerHTML = `<h3 class="ell">${esc(cur().title)}</h3>` + actions(cur(), true) + `<hr><button class="mi" data-act="jump">${ic('ext')}${CH[cur().ch].jump}</button>`; openPop('pop-actions', el, { right: true }); },
+  jump() { closePop(); const c = cur(); notice(`${ic('ext')}Would open ${c.ch === 'email' ? 'the original message in core.mail' : 'discord.com/channels/… in the Discord app'}`); },
+  latest() { tl.scrollTo({ top: tl.scrollHeight, behavior: 'smooth' }); },
+  snoozemenu(el) { const a = MOBILE ? null : el; openPop('pop-snooze', a, { right: true }); },
+  snooze(el) {
+    const c = cur(); let v = el.dataset.v;
+    if (v === 'custom') { const d = new Date($('#snz-custom').value); v = isNaN(d) ? 'custom date' : d.toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); }
+    const prev = { status: c.status, until: c.until }; c.status = 'snoozed'; c.until = v; c.msgs.push({ t: 'sys', html: ic('alarm') + 'Snoozed until <b>' + esc(v) + '</b>' });
+    closePop(); refresh('bottom'); notice(`${ic('alarm')}Snoozed until <b>${esc(v)}</b> — reopens earlier if the customer replies`, () => { c.msgs.pop(); Object.assign(c, prev); refresh(); });
+  },
+  setstatus(el) {
+    const c = cur(), v = el.dataset.v, prev = c.status, lock = c.ch === 'forum' && $('#autolock').getAttribute('aria-checked') === 'true';
+    c.status = v; if (v === 'open') c.spam = false; closePop();
+    c.msgs.push({ t: 'sys', html: v === 'closed' ? 'Closed' + (lock ? ' · Discord thread archived &amp; locked' : '') + ' · ' + now() : v === 'waiting' ? 'Status set to <b>Waiting</b> on customer · ' + now() : 'Reopened' + (lock ? ' · Discord thread unlocked' : '') + ' · ' + now() });
+    refresh('bottom');
+    notice(`${ic(v === 'closed' ? 'done' : v === 'waiting' ? 'hourglass' : 'undo')}${v === 'closed' ? 'Conversation closed' + (lock ? ' · Discord thread archived &amp; locked' : '') : v === 'waiting' ? 'Waiting on customer — reopens when they reply' : 'Conversation reopened'}`, () => { c.msgs.pop(); c.status = prev; refresh(); });
+  },
+  spam() {
+    const c = cur(), ct = CT[c.contact], prev = { status: c.status, tags: c.tags.slice() };
+    const pat = c.ch === 'email' ? ct.ids.find(i => i.ch === 'email').v : 'discord:' + ct.ids.find(i => i.ch === 'discord').v;
+    c.status = 'closed'; c.spam = true; if (!c.tags.includes('spam')) c.tags.push('spam');
+    const entry = { v: pat, type: c.ch === 'email' ? 'Sender' : 'Discord user', src: 'Mark Spam & Mute · just now', n: 1 }; BLOCK.unshift(entry);
+    c.msgs.push({ t: 'sys', html: ic('ban') + 'Marked as spam · <b>' + esc(pat) + '</b> muted' });
+    closePop(); refresh('bottom');
+    notice(`${ic('ban')}Marked as spam · <b>${esc(pat)}</b> muted — future messages are skipped`, () => { c.msgs.pop(); c.spam = false; Object.assign(c, prev); BLOCK.splice(BLOCK.indexOf(entry), 1); refresh(); });
+  },
+  undo() { const u = S.undo; $('#notice').hidden = true; if (u) u(); },
+  summarize() {
+    const c = cur(); S.sum[c.id] = 'load'; renderConv('top');
+    setTimeout(() => { S.sum[c.id] = true; if (cur() === c) renderConv('top'); }, 900);
+  },
+  'sum-x'() { S.sum[S.sel] = false; renderConv(); },
+  'sum-note'() {
+    const c = cur(), items = [...$$('details.sum li')].map(li => '• ' + li.textContent);
+    S.mode = 'note'; syncComposer(); ta.value = 'AI summary (reviewed):\n' + items.join('\n'); autogrow(); ta.focus();
+    notice(`${ic('lock')}Summary copied into an internal note draft — edit, then add it`);
+  },
+  translate(el) {
+    const k = el.dataset.k;
+    if (S.trn[k]) { S.trn[k] = false; renderConv(); return; }
+    S.trn[k] = 'load'; renderConv(); setTimeout(() => { if (S.trn[k] === 'load') { S.trn[k] = true; renderConv(); } }, 700);
+  },
+  dl(el) { notice(`${ic('dl')}Downloading <b>${esc(el.dataset.v)}</b>`); },
+  mode(el) { S.mode = el.dataset.v; syncComposer(); ta.focus(); },
+  aidraft(el) { const p = $('#aidraft'); p.hidden = !p.hidden; el.setAttribute('aria-expanded', !p.hidden); if (!p.hidden) $('#ai-inst').focus(); },
+  gen(el) {
+    const c = cur(), inp = $('#ai-inst'); if (!inp.value.trim()) inp.value = inp.placeholder;
+    const lang = $('#ai-lang').value === 'match' ? (CT[c.contact].lang === 'German' ? 'de' : 'en') : $('#ai-lang').value, tone = $('#ai-tone').value;
+    el.disabled = true; el.classList.add('spin'); el.innerHTML = ic('loader') + 'Drafting…';
+    setTimeout(() => {
+      el.disabled = false; el.classList.remove('spin'); el.innerHTML = ic('sparkles') + 'Regenerate draft';
+      if (cur() !== c) return;
+      ta.value = draft(c, lang, tone); autogrow(); $('#aimark').hidden = false;
+      if (MOBILE) { $('#aidraft').hidden = true; $('#aidraft-btn').setAttribute('aria-expanded', false); } /* give the small screen back to the draft */
+      ta.focus();
+      notice(`${ic('sparkles')}Draft inserted — nothing was sent. Review and edit before you press Send.`);
+    }, 1000);
+  },
+  attach() { const pool = [{ n: 'hotfix-instructions.pdf', s: '112 KB', k: 'file' }, { n: 'settings-screenshot.png', s: '430 KB', k: 'image' }, { n: 'Player.log', s: '96 KB', k: 'file' }]; S.pend.push(pool[S.pend.length % pool.length]); syncComposer(); },
+  'att-rm'(el) { S.pend.splice(+el.dataset.v, 1); syncComposer(); },
+  canned(el) { renderCanned(); openPop('pop-canned', el, { up: true }); },
+  'cn-pick'(el) { insertCanned(el.dataset.v); },
+  'cn-manage'() { closePop(); setView('settings'); setTimeout(() => A.sec($('[data-v=s-canned]')), 30); },
+  sendkey() { S.sendKey = S.sendKey === 'ctrl' ? 'enter' : 'ctrl'; syncComposer(); notice(`${ic('check')}${S.sendKey === 'enter' ? 'Enter sends · Shift+Enter adds a line break' : 'Ctrl+Enter sends · Enter adds a line break'}`); },
+  send,
+  merge() { renderMerge(); openPop('pop-merge'); },
+  'merge-do'() { const ct = CT[cur().contact], d = ct.dupe; ct.ids.push({ ch: d.ch, v: d.v, merged: true }); ct.dupeDone = true; ct.past.unshift({ ch: d.ch, title: 'Earlier conversation from merged identity', status: 'closed', date: 'Oct 2026' }); closePop(); renderSide(); notice(`${ic('merge')}Merged <b>${esc(d.v)}</b> into ${esc(ct.name)}`); },
+  'tag-rm'(el) { const c = cur(); c.tags = c.tags.filter(t => t !== el.dataset.v); renderSide(); renderList(); },
+  past(el) { if (el.dataset.id) { if (el.dataset.id !== S.sel) openConv(el.dataset.id); else setSide(root.dataset.side === 'dock'); } else notice(`${ic('info')}Archived conversation — opens read-only in the timeline`); },
+  closepop() { closePop(); },
+  toast(el) { notice(`${ic('info')}${esc(el.dataset.msg)}`); },
+  /* settings */
+  sec(el) { S.navLock = Date.now() + 900; $$('.snav button').forEach(b => b.classList.toggle('on', b === el)); const t = $('#' + el.dataset.v), sb = $('#sbody'); sb.scrollTo({ top: t.offsetTop - sb.offsetTop - 12, behavior: 'smooth' }); el.scrollIntoView({ block: 'nearest', inline: 'center' }); },
+  sw(el) { setSw(el, el.getAttribute('aria-checked') !== 'true'); },
+  alias(el) { const a = ALIASES[+el.dataset.v]; a.on = !a.on; renderSettings(); },
+  'alias-add'() { const i = $('#alias-in'), v = i.value.trim(); if (!/^\S+@\S+\.\S+$/.test(v)) { i.focus(); return notice(`${ic('info')}Enter a full address, e.g. press@${ORG}`); } ALIASES.push({ v, acct: 'Studio Mail (IMAP)', n: 0, on: true }); renderSettings(); },
+  'label-rm'(el) { LABELS.splice(+el.dataset.v, 1); renderSettings(); },
+  'block-add'() { const i = $('#block-in'), v = i.value.trim(); if (!v) return i.focus(); BLOCK.unshift({ v, type: v.includes('@') ? 'Sender' : 'Domain', src: 'Manual · just now', n: 0 }); renderSettings(); },
+  'block-rm'(el) { const [b] = BLOCK.splice(+el.dataset.v, 1); renderSettings(); notice(`${ic('check')}<b>${esc(b.v)}</b> unblocked`, () => { BLOCK.unshift(b); renderSettings(); }); },
+  'chan-sw'(el) { const c = CHANNELS[+el.dataset.v]; c.on = !c.on; renderSettings(); },
+  'chan-rm'(el) { CHANNELS.splice(+el.dataset.v, 1); renderSettings(); },
+  'chan-add'() { const i = $('#chan-in'), v = i.value.trim(); if (!/^\d{17,20}$/.test(v)) { i.focus(); return notice(`${ic('info')}Discord IDs are 17–20 digits — right-click the channel → Copy Channel ID`); } CHANNELS.push({ name: '#channel-' + v.slice(-4), id: v, type: 'Forum', on: true }); renderSettings(); },
+  reconnect() { const b = $('#gwbadge'); b.className = 'bd wn spin'; b.innerHTML = ic('loader') + 'Reconnecting…'; setTimeout(() => { b.className = 'bd ok'; b.innerHTML = '<i class="pulse"></i>Connected · ' + BOT; }, 1200); },
+  prov(el) { S.prov = el.dataset.v; $('#testres').className = 'muted'; $('#testres').textContent = 'Not tested in this session'; renderSettings(); },
+  testai(el) {
+    const r = $('#testres'); el.disabled = true; r.className = 'bd ai spin'; r.innerHTML = ic('loader') + 'Testing…';
+    setTimeout(() => { el.disabled = false; r.className = 'bd ok'; r.innerHTML = ic('check') + (S.prov === 'core' ? 'OK · core.assistant reachable' : 'OK · ' + (S.prov === 'ollama' ? '412 ms · model loaded' : '268 ms · model available')); }, 1100);
+  },
+  'cn-new'() { S.cnEdit = -1; $('#cn-h').textContent = 'New canned response'; $('#cn-k').value = '/'; $('#cn-t').value = ''; $('#cn-b').value = 'Hi {{first_name}},\n\n'; openPop('pop-cnedit'); $('#cn-k').focus(); },
+  'cn-edit'(el) { const c = CANNED[S.cnEdit = +el.dataset.v]; $('#cn-h').textContent = 'Edit ' + c.k; $('#cn-k').value = c.k; $('#cn-t').value = c.t; $('#cn-b').value = c.b; openPop('pop-cnedit'); },
+  'cn-save'() {
+    let k = $('#cn-k').value.trim().toLowerCase().replace(/\s+/g, '-'); const t = $('#cn-t').value.trim(), b = $('#cn-b').value.trim();
+    if (k && k[0] !== '/') k = '/' + k;
+    if (k.length < 2 || !t || !b) return notice(`${ic('info')}Shortcut, title and body are all required`);
+    if (CANNED.some((c, i) => c.k === k && i !== S.cnEdit)) return notice(`${ic('info')}<b>${esc(k)}</b> is already used by another response`);
+    if (S.cnEdit < 0) CANNED.push({ k, t, b }); else CANNED[S.cnEdit] = { k, t, b };
+    closePop(); renderSettings(); notice(`${ic('check')}Saved <b>${esc(k)}</b>`);
+  },
+  'cn-del'(el) { const i = +el.dataset.v, [c] = CANNED.splice(i, 1); renderSettings(); notice(`${ic('trash')}Deleted <b>${esc(c.k)}</b>`, () => { CANNED.splice(i, 0, c); renderSettings(); }); },
+};
+
+/* ---------------------------------------------------------------- events */
+document.addEventListener('click', e => {
+  const el = e.target.closest('[data-act]');
+  if (S.pop && !e.target.closest('.pop')) { const same = el && el === S.anchor; closePop(); if (same || !el || e.target === scrim) return; }
+  if (e.target === scrim) { if (root.dataset.side === 'sheet') setSide(false); return; }
+  if (!el) return;
+  if (el.tagName === 'A') e.preventDefault();
+  const fn = A[el.dataset.act]; if (fn) fn(el, e);
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { if (S.pop) closePop(); else if (sheetOpen()) setSide(false); return; }
+  if (e.key === 'Enter' && e.target.matches('.cr')) { e.preventDefault(); openConv(e.target.dataset.id); return; }
+  if (e.key === 'Enter' && e.target.id === 'taginp') {
+    const v = e.target.value.trim().toLowerCase().replace(/\s+/g, '-'), c = cur(); if (!v) return;
+    if (!c.tags.includes(v)) c.tags.push(v); if (!TAGS[v]) TAGS[v] = 'hue-' + HUES[hash(v) % HUES.length];
+    renderSide(); renderList(); $('#taginp').focus(); return;
+  }
+  if (e.key === 'Enter' && e.target.id === 'label-in') { const v = e.target.value.trim(); if (v) { LABELS.push(v); renderSettings(); $('#label-in').focus(); } return; }
+  if (e.key === 'Enter' && ['alias-in', 'block-in', 'chan-in'].includes(e.target.id)) { A[e.target.id.replace('-in', '-add')](); return; }
+  if (e.key === 'Enter' && e.target.id === 'ai-inst') { A.gen($('#genbtn')); return; }
+  if (e.target === ta) {
+    if (S.pop && S.pop.id === 'pop-canned' && S.slash && e.key === 'Enter') { const f = $('#pop-canned .cn'); if (f) { e.preventDefault(); insertCanned(f.dataset.v); } return; }
+    if (e.key === 'Enter' && !e.shiftKey && (S.sendKey === 'enter' || e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); }
+  }
+});
+ta.addEventListener('input', () => {
+  autogrow();
+  const m = ta.value.match(/(?:^|\n)(\/\S*)$/);
+  if (m && S.mode === 'reply') {
+    const isOpen = S.pop && S.pop.id === 'pop-canned';
+    renderCanned(m[1]);
+    if (!isOpen || !MOBILE) openPop('pop-canned', $('#cannedbtn'), { up: true }); /* desktop re-anchors because the list height changed */
+    S.slash = true;
+  } else if (S.slash) closePop();
+});
+$('#q').addEventListener('input', e => { S.q = e.target.value; renderList(); });
+$('#sbody').addEventListener('scroll', e => { /* keep the section nav in step with what is on screen */
+  if (Date.now() < S.navLock) return; /* a section was just picked from the nav: don't let the scroll on the way there override it */
+  const sb = e.currentTarget, end = sb.scrollTop + sb.clientHeight >= sb.scrollHeight - 4, cards = $$('.scard', sb);
+  const on = end ? cards[cards.length - 1] : cards.filter(c => c.offsetTop - sb.offsetTop <= sb.scrollTop + 60).pop() || cards[0];
+  $$('.snav button').forEach(b => b.classList.toggle('on', b.dataset.v === on.id));
+}, { passive: true });
+let saveT;
+$('#side').addEventListener('input', e => {
+  if (e.target.id !== 'cnotes') return;
+  CT[cur().contact].notes = e.target.value; const a = $('#autosave'); a.classList.add('spin'); a.innerHTML = ic('loader') + 'Saving…';
+  clearTimeout(saveT); saveT = setTimeout(() => { a.classList.remove('spin'); a.innerHTML = ic('check') + 'Saved · just now'; }, 700);
+});
+
+/* ---------------------------------------------------------------- boot */
+fitSide();
+if (!MOBILE) { CONVS[0].seen = true; CONVS[0].unread = 0; } /* desktop starts with the first conversation open; mobile starts on the list */
+refresh('top'); renderSettings();
+})();
+</script>
+</body>
+</html>
