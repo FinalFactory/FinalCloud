@@ -4,6 +4,7 @@ use (
 	./core
 	./modules/accounting
 	./modules/calendar
+	./modules/desk
 	./modules/finance
 	./modules/llm-sorter
 	./modules/mail

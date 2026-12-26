@@ -37,6 +37,7 @@ services:
       DATABASE_URL: postgres://homecore:${POSTGRES_PASSWORD:?}@postgres:5432/homecore?sslmode=disable
       HOMECORE_MASTER_KEY: ${HOMECORE_MASTER_KEY:?}
       HOMECORE_MAIL_URL: http://mail:8081
+      HOMECORE_DESK_URL: http://desk:8087
     volumes:
       - nats_data:/data/nats
     networks:
@@ -158,11 +159,52 @@ services:
       - ts_state:/data/tailscale
     networks: [homecore-net]
 
+  desk:
+    build:
+      context: ..
+      dockerfile: modules/desk/Dockerfile
+    restart: unless-stopped
+    labels:
+      homecore.managed: "true"
+      homecore.module.id: "core.desk"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      core:
+        condition: service_healthy
+      mail:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8087/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 15s
+    environment:
+      CORE_URL: http://core:8080
+      DATABASE_URL: postgres://homecore:${POSTGRES_PASSWORD:?}@postgres:5432/homecore?sslmode=disable
+      NATS_URL: nats://core:4222
+      HOMECORE_MASTER_KEY: ${HOMECORE_MASTER_KEY:?}
+      HOMECORE_INTERNAL_SECRET: ${HOMECORE_INTERNAL_SECRET:?}
+      MAIL_URL: http://mail:8081
+      DESK_DATA_DIR: /data/desk
+      OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      DESK_DISCORD_TOKEN: ${DESK_DISCORD_TOKEN:-}
+    volumes:
+      - desk_data:/data/desk
+    networks: [homecore-net]
+
 volumes:
   ts_state:
   pg_data:
   nats_data:
   mail_blobs:
+  desk_data:
 
 networks:
   homecore-net:

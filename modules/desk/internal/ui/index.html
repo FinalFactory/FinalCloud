@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="en" data-layout="desktop" data-side="dock" data-sideopen="true">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Desk · HomeCore</title>
+    <link rel="stylesheet" href="base.css" />
+    <link rel="stylesheet" href="app.css" />
+    <script type="module" src="skin.js"></script>
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <svg class="sprite" aria-hidden="true">
+      <symbol id="i-mail" viewBox="0 0 24 24">
+        <rect x="2" y="4" width="20" height="16" rx="2" />
+        <path d="m22 7-10 6L2 7" />
+      </symbol>
+      <symbol id="i-discord" viewBox="0 0 24 24">
+        <path
+          d="M7.2 6.2c1.5-.6 3.1-.9 4.800-.9s3.300.3 4.800.9c1.900 2.800 2.900 5.900 2.600 9.600-1.400 1.100-2.900 1.800-4.500 2.200l-1-1.800c-.6.2-1.200.3-1.900.3s-1.300-.1-1.900-.3l-1 1.800c-1.600-.4-3.100-1.100-4.500-2.200-.3-3.700.7-6.800 2.600-9.600Z"
+        />
+        <circle cx="9.300" cy="12.300" r="1.100" fill="currentColor" />
+        <circle cx="14.700" cy="12.300" r="1.100" fill="currentColor" />
+      </symbol>
+      <symbol id="i-forum" viewBox="0 0 24 24">
+        <path d="M14 9a2 2 0 0 1-2 2H6l-4 4V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2z" />
+        <path d="M18 9h2a2 2 0 0 1 2 2v11l-4-4h-6a2 2 0 0 1-2-2v-1" />
+      </symbol>
+      <symbol id="i-search" viewBox="0 0 24 24">
+        <circle cx="11" cy="11" r="8" />
+        <path d="m21 21-4.300-4.300" />
+      </symbol>
+      <symbol id="i-tag" viewBox="0 0 24 24">
+        <path
+          d="M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.420 0l6.580-6.580a2.426 2.426 0 0 0 0-3.420z"
+        />
+        <circle cx="7.500" cy="7.500" r=".5" fill="currentColor" />
+      </symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 6v6l4 2" />
+      </symbol>
+      <symbol id="i-alarm" viewBox="0 0 24 24">
+        <circle cx="12" cy="13" r="8" />
+        <path d="M12 9v4l2 2M5 3 2 6M22 6l-3-3M6.380 18.700 4 21M17.640 18.670 20 21" />
+      </symbol>
+      <symbol id="i-hourglass" viewBox="0 0 24 24">
+        <path
+          d="M5 22h14M5 2h14M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"
+        />
+      </symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5" /></symbol>
+      <symbol id="i-checks" viewBox="0 0 24 24">
+        <path d="M18 6 7 17l-5-5" />
+        <path d="m22 10-7.500 7.500L13 16" />
+      </symbol>
+      <symbol id="i-done" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m9 12 2 2 4-4" />
+      </symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></symbol>
+      <symbol id="i-lock" viewBox="0 0 24 24">
+        <rect x="3" y="11" width="18" height="11" rx="2" />
+        <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+      </symbol>
+      <symbol id="i-sparkles" viewBox="0 0 24 24">
+        <path
+          d="M9.937 15.500A2 2 0 0 0 8.500 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.500 9.936A2 2 0 0 0 9.937 8.500l1.582-6.135a.5.5 0 0 1 .963 0L14.063 8.500A2 2 0 0 0 15.500 9.937l6.135 1.581a.5.5 0 0 1 0 .964L15.500 14.063a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z"
+        />
+        <path d="M20 3v4M22 5h-4" />
+      </symbol>
+      <symbol id="i-lang" viewBox="0 0 24 24">
+        <path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6" />
+      </symbol>
+      <symbol id="i-clip" viewBox="0 0 24 24">
+        <path
+          d="m21.440 11.050-9.190 9.190a6 6 0 0 1-8.490-8.490l8.570-8.570A4 4 0 1 1 18 8.840l-8.590 8.570a2 2 0 0 1-2.830-2.830l8.490-8.480"
+        />
+      </symbol>
+      <symbol id="i-zap" viewBox="0 0 24 24">
+        <path
+          d="M4 14a1 1 0 0 1-.78-1.630l9.900-10.200a.5.5 0 0 1 .86.460l-1.920 6.020A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.630l-9.900 10.200a.5.5 0 0 1-.86-.460l1.920-6.020A1 1 0 0 0 11 14z"
+        />
+      </symbol>
+      <symbol id="i-send" viewBox="0 0 24 24">
+        <path
+          d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.500-19a.496.496 0 0 0-.635-.635l-19 6.500a.5.5 0 0 0-.024.937l7.930 3.180a2 2 0 0 1 1.112 1.110z"
+        />
+        <path d="m21.854 2.147-10.940 10.939" />
+      </symbol>
+      <symbol id="i-reply" viewBox="0 0 24 24">
+        <path d="M9 17 4 12l5-5" />
+        <path d="M20 18v-2a4 4 0 0 0-4-4H4" />
+      </symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></symbol>
+      <symbol id="i-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6" /></symbol>
+      <symbol id="i-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6" /></symbol>
+      <symbol id="i-ext" viewBox="0 0 24 24">
+        <path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6" />
+      </symbol>
+      <symbol id="i-ban" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="m4.900 4.900 14.200 14.200" />
+      </symbol>
+      <symbol id="i-gear" viewBox="0 0 24 24">
+        <path
+          d="M12.220 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.730l-.43.250a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.730.730l-.22.380a2 2 0 0 0 .73 2.730l.15.100a2 2 0 0 1 1 1.720v.510a2 2 0 0 1-1 1.740l-.15.090a2 2 0 0 0-.73 2.730l.22.380a2 2 0 0 0 2.730.730l.15-.08a2 2 0 0 1 2 0l.43.250a2 2 0 0 1 1 1.730V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.730l.43-.250a2 2 0 0 1 2 0l.15.080a2 2 0 0 0 2.730-.730l.22-.390a2 2 0 0 0-.73-2.730l-.15-.080a2 2 0 0 1-1-1.740v-.500a2 2 0 0 1 1-1.740l.15-.090a2 2 0 0 0 .73-2.730l-.22-.380a2 2 0 0 0-2.730-.730l-.15.080a2 2 0 0 1-2 0l-.43-.250a2 2 0 0 1-1-1.730V4a2 2 0 0 0-2-2z"
+        />
+        <circle cx="12" cy="12" r="3" />
+      </symbol>
+      <symbol id="i-inbox" viewBox="0 0 24 24">
+        <path d="M22 12h-6l-2 3h-4l-2-3H2" />
+        <path
+          d="M5.450 5.110 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.450-6.890A2 2 0 0 0 16.760 4H7.240a2 2 0 0 0-1.790 1.110z"
+        />
+      </symbol>
+      <symbol id="i-user" viewBox="0 0 24 24">
+        <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" />
+        <circle cx="12" cy="7" r="4" />
+      </symbol>
+      <symbol id="i-merge" viewBox="0 0 24 24">
+        <circle cx="18" cy="18" r="3" />
+        <circle cx="6" cy="6" r="3" />
+        <path d="M6 21V9a9 9 0 0 0 9 9" />
+      </symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14" /></symbol>
+      <symbol id="i-trash" viewBox="0 0 24 24">
+        <path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
+      </symbol>
+      <symbol id="i-edit" viewBox="0 0 24 24">
+        <path
+          d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.830l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.320a2 2 0 0 0 .830-.497z"
+        />
+        <path d="m15 5 4 4" />
+      </symbol>
+      <symbol id="i-dl" viewBox="0 0 24 24">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3" />
+      </symbol>
+      <symbol id="i-file" viewBox="0 0 24 24">
+        <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+        <path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8" />
+      </symbol>
+      <symbol id="i-image" viewBox="0 0 24 24">
+        <rect x="3" y="3" width="18" height="18" rx="2" />
+        <circle cx="9" cy="9" r="2" />
+        <path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21" />
+      </symbol>
+      <symbol id="i-more" viewBox="0 0 24 24">
+        <circle cx="12" cy="5" r="1" />
+        <circle cx="12" cy="12" r="1" />
+        <circle cx="12" cy="19" r="1" />
+      </symbol>
+      <symbol id="i-bot" viewBox="0 0 24 24">
+        <path d="M12 8V4H8" />
+        <rect width="16" height="12" x="4" y="8" rx="2" />
+        <path d="M2 14h2M20 14h2M15 13v2M9 13v2" />
+      </symbol>
+      <symbol id="i-shield" viewBox="0 0 24 24">
+        <path
+          d="M20 13c0 5-3.500 7.500-7.660 8.950a1 1 0 0 1-.67-.010C7.500 20.500 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.500-1.200 6.240-2.720a1.170 1.170 0 0 1 1.520 0C14.510 3.810 17 5 19 5a1 1 0 0 1 1 1z"
+        />
+      </symbol>
+      <symbol id="i-info" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="10" />
+        <path d="M12 16v-4M12 8h.010" />
+      </symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path
+          d="M12 2v2M12 20v2M4.930 4.930l1.410 1.410M17.660 17.660l1.410 1.410M2 12h2M20 12h2M6.340 17.660l-1.410 1.410M19.070 4.930l-1.410 1.410"
+        />
+      </symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></symbol>
+      <symbol id="i-loader" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.560" /></symbol>
+      <symbol id="i-headset" viewBox="0 0 24 24">
+        <path
+          d="M3 11h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-5Zm0 0a9 9 0 1 1 18 0m0 0v5a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3Z"
+        />
+        <path d="M21 16v2a4 4 0 0 1-4 4h-5" />
+      </symbol>
+      <symbol id="i-undo" viewBox="0 0 24 24">
+        <path d="M3 7v6h6" />
+        <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.300L3 13" />
+      </symbol>
+      <symbol id="i-plug" viewBox="0 0 24 24">
+        <path d="M12 22v-5M9 8V2M15 8V2M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" />
+      </symbol>
+    </svg>
+    <div class="frame" id="frame">
+      <div class="desk" id="desk" data-view="inbox" data-screen="list" data-mode="reply">
+        <header class="mh">
+          <div class="ttl">
+            <span class="tile"
+              ><svg class="i"><use href="#i-headset" /></svg
+            ></span>
+            <h1>Support Desk</h1>
+            <span class="mono muted">core.desk</span>
+          </div>
+          <div class="tabs" role="tablist">
+            <button class="tab" role="tab" data-act="view" data-v="inbox" aria-selected="true">
+              <svg class="i"><use href="#i-inbox" /></svg>Inbox
+            </button>
+            <button class="tab" role="tab" data-act="view" data-v="settings" aria-selected="false">
+              <svg class="i"><use href="#i-gear" /></svg>Settings
+            </button>
+          </div>
+          <span class="grow"></span>
+          <span class="bd em gw" id="mail-count"></span><span class="bd gw" id="gateway"></span>
+        </header>
+
+        <!-- ============================ INBOX ============================ -->
+        <section class="inbox">
+          <aside class="list" aria-label="Conversations">
+            <div class="lhead">
+              <div class="stabs" role="tablist" aria-label="Status" id="stabs"></div>
+              <label class="search"
+                ><svg class="i"><use href="#i-search" /></svg
+                ><input
+                  id="q"
+                  type="search"
+                  placeholder="Search subject, contact, message…"
+                  aria-label="Search conversations"
+              /></label>
+              <div class="chips" id="chips"></div>
+            </div>
+            <div class="rows" id="rows" role="listbox" aria-label="Conversation list"></div>
+            <div class="lfoot">
+              <svg class="i"><use href="#i-shield" /></svg><span>Only watched mail enters Desk</span>
+            </div>
+          </aside>
+
+          <main class="conv" aria-label="Conversation">
+            <div class="lempty" id="welcome">Select a conversation to get started.</div>
+            <header class="ch" id="chead"></header>
+            <div class="aibar">
+              <b
+                ><svg class="i"><use href="#i-sparkles" /></svg>AI Assist</b
+              >
+              <span class="bd ai">On demand · human-in-the-loop · never auto-sends</span>
+              <span class="grow"></span>
+              <span class="prov"></span>
+              <button class="btn sm tone" style="--c: var(--ai)" data-act="summarize" id="sumbtn">
+                <svg class="i"><use href="#i-sparkles" /></svg>Summarize thread
+              </button>
+            </div>
+            <div class="tl" id="tl"></div>
+
+            <footer class="cmp" id="cmp">
+              <div class="ctop">
+                <div class="seg mode" role="group" aria-label="Composer mode">
+                  <button data-act="mode" data-v="reply" aria-pressed="true">
+                    <svg class="i"><use href="#i-reply" /></svg>Reply
+                  </button>
+                  <button data-act="mode" data-v="note" aria-pressed="false" style="--c: var(--warning)">
+                    <svg class="i"><use href="#i-lock" /></svg>Internal Note
+                  </button>
+                </div>
+                <span class="grow"></span>
+                <button
+                  class="btn sm tone"
+                  style="--c: var(--ai)"
+                  data-act="aidraft"
+                  id="aidraft-btn"
+                  aria-expanded="false"
+                  aria-controls="aidraft"
+                >
+                  <svg class="i"><use href="#i-sparkles" /></svg>AI Draft<svg class="i">
+                    <use href="#i-down" />
+                  </svg>
+                </button>
+              </div>
+              <div class="aidraft" id="aidraft" hidden>
+                <div class="adrow">
+                  <input
+                    id="ai-inst"
+                    aria-label="Instruction for the AI draft"
+                    placeholder="Politely say this will be fixed in next patch and ask for logs"
+                  />
+                  <select id="ai-lang" aria-label="Draft language">
+                    <option value="auto">Match customer</option>
+                    <option value="en">English</option>
+                    <option value="de">Deutsch</option>
+                  </select>
+                  <select id="ai-tone" aria-label="Tone">
+                    <option>Friendly</option>
+                    <option>Concise</option>
+                    <option>Formal</option>
+                  </select>
+                  <button class="btn sm tone" style="--c: var(--ai)" data-act="gen" id="genbtn">
+                    <svg class="i"><use href="#i-sparkles" /></svg>Generate draft
+                  </button>
+                </div>
+                <small
+                  >The draft lands in the reply box below for you to edit. Nothing is sent until you press
+                  <b>Send Reply</b>.</small
+                >
+              </div>
+              <div class="cbox">
+                <div class="route" id="route"></div>
+                <textarea id="ta" rows="3" aria-label="Message"></textarea>
+                <div class="pend" id="pend"></div>
+                <div class="ctb">
+                  <button class="btn icon" data-act="attach" title="Attach files" aria-label="Attach files">
+                    <svg class="i"><use href="#i-clip" /></svg>
+                  </button>
+                  <button class="btn sm ghost" data-act="canned" id="cannedbtn" title="Canned responses">
+                    <svg class="i"><use href="#i-zap" /></svg>Canned <kbd>/</kbd>
+                  </button>
+                  <span class="aimark" id="aimark" hidden
+                    ><svg class="i"><use href="#i-sparkles" /></svg>AI draft<span
+                      >&nbsp;— review &amp; edit</span
+                    ></span
+                  >
+                  <span class="grow"></span>
+                  <span class="sendkey"><kbd>Ctrl+Enter</kbd> to send</span>
+                  <button class="btn primary" data-act="send" id="send">
+                    <svg class="i"><use href="#i-send" /></svg><span id="sendlbl">Send Reply</span>
+                  </button>
+                </div>
+              </div>
+            </footer>
+          </main>
+
+          <aside class="side" id="side" aria-label="Contact and context"></aside>
+        </section>
+
+        <!-- ============================ SETTINGS ============================ -->
+        <section class="settings" id="settings">
+          <nav class="snav" aria-label="Settings sections">
+            <button class="on" data-act="sec" data-v="s-email">
+              <svg class="i"><use href="#i-mail" /></svg>Email intake &amp; spam
+            </button>
+            <button data-act="sec" data-v="s-discord">
+              <svg class="i"><use href="#i-bot" /></svg>Discord bot
+            </button>
+            <button data-act="sec" data-v="s-ai">
+              <svg class="i"><use href="#i-sparkles" /></svg>AI Assist
+            </button>
+            <button data-act="sec" data-v="s-canned">
+              <svg class="i"><use href="#i-zap" /></svg>Canned responses
+            </button>
+          </nav>
+          <div class="sbody" id="sbody">
+            <article class="scard" id="s-email"></article>
+            <article class="scard" id="s-discord"></article>
+            <article class="scard" id="s-ai"></article>
+
+            <article class="scard" id="s-canned">
+              <header>
+                <span class="tile"
+                  ><svg class="i"><use href="#i-zap" /></svg
+                ></span>
+                <div class="grow">
+                  <h2>Canned Responses</h2>
+                  <p>
+                    Type <kbd>/</kbd> in the composer to insert one.
+                    <span class="mono">{{first_name}}</span> is replaced with the contact's first name.
+                  </p>
+                </div>
+                <button class="btn sm primary" data-act="cn-new">
+                  <svg class="i"><use href="#i-plus" /></svg>Add response
+                </button>
+              </header>
+              <div class="tbl" id="cannedtbl" style="--cols: 90px minmax(0, 1fr) minmax(0, 2fr) 68px"></div>
+            </article>
+          </div>
+        </section>
+      </div>
+
+      <div class="scrim" id="scrim" hidden></div>
+
+      <!-- Popovers (desktop) / bottom sheets (mobile) -->
+      <div class="pop" id="pop-snooze" hidden role="menu" aria-label="Snooze until">
+        <h3>Snooze until…</h3>
+        <button class="mi" role="menuitem" data-act="snooze" data-v="hour">
+          <svg class="i"><use href="#i-clock" /></svg>In 1 hour
+        </button>
+        <button class="mi" role="menuitem" data-act="snooze" data-v="tomorrow">
+          <svg class="i"><use href="#i-sun" /></svg>Tomorrow<small>09:00</small>
+        </button>
+        <button class="mi" role="menuitem" data-act="snooze" data-v="week">
+          <svg class="i"><use href="#i-alarm" /></svg>Next week<small>Mon 09:00</small>
+        </button>
+        <hr />
+        <div class="custom">
+          <input type="datetime-local" id="snz-custom" aria-label="Custom date and time" /><button
+            class="btn sm"
+            data-act="snooze"
+            data-v="custom"
+          >
+            Snooze
+          </button>
+        </div>
+        <div class="pfoot">Reopens automatically — or as soon as the customer replies.</div>
+      </div>
+      <div class="pop" id="pop-tags" hidden role="menu" aria-label="Filter by tag"></div>
+      <div class="pop" id="pop-actions" hidden role="menu" aria-label="Conversation actions"></div>
+      <div class="pop" id="pop-canned" hidden aria-label="Canned responses"></div>
+      <div class="pop modal" id="pop-merge" hidden role="dialog" aria-label="Merge contact"></div>
+      <div class="pop modal" id="pop-cnedit" hidden role="dialog" aria-label="Edit canned response">
+        <div class="mhd">
+          <span class="tile"
+            ><svg class="i"><use href="#i-zap" /></svg
+          ></span>
+          <h2 class="grow" id="cn-h">Canned response</h2>
+          <button class="btn icon" data-act="closepop" aria-label="Close">
+            <svg class="i"><use href="#i-x" /></svg>
+          </button>
+        </div>
+        <div class="mbd">
+          <div class="fgrid">
+            <label class="field"
+              ><span>Shortcut</span><input id="cn-k" class="mono" placeholder="/shortcut" /></label
+            ><label class="field"
+              ><span>Title</span><input id="cn-t" placeholder="Shown in the picker"
+            /></label>
+          </div>
+          <label class="field"><span>Body</span><textarea id="cn-b" rows="7"></textarea></label>
+        </div>
+        <div class="mft">
+          <button class="btn sm" data-act="closepop">Cancel</button
+          ><button class="btn sm primary" data-act="cn-save">Save response</button>
+        </div>
+      </div>
+
+      <div id="notice" role="status" hidden></div>
+    </div>
+    <input type="file" id="files" multiple hidden />
+  </body>
+</html>

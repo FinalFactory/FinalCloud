@@ -33,6 +33,7 @@ COPY modules/llm-sorter/module.yaml /app/modules/llm-sorter/module.yaml
 COPY modules/tailscale/module.yaml /app/modules/tailscale/module.yaml
 COPY modules/finance/module.yaml /app/modules/finance/module.yaml
 COPY modules/accounting/module.yaml /app/modules/accounting/module.yaml
+COPY modules/desk/module.yaml /app/modules/desk/module.yaml
 RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod 0755 /app/entrypoint.sh \
     && addgroup -g 10001 homecore && adduser -D -H -u 10001 -G homecore homecore \
     && mkdir -p /data/nats && chown -R 10001:10001 /data

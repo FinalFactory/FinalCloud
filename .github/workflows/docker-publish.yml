@@ -11,10 +11,11 @@ on:
       - 'tailscale-v*'
       - 'finance-v*'
       - 'accounting-v*'
+      - 'desk-v*'
   workflow_dispatch:
     inputs:
       modules:
-        description: 'Comma-separated targets (core,mail,calendar,llm-sorter,tailscale,finance,accounting), "all", or "auto"'
+        description: 'Comma-separated targets (core,mail,calendar,llm-sorter,tailscale,finance,accounting,desk), "all", or "auto"'
         required: false
         default: 'auto'
       tag:
@@ -96,6 +97,12 @@ jobs:
               "accounting": {
                   "dockerfile": "modules/accounting/Dockerfile",
                   "prefixes": ("modules/accounting/", "sdk/go/"),
+                  "exact": (),
+                  "regex": (),
+              },
+              "desk": {
+                  "dockerfile": "modules/desk/Dockerfile",
+                  "prefixes": ("modules/desk/", "sdk/go/"),
                   "exact": (),
                   "regex": (),
               },

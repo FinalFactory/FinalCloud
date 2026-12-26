@@ -1,0 +1,33 @@
+id: core.desk
+name: Desk
+version: 0.1.0
+description: Lightweight chat-first omnichannel support and communication desk (Email via core.mail + Discord Gateway bot) with spam-proof intake and on-demand AI assist.
+runtime:
+  type: container
+  image: ghcr.io/finalfactory/homecore-desk:latest
+  endpoint: http://desk:8087
+  port: 8087
+  health_path: /healthz
+  resources: { memory_limit_mb: 128, gpu: false }
+dependencies:
+  core_version: ">=0.3.0 <0.4.0"
+  database: true
+  blob_store: true
+permissions:
+  api: [mail:read_list, mail:read_body, mail:read_attachments, mail:send, mail:update_flags, notifications:send]
+  events:
+    subscribe: [mail.received, mail.enriched, mail.updated]
+    publish: [desk.conversation.created, desk.message.added, desk.conversation.updated, notify.push]
+  secrets: [desk_discord_token, llm_api_key]
+  network:
+    egress:
+      - description: Discord Gateway (gateway.discord.gg), REST (discord.com) and attachments (cdn.discordapp.com, media.discordapp.net)
+        ports: [443]
+      - description: Configured Ollama or OpenAI-compatible provider
+        ports: [11434, 443]
+        configurable_host: true
+search: { enabled: true, endpoint: /search }
+ui:
+  settings_path: /ui/?view=settings
+  widget: { enabled: true, endpoint: /widget, title: Desk }
+  nav_items: [{ label: Desk, icon: headphones, path: /m/core.desk/ui/, mobile_mode: webview }]

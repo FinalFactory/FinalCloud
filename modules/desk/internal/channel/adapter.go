@@ -1,0 +1,442 @@
+package channel
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/homecore/homecore/modules/desk/internal/db"
+	sdk "github.com/homecore/homecore/sdk/go"
+)
+
+type AdapterStatus struct {
+	State string `json:"state"`
+	User  string `json:"user,omitempty"`
+}
+type OutboundResult struct{ ExternalID, Header string }
+type ChannelAdapter interface {
+	Name() string
+	SendOutbound(context.Context, db.Conversation, db.Message, []File) (OutboundResult, error)
+	OnConversationClosed(context.Context, db.Conversation) error
+	Status() AdapterStatus
+}
+type IngestService struct {
+	Store    db.Store
+	Blobs    Blobs
+	Adapters map[string]ChannelAdapter
+	Publish  func(string, any)
+}
+type Incoming struct {
+	Channel, External, Name, Handle, Identity, Avatar string
+	Body, Raw, Subject, Thread                        string
+	MatchIDs                                          []string
+	Meta                                              db.Meta
+	Files                                             []File
+	Created                                           time.Time
+	// A thread creation can precede its starter message.
+	ThreadOnly bool
+}
+
+func (s *IngestService) emit(topic string, c db.Conversation, messageID string) {
+	if s.Publish != nil {
+		s.Publish(topic, map[string]string{"conversation_id": c.ID, "message_id": messageID, "status": c.Status})
+	}
+}
+func (s *IngestService) notify(c db.Conversation, reminder bool) {
+	if s.Publish == nil {
+		return
+	}
+	title := map[string]string{"email": "Email", "discord": "Discord"}[c.Channel] + " · " + c.Name
+	body := c.Subject
+	if body == "" {
+		body = c.Preview
+	}
+	if reminder {
+		body = "Snooze ended · " + body
+	}
+	s.Publish(sdk.SubjectNotifyPush, sdk.PushNotificationEvent{ModuleID: "core.desk", Title: title, Body: sdk.TruncateRunes(body, 160), DeepLink: "homecore://desk/conv/" + c.ID, Priority: "high"})
+}
+func (s *IngestService) Ingest(ctx context.Context, in Incoming) (string, error) {
+	if in.Identity == "" || (!in.ThreadOnly && in.External == "") {
+		return "", db.ErrInvalid
+	}
+	now := time.Now().UTC()
+	if in.Created.IsZero() || in.Created.After(now) {
+		in.Created = now
+	}
+	m := db.Message{ID: uuid.NewString(), Direction: "inbound", Channel: in.Channel, Name: in.Name, Handle: in.Handle, Body: sdk.CleanUTF8(in.Body), Raw: sdk.CleanUTF8(in.Raw), External: in.External, Meta: in.Meta, Created: in.Created}
+	if m.Raw == "" {
+		m.Raw = m.Body
+	}
+	if err := s.Blobs.Save(&m, in.Files); err != nil {
+		return "", err
+	}
+	var c db.Conversation
+	var created, added bool
+	err := s.Store.Update(ctx, func(q db.Queries) error {
+		if !in.ThreadOnly {
+			old, e := q.External(in.Channel, in.External)
+			if e == nil {
+				c.ID = old.ConversationID
+				return nil
+			}
+			if !errors.Is(e, db.ErrMissing) {
+				return e
+			}
+		}
+		identity, e := q.Identity(in.Channel, in.Identity)
+		if errors.Is(e, db.ErrMissing) {
+			p := db.Contact{ID: uuid.NewString(), Name: in.Name, Avatar: in.Avatar, Tags: []string{}, Created: now, Updated: now}
+			if e = q.SaveContact(p); e != nil {
+				return e
+			}
+			identity = db.Identity{ID: uuid.NewString(), ContactID: p.ID, Channel: in.Channel, External: in.Identity, Handle: in.Handle, Avatar: in.Avatar, Created: now, Metadata: map[string]any{}}
+			if e = q.Link(identity); e != nil {
+				return e
+			}
+		} else if e != nil {
+			return e
+		} else if !in.ThreadOnly && in.Channel == "discord" && identity.Handle != in.Handle {
+			// THREAD_CREATE carries only the owner's snowflake. Resolve the name
+			// on the first authored message and preserve operator edits thereafter.
+			if identity.Handle == "@"+in.Identity {
+				p, err := q.Contact(identity.ContactID)
+				if err != nil {
+					return err
+				}
+				if p.Name == in.Identity {
+					p.Name = in.Name
+					if err = q.SaveContact(p); err != nil {
+						return err
+					}
+				}
+			}
+			identity.Handle = in.Handle
+			if e = q.UpdateIdentity(identity); e != nil {
+				return e
+			}
+		}
+		account := in.Meta.Account
+		if in.Meta.DM {
+			account = in.Meta.DiscordUser
+		}
+		c, e = q.Match(in.Channel, identity.ContactID, account, in.MatchIDs, in.Meta.DM, in.Meta.Normalized)
+		if errors.Is(e, db.ErrMissing) {
+			p, err := q.Contact(identity.ContactID)
+			if err != nil {
+				return err
+			}
+			created = true
+			c = db.Conversation{ID: uuid.NewString(), ContactID: p.ID, Name: p.Name, Channel: in.Channel, Thread: in.Thread, Meta: in.Meta, Subject: in.Subject, Tags: []string{}, Created: now, Last: in.Created}
+		} else if e != nil {
+			return e
+		} else if in.ThreadOnly {
+			return nil
+		}
+		c.Status = "open"
+		c.Until = nil
+		c.Updated = now
+		if !in.ThreadOnly {
+			if !in.Created.Before(c.Last) || c.Preview == "" {
+				c.Meta = in.Meta
+				c.Last = in.Created
+				c.Preview = preview(m)
+			}
+			c.Unread++
+			m.ConversationID = c.ID
+			added = true
+		}
+		if e = q.SaveConversation(c); e != nil {
+			return e
+		}
+		if added {
+			return q.AddMessage(m)
+		}
+		return nil
+	})
+	if err != nil {
+		return "", err
+	}
+	if created {
+		s.emit(sdk.SubjectDeskConversationCreated, c, "")
+	} else if added {
+		s.emit(sdk.SubjectDeskConversationUpdated, c, m.ID)
+	}
+	if added {
+		s.emit(sdk.SubjectDeskMessageAdded, c, m.ID)
+	}
+	if created || added {
+		s.notify(c, false)
+	}
+	return c.ID, nil
+}
+func preview(m db.Message) string {
+	if m.Direction == "note" {
+		return "Internal note"
+	}
+	if m.Body == "" && len(m.Files) > 0 {
+		return m.Files[0].Filename
+	}
+	return sdk.TruncateRunes(strings.Join(strings.Fields(m.Body), " "), 180)
+}
+func (s *IngestService) Send(ctx context.Context, id, kind, body, user string, files []File) (db.Message, error) {
+	m := db.Message{ID: uuid.NewString(), ConversationID: id, Name: "You", Handle: user, Body: body, Raw: body, Created: time.Now().UTC()}
+	if (kind != "note" && kind != "reply") || (strings.TrimSpace(body) == "" && len(files) == 0) || len(body) > 100000 {
+		return m, db.ErrInvalid
+	}
+	c, err := db.Read(ctx, s.Store, func(q db.Queries) (db.Conversation, error) { return q.Conversation(id) })
+	if err != nil {
+		return m, err
+	}
+	if err = s.Blobs.Save(&m, files); err != nil {
+		return m, err
+	}
+	m.Channel = "internal"
+	m.Direction = "note"
+	if kind == "reply" {
+		a := s.Adapters[c.Channel]
+		if a == nil {
+			return m, errors.New("channel unavailable")
+		}
+		m.Channel = c.Channel
+		m.Direction = "outbound"
+		res, e := a.SendOutbound(ctx, c, m, files)
+		if e != nil {
+			return m, e
+		}
+		m.External = res.ExternalID
+		m.Meta.Header = res.Header
+	}
+	// Once accepted by a remote service, finish recording even if the browser disconnects.
+	save, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	err = s.Store.Update(save, func(q db.Queries) error {
+		var e error
+		c, e = q.Conversation(id)
+		if e != nil {
+			return e
+		}
+		if e = q.AddMessage(m); e != nil {
+			return e
+		}
+		if !m.Created.Before(c.Last) {
+			c.Preview = preview(m)
+			c.Last = m.Created
+		}
+		c.Updated = time.Now()
+		return q.SaveConversation(c)
+	})
+	if err == nil {
+		s.emit(sdk.SubjectDeskMessageAdded, c, m.ID)
+		s.emit(sdk.SubjectDeskConversationUpdated, c, m.ID)
+	}
+	return m, err
+}
+
+type Patch struct {
+	Status   string     `json:"status"`
+	Until    *time.Time `json:"snoozed_until"`
+	Subject  *string    `json:"subject"`
+	Tags     *[]string  `json:"tags"`
+	Assignee *string    `json:"assignee_user_id"`
+	Read     bool       `json:"mark_read"`
+}
+
+func (s *IngestService) Patch(ctx context.Context, id string, p Patch) (db.Conversation, error) {
+	var c db.Conversation
+	var closed, changed bool
+	err := s.Store.Update(ctx, func(q db.Queries) error {
+		var e error
+		c, e = q.Conversation(id)
+		if e != nil {
+			return e
+		}
+		if p.Status != "" {
+			if !slices.Contains([]string{"open", "waiting", "snoozed", "closed"}, p.Status) {
+				return db.ErrInvalid
+			}
+			closed = p.Status == "closed" && c.Status != "closed"
+			c.Status = p.Status
+			c.Until = nil
+			changed = true
+			if p.Status == "snoozed" {
+				if p.Until == nil || !p.Until.After(time.Now()) {
+					return db.ErrInvalid
+				}
+				c.Until = p.Until
+			}
+		}
+		if p.Subject != nil {
+			c.Subject = *p.Subject
+			changed = true
+		}
+		if p.Tags != nil {
+			c.Tags = *p.Tags
+			changed = true
+		}
+		if p.Assignee != nil {
+			c.Assignee = p.Assignee
+			if *p.Assignee == "" {
+				c.Assignee = nil
+			}
+			changed = true
+		}
+		if p.Read && c.Unread > 0 {
+			c.Unread = 0
+			changed = true
+		}
+		if !changed {
+			return nil
+		}
+		c.Updated = time.Now()
+		return q.SaveConversation(c)
+	})
+	if err == nil && changed {
+		s.emit(sdk.SubjectDeskConversationUpdated, c, "")
+		if a := s.Adapters[c.Channel]; closed && a != nil {
+			err = a.OnConversationClosed(ctx, c)
+		}
+	}
+	return c, err
+}
+func (s *IngestService) Wake(ctx context.Context, t time.Time) error {
+	var list []db.Conversation
+	err := s.Store.Update(ctx, func(q db.Queries) error {
+		var e error
+		list, e = q.Due(t)
+		if e != nil {
+			return e
+		}
+		for i := range list {
+			c := &list[i]
+			c.Status = "open"
+			c.Until = nil
+			c.Updated = t
+			if e = q.SaveConversation(*c); e != nil {
+				return e
+			}
+		}
+		return nil
+	})
+	if err == nil {
+		for _, c := range list {
+			s.emit(sdk.SubjectDeskConversationUpdated, c, "")
+			s.notify(c, true)
+		}
+	}
+	return err
+}
+func (s *IngestService) RunScheduler(ctx context.Context, onError func(error)) {
+	ticker := time.NewTicker(30 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case t := <-ticker.C:
+			if err := s.Wake(ctx, t); err != nil {
+				onError(err)
+			}
+		}
+	}
+}
+
+func (s *IngestService) FilterMail(ctx context.Context, external string) error {
+	var c db.Conversation
+	var changed bool
+	err := s.Store.Update(ctx, func(q db.Queries) error {
+		m, e := q.External("email", external)
+		if errors.Is(e, db.ErrMissing) {
+			return nil
+		}
+		if e != nil {
+			return e
+		}
+		if m.Direction != "inbound" {
+			return nil
+		}
+		c, e = q.Conversation(m.ConversationID)
+		if e != nil {
+			return e
+		}
+		msgs, e := q.Messages(c.ID)
+		if e != nil {
+			return e
+		}
+		for _, x := range msgs {
+			if x.Direction == "outbound" {
+				return nil
+			}
+		}
+		if slices.Contains(c.Tags, "spam") || slices.Contains(c.Tags, "auto-filtered") {
+			return nil
+		}
+		changed = true
+		c.Tags = append(c.Tags, "auto-filtered")
+		c.Status = "closed"
+		c.Until = nil
+		c.Updated = time.Now()
+		return q.SaveConversation(c)
+	})
+	if changed && err == nil {
+		s.emit(sdk.SubjectDeskConversationUpdated, c, "")
+	}
+	return err
+}
+func (s *IngestService) Spam(ctx context.Context, id string, domain bool, flag func(context.Context, string) error) error {
+	var c db.Conversation
+	var ids []string
+	err := s.Store.Update(ctx, func(q db.Queries) error {
+		var e error
+		c, e = q.Conversation(id)
+		if e != nil {
+			return e
+		}
+		if c.Channel != "email" || !strings.Contains(c.Meta.Sender, "@") {
+			return db.ErrInvalid
+		}
+		msgs, e := q.Messages(id)
+		if e != nil {
+			return e
+		}
+		for _, m := range msgs {
+			if m.Direction == "inbound" && m.Channel == "email" {
+				ids = append(ids, m.External)
+			}
+		}
+		r := db.Rule{ID: uuid.NewString(), Kind: "email_blocklist_sender", Enabled: true, Value: c.Meta.Sender, Created: time.Now()}
+		if domain {
+			r.Kind = "email_blocklist_domain"
+			_, r.Value, _ = strings.Cut(r.Value, "@")
+		}
+		if e = q.SetRule(r); e != nil {
+			return e
+		}
+		c.Status = "closed"
+		c.Until = nil
+		c.Unread = 0
+		c.Updated = time.Now()
+		if !slices.Contains(c.Tags, "spam") {
+			c.Tags = append(c.Tags, "spam")
+		}
+		return q.SaveConversation(c)
+	})
+	if err != nil {
+		return err
+	}
+	s.emit(sdk.SubjectDeskConversationUpdated, c, "")
+	var failures int
+	for _, mid := range ids {
+		if flag(ctx, mid) != nil {
+			failures++
+		}
+	}
+	if failures != 0 {
+		return fmt.Errorf("muted locally, failed to mark %d messages in Mail", failures)
+	}
+	return nil
+}
