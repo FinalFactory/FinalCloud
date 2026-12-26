@@ -4,7 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/desk/internal/db"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
 	"io"
 	"os"
 	"path/filepath"

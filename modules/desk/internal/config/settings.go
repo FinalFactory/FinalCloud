@@ -9,8 +9,8 @@ import (
 	"os"
 	"sync"
 
-	"github.com/homecore/homecore/modules/desk/internal/db"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 type Settings struct {

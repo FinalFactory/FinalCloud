@@ -16,15 +16,15 @@ jobs:
       postgres:
         image: postgres:17
         env:
-          POSTGRES_PASSWORD: homecore
-          POSTGRES_DB: homecore_test
+          POSTGRES_PASSWORD: finalcloud
+          POSTGRES_DB: finalcloud_test
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U postgres -d homecore_test"
+          --health-cmd "pg_isready -U postgres -d finalcloud_test"
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
-      HOMECORE_TEST_DATABASE_URL: postgres://postgres:homecore@localhost:5432/homecore_test?sslmode=disable
+      FINALCLOUD_TEST_DATABASE_URL: postgres://postgres:finalcloud@localhost:5432/finalcloud_test?sslmode=disable
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -35,9 +35,9 @@ jobs:
           cache-dependency-path: '**/go.sum'
       - name: Vet and race-test workspace modules
         env:
-          FINANCE_TEST_DATABASE_URL: postgres://postgres:homecore@localhost:5432/homecore_test?sslmode=disable
-          ACCOUNTING_TEST_URL: postgres://postgres:homecore@localhost:5432/homecore_test?sslmode=disable
-          DESK_TEST_DATABASE_URL: postgres://postgres:homecore@localhost:5432/homecore_test?sslmode=disable
+          FINANCE_TEST_DATABASE_URL: postgres://postgres:finalcloud@localhost:5432/finalcloud_test?sslmode=disable
+          ACCOUNTING_TEST_URL: postgres://postgres:finalcloud@localhost:5432/finalcloud_test?sslmode=disable
+          DESK_TEST_DATABASE_URL: postgres://postgres:finalcloud@localhost:5432/finalcloud_test?sslmode=disable
         run: |
           set -euo pipefail
           for module in sdk/go core modules/mail modules/calendar modules/llm-sorter modules/tailscale modules/finance modules/accounting modules/desk; do

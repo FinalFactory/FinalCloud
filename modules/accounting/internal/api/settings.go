@@ -5,10 +5,10 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/homecore/homecore/modules/accounting/internal/audit"
-	"github.com/homecore/homecore/modules/accounting/internal/db"
-	"github.com/homecore/homecore/modules/accounting/internal/ledger"
-	"github.com/homecore/homecore/modules/accounting/internal/tax"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/audit"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/db"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/ledger"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/tax"
 	"github.com/jackc/pgx/v5"
 )
 

@@ -19,20 +19,20 @@ import (
 )
 
 const (
-	labelManaged          = "homecore.managed"
-	labelModuleID         = "homecore.module.id"
-	labelModuleVersion    = "homecore.module.version"
-	labelCoreVersion      = "homecore.module.core_version"
+	labelManaged          = "finalcloud.managed"
+	labelModuleID         = "finalcloud.module.id"
+	labelModuleVersion    = "finalcloud.module.version"
+	labelCoreVersion      = "finalcloud.module.core_version"
 	labelOCIVersion       = "org.opencontainers.image.version"
-	labelImageCoreVersion = "homecore.core_version"
+	labelImageCoreVersion = "finalcloud.core_version"
 	// labelUserEnv lists the env keys an administrator set, so they can be told
 	// apart from the variables an image brings along.
-	labelUserEnv       = "homecore.module.env"
-	defaultNetworkName = "homecore-net"
+	labelUserEnv       = "finalcloud.module.env"
+	defaultNetworkName = "finalcloud-net"
 )
 
 // DockerClient is a minimal, zero-dependency client for managing sibling containers
-// labeled homecore.managed=true via the host Docker Engine API (Unix socket or TCP proxy).
+// labeled finalcloud.managed=true via the host Docker Engine API (Unix socket or TCP proxy).
 type DockerClient struct {
 	socketPath string
 	baseURL    string
@@ -217,7 +217,7 @@ func (d *DockerClient) ListManaged(ctx context.Context) ([]SiblingContainer, err
 	if !d.Available() {
 		return nil, nil
 	}
-	filters := url.QueryEscape(`{"label":["homecore.managed=true"]}`)
+	filters := url.QueryEscape(`{"label":["finalcloud.managed=true"]}`)
 	var out []SiblingContainer
 	if _, err := d.doJSON(ctx, http.MethodGet, "/containers/json?all=true&filters="+filters, nil, &out); err != nil {
 		return nil, err
@@ -584,7 +584,7 @@ func (d *DockerClient) CreateAndStartModule(ctx context.Context, spec ContainerS
 		}
 	} else if info, _, err := d.inspectContainer(ctx, spec.Name); err == nil && info != nil {
 		if info.Config.Labels[labelManaged] != "true" {
-			return nil, fmt.Errorf("container name %q already exists and is not managed by HomeCore", spec.Name)
+			return nil, fmt.Errorf("container name %q already exists and is not managed by FinalCloud", spec.Name)
 		}
 		_ = d.StopContainer(ctx, info.ID, "")
 		if err := d.RemoveContainer(ctx, info.ID, "", false); err != nil {

@@ -9,17 +9,17 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/homecore/homecore/modules/mail/internal/api"
-	"github.com/homecore/homecore/modules/mail/internal/crypto"
-	"github.com/homecore/homecore/modules/mail/internal/db"
-	"github.com/homecore/homecore/modules/mail/internal/imapworker"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/api"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/crypto"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/db"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/imapworker"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/nats-io/nats.go"
 )
 
 func main() {
 	listenAddr := envOr("MAIL_MODULE_ADDR", ":8081")
-	dbURL := envOr("DATABASE_URL", "postgres://homecore:homecore@localhost:5432/homecore?sslmode=disable")
+	dbURL := envOr("DATABASE_URL", "postgres://finalcloud:finalcloud@localhost:5432/finalcloud?sslmode=disable")
 	natsURL := envOr("NATS_URL", "nats://localhost:4222")
 	blobDir := envOr("MAIL_BLOB_DIR", "./data/mail-blobs")
 
@@ -50,7 +50,7 @@ func main() {
 	if err = db.MigrateCredentials(ctx, pool, legacy, box); err != nil {
 		log.Fatalf("credential migration: %v", err)
 	}
-	nc, err := nats.Connect(natsURL, nats.Name("homecore-mod-mail"), nats.RetryOnFailedConnect(true), nats.MaxReconnects(-1))
+	nc, err := nats.Connect(natsURL, nats.Name("finalcloud-mod-mail"), nats.RetryOnFailedConnect(true), nats.MaxReconnects(-1))
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -74,14 +74,14 @@ func main() {
 	}
 
 	go func() {
-		log.Printf("HomeCore Mail Module listening on %s", listenAddr)
+		log.Printf("FinalCloud Mail Module listening on %s", listenAddr)
 		if err := httpSrv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 			log.Fatalf("http error: %v", err)
 		}
 	}()
 
 	<-ctx.Done()
-	log.Println("Shutting down HomeCore Mail Module...")
+	log.Println("Shutting down FinalCloud Mail Module...")
 	shutCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	_ = httpSrv.Shutdown(shutCtx)

@@ -13,11 +13,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/core/internal/bus"
-	"github.com/homecore/homecore/core/internal/config"
-	"github.com/homecore/homecore/core/internal/db"
-	"github.com/homecore/homecore/core/internal/modules"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/bus"
+	"github.com/finalfactory/finalcloud/core/internal/config"
+	"github.com/finalfactory/finalcloud/core/internal/db"
+	"github.com/finalfactory/finalcloud/core/internal/modules"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -66,7 +66,7 @@ func TestProxyBoundary(t *testing.T) {
 	}
 	id := "test." + name
 	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		for _, key := range []string{"Cookie", "Authorization", sdk.HeaderUserRole, "X-HomeCore-Fake"} {
+		for _, key := range []string{"Cookie", "Authorization", sdk.HeaderUserRole, "X-FinalCloud-Fake"} {
 			if r.Header.Get(key) != "" {
 				t.Errorf("forwarded %s", key)
 			}
@@ -92,10 +92,10 @@ func TestProxyBoundary(t *testing.T) {
 	}
 	h := s.Routes()
 	r := httptest.NewRequest("GET", "/m/"+id+"/resource?token=leak&keep=yes&%74oken=more", nil)
-	r.Header.Set("Cookie", "homecore_session="+token)
+	r.Header.Set("Cookie", "finalcloud_session="+token)
 	r.Header.Set("Authorization", "Bearer "+token)
 	r.Header.Set(sdk.HeaderUserRole, "admin")
-	r.Header.Set("X-HomeCore-Fake", "forgery")
+	r.Header.Set("X-FinalCloud-Fake", "forgery")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, r)
 	if w.Code != 200 || w.Header().Get("Set-Cookie") != "" || !strings.Contains(strings.Join(w.Header().Values("Content-Security-Policy"), ","), "sandbox") || w.Header().Get("X-Content-Type-Options") != "nosniff" {
@@ -176,9 +176,9 @@ func TestSetupRace(t *testing.T) {
 
 func testPool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	dsn := os.Getenv("HOMECORE_TEST_DATABASE_URL")
+	dsn := os.Getenv("FINALCLOUD_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("requires HOMECORE_TEST_DATABASE_URL")
+		t.Skip("requires FINALCLOUD_TEST_DATABASE_URL")
 	}
 	ctx := t.Context()
 	pool, err := db.Connect(ctx, dsn)
@@ -192,8 +192,8 @@ func testPool(t *testing.T) *pgxpool.Pool {
 func TestServiceTokenExchange(t *testing.T) {
 	pool := testPool(t)
 	ctx := t.Context()
-	t.Setenv("HOMECORE_MASTER_KEY", strings.Repeat("ab", 32))
-	t.Setenv("HOMECORE_INTERNAL_SECRET", "test-secret")
+	t.Setenv("FINALCLOUD_MASTER_KEY", strings.Repeat("ab", 32))
+	t.Setenv("FINALCLOUD_INTERNAL_SECRET", "test-secret")
 	cfg := config.Load()
 	m := modules.NewManager(pool, cfg.TokenPrivateKey, "")
 	var existing bool
@@ -287,9 +287,9 @@ func TestLoginLimits(t *testing.T) {
 }
 
 func TestTrustedOrigins(t *testing.T) {
-	t.Setenv("HOMECORE_MASTER_KEY", strings.Repeat("ab", 32))
-	t.Setenv("HOMECORE_TRUSTED_PROXIES", "192.0.2.0/24")
-	t.Setenv("HOMECORE_ALLOWED_ORIGINS", "https://app, https://second")
+	t.Setenv("FINALCLOUD_MASTER_KEY", strings.Repeat("ab", 32))
+	t.Setenv("FINALCLOUD_TRUSTED_PROXIES", "192.0.2.0/24")
+	t.Setenv("FINALCLOUD_ALLOWED_ORIGINS", "https://app, https://second")
 	cfg := config.Load()
 	h := New(cfg, nil, nil, &bus.Bus{}, modules.NewManager(nil, nil, "")).Routes()
 	for _, tc := range []struct {

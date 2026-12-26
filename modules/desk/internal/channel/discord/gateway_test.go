@@ -13,11 +13,11 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/homecore/homecore/modules/desk/internal/channel"
-	"github.com/homecore/homecore/modules/desk/internal/config"
-	"github.com/homecore/homecore/modules/desk/internal/db"
-	"github.com/homecore/homecore/modules/desk/internal/teststore"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/config"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/teststore"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 type obj = map[string]any

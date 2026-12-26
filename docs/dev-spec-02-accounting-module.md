@@ -1,8 +1,8 @@
-# HomeCore Development Specification 02 — German Accounting & Tax Engine (`core.accounting`)
+# FinalCloud Development Specification 02 — German Accounting & Tax Engine (`core.accounting`)
 
-> **Target Repository:** `D:\Projects\HomeCore` (`github.com/FinalFactory/HomeCore`)  
+> **Target Repository:** `D:\Projects\FinalCloud` (`github.com/FinalFactory/FinalCloud`)  
 > **Companion Document:** [dev-spec-01-finance-module.md](./dev-spec-01-finance-module.md) (`core.finance` & Core AI Chat)  
-> **Orchestration Context:** `[HomeCore Orchestrator]` (`gemini-4-neon`)  
+> **Orchestration Context:** `[FinalCloud Orchestrator]` (`gemini-4-neon`)  
 > **Status:** Implementation-Ready Specification (v1.0)
 
 ---
@@ -14,7 +14,7 @@ This module is developed in **parallel** with `core.finance` by **Lead 2** in an
 | Role | Provider / Model | Owned Scope | Key Deliverables |
 | :--- | :--- | :--- | :--- |
 | **Lead 2 — Accounting** | Worktree `feat/mod-accounting` | `modules/accounting/` + `mockups/accounting-*` | Full GoBD-compliant German EÜR & VAT accounting engine, 1-checkbox Kleinunternehmer ↔ Regelbesteuerung switch, E-Rechnung (XRechnung + ZUGFeRD), MoR/Unity/Steam splits, Buhl Steuer Kennzahl mapper, GoBD Z3 export, Pseudonymized AI Audit Bridge |
-| **UI Mockup Designer** | `claudeAgent` / `claude-fable-5-2` (**Claude Fable 5.2**) | `mockups/accounting-fable-5.2*.html` | Desktop + mobile portrait HTML mockups adhering strictly to HomeCore Declarative Skin tokens |
+| **UI Mockup Designer** | `claudeAgent` / `claude-fable-5-2` (**Claude Fable 5.2**) | `mockups/accounting-fable-5.2*.html` | Desktop + mobile portrait HTML mockups adhering strictly to FinalCloud Declarative Skin tokens |
 | **Implementation Coder** | `codex` / `gpt-6.3-astra` (**GPT-6.3 Astra**) | Go backend, PostgreSQL `acc` schema + immutability triggers, E-Rechnung engine, pseudonymizer, UI, tests | Production code + exhaustive tax-math, GoBD immutability, pseudonymization leak-proof, and Z3 export tests |
 
 ---
@@ -31,14 +31,14 @@ This module is developed in **parallel** with `core.finance` by **Lead 2** in an
   3. **Full E-Rechnung Support (EN 16931)** — inbound parsing/archiving (mandatory since Jan 1, 2025) AND outbound **XRechnung 3.0 + ZUGFeRD 2.x (PDF/A-3b)** generation + automated email dispatch via `core.mail`.
   4. **Game / Software Dev & MoR Intelligence** — Gross vs. Net settlement booking (Unity, Steam, itch.io, Paddle, Stripe, Lemon Squeezy), FX conversion, **§ 13b Reverse Charge** (even during Kleinunternehmer status!), GWG/AfA fixed assets, and the Dec 22–Jan 10 *10-Tage-Regel*.
   5. **Buhl Steuer / ELSTER Kennzahl Mapper** — eliminates name-mismatch friction forever by outputting official yearly *Anlage EÜR* & *UStVA* Kennzahlen (`Kz 111`, `Kz 112`, `Kz 183`, `Kz 81`, `Kz 46/47`, `Kz 66`, `Kz 67`, etc.).
-  6. **Two-Layer Audit Engine:** Deterministic Go tax/completeness checks + **Reference-Censored (Pseudonymized) Tool Bridge** for HomeCore's Built-in Frontier AI Chat (with HomeWarden-style Hold-to-Approve consent).
+  6. **Two-Layer Audit Engine:** Deterministic Go tax/completeness checks + **Reference-Censored (Pseudonymized) Tool Bridge** for FinalCloud's Built-in Frontier AI Chat (with HomeWarden-style Hold-to-Approve consent).
 
 ---
 
 ## 3. Mandatory German Legal Requirements & Open-Source Disclaimer
 
 ### 3.1 Open-Source Legal Disclaimer (Mandatory UI & Repo Requirement)
-Because HomeCore is public and open source, `core.accounting` MUST include:
+Because FinalCloud is public and open source, `core.accounting` MUST include:
 1. `modules/accounting/DISCLAIMER.md` + non-dismissible **first-run onboarding acknowledgment** (persisted with timestamp in `acc_settings`) + subtle persistent footer note in Settings & Exports:
    > *"Open-source accounting module provided 'as is' without warranty, tax advice, or formal IDW PS 880 / GoBD software certification. Under German law, the business operator remains solely responsible for the accuracy of bookings, tax filings, backups, and maintaining an up-to-date Verfahrensdokumentation. Consult a Steuerberater for binding tax advice."*
 
@@ -124,7 +124,7 @@ Every requirement below MUST be enforced in code and PostgreSQL schema—not jus
 
 ---
 
-## 4. HomeCore Integration & Database Schema (`modules/accounting/`)
+## 4. FinalCloud Integration & Database Schema (`modules/accounting/`)
 
 ### 4.1 `modules/accounting/module.yaml`
 ```yaml
@@ -135,7 +135,7 @@ description: GoBD-hardened German EÜR & VAT accounting with 1-click Kleinuntern
 
 runtime:
   type: container
-  image: ghcr.io/finalfactory/homecore-accounting:latest
+  image: ghcr.io/finalfactory/finalcloud-accounting:latest
   endpoint: http://accounting:8086
   port: 8086
   health_path: /healthz
@@ -192,7 +192,7 @@ ui:
       path: /m/core.accounting/ui/
       mobile_mode: webview
 ```
-> **Security Bonus:** Because `network.egress: []` is empty, HomeCore's Docker network isolation can run `core.accounting` with **zero direct internet access**! All bank data comes from `core.finance`, all emails from `core.mail`, and all frontier AI audits go through Core's Hold-to-Approve Assistant!
+> **Security Bonus:** Because `network.egress: []` is empty, FinalCloud's Docker network isolation can run `core.accounting` with **zero direct internet access**! All bank data comes from `core.finance`, all emails from `core.mail`, and all frontier AI audits go through Core's Hold-to-Approve Assistant!
 
 ### 4.2 Isolated PostgreSQL Schema (`CREATE SCHEMA IF NOT EXISTS acc;`)
 All tables live in dedicated schema `acc` (clean logical isolation from `public` / `finance_*` / `mail_*`). All money in `BIGINT` cents!
@@ -248,7 +248,7 @@ Runs automatically on every new booking, bank feed event, or on-demand ("Check N
 * `OSS_THRESHOLD_10K`: Direct EU B2C sales approaching €10,000 EU-wide threshold.
 
 ### 5.2 Layer 2: Reference-Censored (Pseudonymized) Tool Bridge for Core AI Chat
-Exposes `GET /assistant/tools` to HomeCore Core's Built-in AI Chat (**all tools require `consent_mode: hold_to_approve`**):
+Exposes `GET /assistant/tools` to FinalCloud Core's Built-in AI Chat (**all tools require `consent_mode: hold_to_approve`**):
 1. `accounting.get_audit_bundle` (`period`, `include_drafts`, `focus_area`)
 2. `accounting.inspect_booking` (`booking_id`)
 3. `accounting.get_tax_summary` (`year`, `quarter_optional`)
@@ -261,7 +261,7 @@ Exposes `GET /assistant/tools` to HomeCore Core's Built-in AI Chat (**all tools 
 3. **Free-Text Scrubbing (`description`, `Verwendungszweck`, invoice line items):**
    - Pass 1 (Dictionary scrub): Case-insensitive replacement of every known entity name, owner name, email, and IBAN from DB with its token.
    - Pass 2 (Regex scrub): Scrub any residual IBANs (`[A-Z]{2}\d{2}[A-Z0-9]{11,30}`), BICs, email addresses, phone numbers, German Steuernummern, and VAT IDs (preserving country prefix like `VAT_ID_IE_REDACTED`).
-4. **Local UI Re-hydration:** HomeCore UI fetches a local-only session lookup map (`GET /m/core.accounting/pseudonyms/resolve`, authenticated to admin browser only, NEVER exposed to AI Chat!) so the user can toggle real names on/off when reading the AI's audit report.
+4. **Local UI Re-hydration:** FinalCloud UI fetches a local-only session lookup map (`GET /m/core.accounting/pseudonyms/resolve`, authenticated to admin browser only, NEVER exposed to AI Chat!) so the user can toggle real names on/off when reading the AI's audit report.
 
 ---
 
@@ -286,7 +286,7 @@ Exposes `GET /assistant/tools` to HomeCore Core's Built-in AI Chat (**all tools 
 
 ## 7. UI Mockup Brief for Claude Fable 5.2
 
-Lead 2 commissions **Claude Fable 5.2** for `mockups/accounting-fable-5.2.html` (desktop) and `mockups/accounting-fable-5.2-mobile.html` (mobile portrait), strictly using HomeCore skin variables (`sdk/go/moduleui/base.css`):
+Lead 2 commissions **Claude Fable 5.2** for `mockups/accounting-fable-5.2.html` (desktop) and `mockups/accounting-fable-5.2-mobile.html` (mobile portrait), strictly using FinalCloud skin variables (`sdk/go/moduleui/base.css`):
 
 1. **Accounting Overview Dashboard:**
    - Current Tax Regime badge (`Kleinunternehmer § 19 UStG` vs `Regelbesteuerung`) + **€25k / €100k Revenue Progress Meter**,
@@ -317,4 +317,4 @@ Lead 2 commissions **Claude Fable 5.2** for `mockups/accounting-fable-5.2.html` 
   * **Pseudonymization Zero-Leak Fuzz Tests:** Seed realistic German names, IBANs, emails, addresses, and Steuernummern into entities AND free-text `description`/`Verwendungszweck` → assert **zero occurrences** of any raw PII string in any `/assistant/execute/*` output!
   * **Z3 Export Validator Test:** Export ZIP → validate `index.xml` against `gdpdu-01-08-2002.dtd` and verify every CSV row & referenced document exists inside the archive.
 * `docker build -f modules/accounting/Dockerfile .` succeeds as non-root `UID 10001` and runs cleanly with **zero internet egress** (`network.egress: []`).
-* Verified in HomeCore Web UI (`forest-dusk` + `classic-split`, dark + light) and Android Companion WebView.
+* Verified in FinalCloud Web UI (`forest-dusk` + `classic-split`, dark + light) and Android Companion WebView.

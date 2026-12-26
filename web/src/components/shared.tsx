@@ -260,7 +260,7 @@ export function ConfirmRemove({
 
 /**
  * Copies text to the clipboard. The async clipboard API only exists on HTTPS
- * and localhost; a HomeCore reached over plain HTTP on the LAN falls back to
+ * and localhost; a FinalCloud reached over plain HTTP on the LAN falls back to
  * copying from a throwaway field.
  */
 export async function copyText(text: string): Promise<boolean> {

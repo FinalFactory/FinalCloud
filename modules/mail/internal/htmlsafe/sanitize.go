@@ -14,7 +14,7 @@ import (
 
 	_ "github.com/emersion/go-message/charset"
 	"github.com/emersion/go-message/mail"
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
 )

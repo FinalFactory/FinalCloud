@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"time"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func (s *Server) widget(w http.ResponseWriter, r *http.Request) {

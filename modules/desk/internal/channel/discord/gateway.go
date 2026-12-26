@@ -138,7 +138,7 @@ func (a *Adapter) gateway(ctx context.Context, s *session) error {
 	if s.id != "" && s.seq != nil {
 		e = write(6, map[string]any{"token": s.token, "session_id": s.id, "seq": s.seq})
 	} else {
-		e = write(2, map[string]any{"token": s.token, "intents": 1 | 1<<9 | 1<<12 | 1<<15, "properties": map[string]string{"os": runtime.GOOS, "browser": "HomeCore", "device": "Desk"}})
+		e = write(2, map[string]any{"token": s.token, "intents": 1 | 1<<9 | 1<<12 | 1<<15, "properties": map[string]string{"os": runtime.GOOS, "browser": "FinalCloud", "device": "Desk"}})
 	}
 	if e != nil {
 		return e

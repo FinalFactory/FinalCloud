@@ -152,15 +152,15 @@ test('a search hit with a module URL is framed as-is, but only inside its own mo
   assert.deepEqual(searchTarget({ ...hit, deep_link: '/m/core.calendar/ui/?evil=1' }, [calendarNav]), home);
 });
 
-test('homecore:// links are handed to the owning module as deep_link and item', () => {
-  const hit = { module_id: 'core.calendar', item_id: 'evt-1', deep_link: 'homecore://calendar/event/evt-1' };
+test('finalcloud:// links are handed to the owning module as deep_link and item', () => {
+  const hit = { module_id: 'core.calendar', item_id: 'evt-1', deep_link: 'finalcloud://calendar/event/evt-1' };
   const route = searchTarget(hit, [mailNav, calendarNav]);
   assert.equal(route.page, 'module');
   assert.equal(route.moduleId, 'core.calendar');
   const url = new URL(route.path, 'http://core');
   assert.equal(url.pathname, '/m/core.calendar/ui/');
   assert.equal(url.searchParams.get('view'), 'month');
-  assert.equal(url.searchParams.get('deep_link'), 'homecore://calendar/event/evt-1');
+  assert.equal(url.searchParams.get('deep_link'), 'finalcloud://calendar/event/evt-1');
   assert.equal(url.searchParams.get('item'), 'evt-1');
   // The module id wins over the link's host; the host is only a fallback.
   assert.equal(searchTarget({ ...hit, module_id: 'core.mail' }, [mailNav, calendarNav]).moduleId, 'core.mail');
@@ -168,12 +168,12 @@ test('homecore:// links are handed to the owning module as deep_link and item', 
 });
 
 test('search hits that cannot be opened safely fall back', () => {
-  const hit = { module_id: 'core.mail', item_id: '1', deep_link: 'homecore://mail/msg/1' };
-  assert.deepEqual(searchTarget({ ...hit, deep_link: 'homecore://approvals/abc' }, [mailNav]), { page: 'approvals' });
+  const hit = { module_id: 'core.mail', item_id: '1', deep_link: 'finalcloud://mail/msg/1' };
+  assert.deepEqual(searchTarget({ ...hit, deep_link: 'finalcloud://approvals/abc' }, [mailNav]), { page: 'approvals' });
   assert.deepEqual(searchTarget(hit, []), home, 'module not installed');
   assert.deepEqual(searchTarget({ ...hit, module_id: 'core.notes' }, [calendarNav]), home, 'no owning entry');
   // A malformed link still opens the module, but nothing from the link is forwarded.
-  const malformed = searchTarget({ ...hit, item_id: '../../x', deep_link: 'homecore://mail/msg/../1' }, [mailNav]);
+  const malformed = searchTarget({ ...hit, item_id: '../../x', deep_link: 'finalcloud://mail/msg/../1' }, [mailNav]);
   assert.deepEqual(malformed, { page: 'module', moduleId: 'core.mail', path: '/m/core.mail/ui/' });
   assert.deepEqual(searchTarget({ ...hit, deep_link: undefined, item_id: undefined }, [mailNav]), malformed);
 });
@@ -388,7 +388,7 @@ test('egress is summarised from the manifest permissions', () => {
 
 const sorterConfig = {
   module_id: 'core.llm-sorter',
-  image: 'ghcr.io/homecore/llm-sorter:1.2.0',
+  image: 'ghcr.io/finalcloud/llm-sorter:1.2.0',
   env: { OLLAMA_URL: 'http://ollama:11434', OLLAMA_MODEL: 'qwen3.5:4b' },
   secrets: { LLM_API_KEY: { configured: true } },
   keys: ['LLM_API_KEY', 'OLLAMA_MODEL', 'OLLAMA_URL', 'OPENAI_BASE_URL'],
@@ -448,7 +448,7 @@ test('a configuration save sends only what changed', () => {
 
 test('an image reference is shown as its name and tag', () => {
   const digest = 'sha256:' + 'a'.repeat(64);
-  assert.deepEqual(imageRef('ghcr.io/homecore/homecore-mail:0.2.0'), { name: 'homecore-mail', tag: '0.2.0' });
+  assert.deepEqual(imageRef('ghcr.io/finalcloud/finalcloud-mail:0.2.0'), { name: 'finalcloud-mail', tag: '0.2.0' });
   assert.deepEqual(imageRef('nginx'), { name: 'nginx', tag: 'latest' });
   assert.deepEqual(imageRef('localhost:5000/mail'), { name: 'mail', tag: 'latest' }, 'a registry port is not a tag');
   assert.deepEqual(imageRef(' registry.example:5000/team/mail:1.0 '), { name: 'mail', tag: '1.0' });
@@ -500,7 +500,7 @@ test('a pairing countdown rounds up, stops at zero and reads as m:ss', () => {
 });
 
 test('a session label picks the device icon', () => {
-  for (const phone of ['Pixel 9', 'HomeCore Android', 'Paired device', 'Safari on iPhone', 'iOS app'])
+  for (const phone of ['Pixel 9', 'FinalCloud Android', 'Paired device', 'Safari on iPhone', 'iOS app'])
     assert.equal(deviceKind(phone), 'phone', phone);
   for (const desktop of ['Firefox on Windows', 'Chrome on macOS', 'Web browser', ''])
     assert.equal(deviceKind(desktop), 'desktop', desktop);
@@ -509,10 +509,10 @@ test('a session label picks the device icon', () => {
 test('recovery commands are safe to paste whatever the names contain', () => {
   const commands = recoveryCommands(' my_core ', 'flo').map((c) => c.command);
   assert.deepEqual(commands, [
-    'docker exec -it my_core /app/homecore auth list-users',
-    'docker exec -it my_core /app/homecore auth reset-passkey --username flo',
-    'docker exec -it my_core /app/homecore auth reset-password --username flo',
-    'docker exec -it my_core /app/homecore auth clear-passkeys --username flo',
+    'docker exec -it my_core /app/finalcloud auth list-users',
+    'docker exec -it my_core /app/finalcloud auth reset-passkey --username flo',
+    'docker exec -it my_core /app/finalcloud auth reset-password --username flo',
+    'docker exec -it my_core /app/finalcloud auth clear-passkeys --username flo',
     'docker logs --tail 200 my_core',
     'docker restart my_core',
   ]);
@@ -520,7 +520,7 @@ test('recovery commands are safe to paste whatever the names contain', () => {
     assert.equal(recoveryCommands(hostile, 'flo')[5].command, 'docker restart ' + defaultCoreContainer, hostile);
   assert.ok(recoveryCommands('core', "o'brien x")[1].command.endsWith(`--username 'o'\\''brien x'`));
   assert.ok(recoveryCommands('core', '$(id)')[1].command.endsWith(`--username '$(id)'`));
-  assert.deepEqual(['homecore-core-1', ' core.1 ', '', '-bad', 'a b', 'x'.repeat(129)].map(validContainerName), [
+  assert.deepEqual(['finalcloud-core-1', ' core.1 ', '', '-bad', 'a b', 'x'.repeat(129)].map(validContainerName), [
     true,
     true,
     false,
@@ -534,41 +534,41 @@ test('recovery commands are safe to paste whatever the names contain', () => {
 
 // Checked against an independent reader when the encoder was written: this
 // matrix decodes back to `pairLink` at error correction level M.
-const pairLink = 'homecore-pair://home.example:8080?code=ABCD-EFGH';
+const pairLink = 'finalcloud-pair://home.example:8080?code=ABCD-EFGH';
 const pairLinkCode = [
-  '#######.#...#...#.#..#..#.#######',
-  '#.....#.#..##....#.##.#.#.#.....#',
-  '#.###.#.#..#....###.##.##.#.###.#',
-  '#.###.#...#.#..#...#....#.#.###.#',
-  '#.###.#.##...###.##.#..#..#.###.#',
-  '#.....#..####....#..####..#.....#',
+  '#######..#..####.###..##..#######',
+  '#.....#.#.###.##..#######.#.....#',
+  '#.###.#..###.##..##...#.#.#.###.#',
+  '#.###.#...##.##.###.#..#..#.###.#',
+  '#.###.#.#..##.#.#.#.###...#.###.#',
+  '#.....#.....##########.##.#.....#',
   '#######.#.#.#.#.#.#.#.#.#.#######',
-  '.........#..###....##............',
-  '#..#######.....#.#.#..##.#..#.###',
-  '.#..##.#.###...##..##.##...###.#.',
-  '.#.#..###..#..#####...##.#.##...#',
-  '##..##...#....#..#..#.####..#.#..',
-  '###.#.#.###..#########..#.#..#.##',
-  '..#.##.....#....##.#.#.####..#.#.',
-  '.#..###...#.###.#.#.....#...##...',
-  '.###.......#.#.#..##.....######.#',
-  '.#..###.#.#.#......##..##.#.##...',
-  '#.##.....###.#.#..###.#...###..##',
-  '#.#####.#.##.####..#...#.##...###',
-  '#.####.#....###.####..#.#.#######',
-  '..#####....#.#......##..#..#...##',
-  '#.####....###.#.#.#.###...###.#..',
-  '#...#.####.###.####...##.#.#...##',
-  '#.###...#..###..##......##.##.#..',
-  '####.###.####..##..##..#######.##',
-  '........#...#.###.#..#..#...###..',
-  '#######.###..#.##.#######.#.####.',
-  '#.....#.#..#.##.#..#..###...###.#',
-  '#.###.#.#.#.#.##.#####.#######..#',
-  '#.###.#.#..#.#......######.....##',
-  '#.###.#..#.#....##..#####...#..##',
-  '#.....#..###.#.##.......#########',
-  '#######.##...##..#.....######....',
+  '.........#.#.###.###.##..........',
+  '#.#.#.#..#.#.##.###.##..#...#..#.',
+  '#.###..#.#...##.##..#.#.###..##.#',
+  '......##.###..#.#.#.....###.###.#',
+  '###..#.####..###.##.####.#..#..#.',
+  '.#.####..###..#.#.###...###.....#',
+  '#..#.#.##.#.#.###.####.####..####',
+  '....#.###..#.#####.####.##.#..###',
+  '###..#..##.#..#.##..##....#.##.##',
+  '##..###.#..#####.#.####..##..#.##',
+  '#.#.#....###.##.#...###.#.#...#.#',
+  '#.###.####....#..#..#....###....#',
+  '#.##.#..#...#####..#.####..#...#.',
+  '##.##.#....#...#...##..##.#......',
+  '...###..###..###.#.#...##.#..#.##',
+  '#.###.##.#....#.....###..###..###',
+  '.##.....###.#.##.###.#.#...#.#.##',
+  '#.##..####.##...##.####.######..#',
+  '........##....#.###.##.##...##..#',
+  '#######...###.#...#..#.##.#.###.#',
+  '#.....#..###...#.##.##.##...#..##',
+  '#.###.#.##.####.#.###...#####....',
+  '#.###.#..###.####.###..#...##.#.#',
+  '#.###.#.###...###.#..#.##..###..#',
+  '#.....#..#.###..##..####..##...#.',
+  '#######.##.##..###..########...##',
 ];
 const drawn = (qr) => qr.modules.map((row) => row.map((dark) => (dark ? '#' : '.')).join(''));
 
@@ -739,7 +739,7 @@ test('the skin message carries resolved tokens for a module frame', () => {
     dataset: { scheme: 'light' },
   };
   const message = skinMessage(root, { getPropertyValue: (name) => resolved[name] ?? '' });
-  assert.equal(message.type, 'homecore:skin');
+  assert.equal(message.type, 'finalcloud:skin');
   assert.equal(message.scheme, 'light');
   assert.equal(message.vars['--accent'], '#bcee91', 'computed value wins and is trimmed');
   assert.equal(message.vars['--surface-base'], '#0c1316', 'falls back to the inline value');

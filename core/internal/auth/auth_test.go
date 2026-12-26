@@ -10,7 +10,7 @@ func TestNoQueryToken(t *testing.T) {
 	if ExtractToken(r) != "" {
 		t.Error("accepted a query token")
 	}
-	r.Header.Set("Cookie", "homecore_session=valid")
+	r.Header.Set("Cookie", "finalcloud_session=valid")
 	if ExtractToken(r) != "valid" {
 		t.Error("query overrode cookie")
 	}

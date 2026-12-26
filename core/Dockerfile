@@ -16,14 +16,14 @@ WORKDIR /src/core
 # Release builds pass --build-arg APP_VERSION=<tag>; without it the version in the source is used.
 ARG APP_VERSION=
 RUN go mod download && CGO_ENABLED=0 GOOS=linux go build -mod=readonly -trimpath \
-    -ldflags="-s -w ${APP_VERSION:+-X github.com/homecore/homecore/core/internal/version.AppVersion=${APP_VERSION}}" \
-    -o /out/homecore ./cmd/homecore
+    -ldflags="-s -w ${APP_VERSION:+-X github.com/finalfactory/finalcloud/core/internal/version.AppVersion=${APP_VERSION}}" \
+    -o /out/finalcloud ./cmd/finalcloud
 
 # Stage 3: Minimal runtime image (~25 MB)
 FROM alpine:3.21
 RUN apk add --no-cache ca-certificates tzdata su-exec
 WORKDIR /app
-COPY --from=go-builder /out/homecore /app/homecore
+COPY --from=go-builder /out/finalcloud /app/finalcloud
 COPY --from=web-builder /src/web/dist /app/web/dist
 COPY core/entrypoint.sh /app/entrypoint.sh
 COPY skins/ /app/skins/
@@ -35,14 +35,14 @@ COPY modules/finance/module.yaml /app/modules/finance/module.yaml
 COPY modules/accounting/module.yaml /app/modules/accounting/module.yaml
 COPY modules/desk/module.yaml /app/modules/desk/module.yaml
 RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod 0755 /app/entrypoint.sh \
-    && addgroup -g 10001 homecore && adduser -D -H -u 10001 -G homecore homecore \
+    && addgroup -g 10001 finalcloud && adduser -D -H -u 10001 -G finalcloud finalcloud \
     && mkdir -p /data/nats && chown -R 10001:10001 /data
 
-ENV HOMECORE_ADDR=:8080 \
-    HOMECORE_SKINS_DIR=/app/skins \
-    HOMECORE_WEB_DIR=/app/web/dist \
-    HOMECORE_MODULES_DIR=/app/modules \
-    HOMECORE_NATS_DIR=/data/nats
+ENV FINALCLOUD_ADDR=:8080 \
+    FINALCLOUD_SKINS_DIR=/app/skins \
+    FINALCLOUD_WEB_DIR=/app/web/dist \
+    FINALCLOUD_MODULES_DIR=/app/modules \
+    FINALCLOUD_NATS_DIR=/data/nats
 
 EXPOSE 8080 4222
 ENTRYPOINT ["/app/entrypoint.sh"]

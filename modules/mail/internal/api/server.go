@@ -10,15 +10,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/mail/internal/blob"
-	"github.com/homecore/homecore/modules/mail/internal/crypto"
-	"github.com/homecore/homecore/modules/mail/internal/htmlsafe"
-	"github.com/homecore/homecore/modules/mail/internal/imapworker"
-	"github.com/homecore/homecore/modules/mail/internal/rules"
-	mailsmtp "github.com/homecore/homecore/modules/mail/internal/smtp"
-	"github.com/homecore/homecore/modules/mail/internal/ui"
-	sdk "github.com/homecore/homecore/sdk/go"
-	"github.com/homecore/homecore/sdk/go/moduleui"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/blob"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/crypto"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/htmlsafe"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/imapworker"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/rules"
+	mailsmtp "github.com/finalfactory/finalcloud/modules/mail/internal/smtp"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/ui"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
+	"github.com/finalfactory/finalcloud/sdk/go/moduleui"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -737,7 +737,7 @@ func (s *Server) handleGlobalSearch(w http.ResponseWriter, r *http.Request) {
 				Title:     subject,
 				Subtitle:  fromAddr,
 				Snippet:   snippet,
-				DeepLink:  "homecore://mail/msg/" + id,
+				DeepLink:  "finalcloud://mail/msg/" + id,
 				Timestamp: ts,
 				Score:     score,
 			})

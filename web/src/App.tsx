@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Fingerprint, Home, House, KeyRound, LogOut, Menu, Moon, Search, Settings, Sun } from 'lucide-react';
+import { Cloud, Fingerprint, Home, KeyRound, LogOut, Menu, Moon, Search, Settings, Sun } from 'lucide-react';
 import { api, type ActiveSkin, type AuthStatus, type NavEntry, type SearchResult, type User } from './api';
 import { applySkin, preferredScheme, rememberScheme, type Scheme, type SkinManifest } from './skin';
 import { frameable, hrefFor, liveUpdates, routeFor, searchTarget, type Route } from './client';
@@ -27,8 +27,8 @@ function Session() {
   if (status.error)
     return (
       <div className="boot" role="alert">
-        <House />
-        <p>HomeCore isn’t reachable ({status.error}).</p>
+        <Cloud />
+        <p>FinalCloud isn’t reachable ({status.error}).</p>
         <button className="act-primary" onClick={() => location.reload()}>
           Retry
         </button>
@@ -37,8 +37,8 @@ function Session() {
   if (!status.data)
     return (
       <div className="boot">
-        <House />
-        <p>Connecting to HomeCore…</p>
+        <Cloud />
+        <p>Connecting to FinalCloud…</p>
       </div>
     );
   return status.data.authenticated && status.data.user ? (
@@ -64,8 +64,8 @@ function AuthCard({ title, lede, children }: { title: string; lede: string; chil
         <div className="authArt">
           <Landscape />
           <div className="brand row">
-            <House />
-            HomeCore
+            <Cloud />
+            FinalCloud
           </div>
         </div>
         <div className="authBody">
@@ -161,7 +161,7 @@ function Setup() {
   const [displayName, setDisplayName] = useState('');
   const [passkeyLabel, setPasskeyLabel] = useState('');
   return (
-    <AuthCard title="Welcome home" lede="Create the first administrator account for this HomeCore.">
+    <AuthCard title="Welcome to FinalCloud" lede="Create the first administrator account for this FinalCloud.">
       <ModeToggle mode={mode} setMode={setMode} canPasskey={canPasskey} />
       {mode === 'passkey' ? (
         <form
@@ -246,7 +246,7 @@ function Setup() {
           <button className="act-primary block" disabled={busy}>
             Create account
           </button>
-          {!canPasskey && <small className="footnote">Passkeys become available once HomeCore is served over HTTPS.</small>}
+          {!canPasskey && <small className="footnote">Passkeys become available once FinalCloud is served over HTTPS.</small>}
         </form>
       )}
     </AuthCard>
@@ -340,7 +340,7 @@ function GlobalSearch({
   );
   const entry = (id: string) => nav.find((n) => n.module_id === id);
   return (
-    <Sheet title="Search HomeCore" close={close} wide>
+    <Sheet title="Search FinalCloud" close={close} wide>
       <div className="search">
         <Search />
         <input
@@ -439,7 +439,7 @@ function Workspace({ user }: { user: User }) {
         try {
           const event = JSON.parse(e.data)?.event;
           if (typeof event === 'string') {
-            window.dispatchEvent(new CustomEvent('homecore:ws-event', { detail: event }));
+            window.dispatchEvent(new CustomEvent('finalcloud:ws-event', { detail: event }));
           }
         } catch {
           /* ignore non-JSON frames */
@@ -515,7 +515,7 @@ function Workspace({ user }: { user: User }) {
           ? 'Settings'
           : (currentEntry?.label ?? modules.find((m) => m.id === route.moduleId)?.name ?? route.moduleId);
   useEffect(() => {
-    document.title = pageTitle + ' · HomeCore';
+    document.title = pageTitle + ' · FinalCloud';
   }, [pageTitle]);
 
   function navigate(next: Route) {
@@ -533,7 +533,7 @@ function Workspace({ user }: { user: User }) {
   if (!active || !manifest.data)
     return (
       <div className="boot" role={manifest.error ? 'alert' : undefined}>
-        <House />
+        <Cloud />
         <p>{manifest.error ? 'Couldn’t load your workspace (' + manifest.error + ').' : 'Loading your workspace…'}</p>
         {manifest.error && (
           <button className="act-primary" onClick={refresh}>
@@ -595,14 +595,14 @@ function Workspace({ user }: { user: User }) {
         <button className="drawerToggle iconBtn" aria-label="Menu" onClick={() => setPopup('menu')}>
           <Menu />
         </button>
-        <button className="brand" aria-label="HomeCore home" onClick={() => navigate({ page: 'home' })}>
-          <House />
-          <span>HomeCore</span>
+        <button className="brand" aria-label="FinalCloud home" onClick={() => navigate({ page: 'home' })}>
+          <Cloud />
+          <span>FinalCloud</span>
         </button>
         <nav aria-label="Main">{navItems}</nav>
         <div className="tools end">
           <AssistantDrawer key={user.id} admin={admin} settings={() => navigate({ page: 'settings', section: 'assistant' })} />
-          <button className="find act-secondary" aria-label="Search HomeCore" onClick={() => setPopup('search')}>
+          <button className="find act-secondary" aria-label="Search FinalCloud" onClick={() => setPopup('search')}>
             <Search />
             <span>Search</span>
             <kbd className="end">Ctrl K</kbd>
@@ -713,7 +713,7 @@ function Workspace({ user }: { user: User }) {
       {popup === 'menu' && (
         <Sheet title="Navigation" close={close}>
           <div className="menuList">{navItems}</div>
-          {manifest.data.version && <small className="buildInfo">HomeCore v{manifest.data.version}</small>}
+          {manifest.data.version && <small className="buildInfo">FinalCloud v{manifest.data.version}</small>}
         </Sheet>
       )}
     </div>

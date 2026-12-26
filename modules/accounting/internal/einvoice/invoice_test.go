@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/homecore/homecore/modules/accounting/internal/tax"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/tax"
 	pdf "github.com/speedata/pdfdisassembler"
 )
 

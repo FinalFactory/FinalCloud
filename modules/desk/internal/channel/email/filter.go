@@ -5,7 +5,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/homecore/homecore/modules/desk/internal/db"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
 )
 
 type Detail struct {

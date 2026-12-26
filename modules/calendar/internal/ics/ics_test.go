@@ -22,13 +22,13 @@ func TestRFC5545(t *testing.T) {
 		}
 	}
 	raw = strings.ReplaceAll(raw, "\r\n ", "")
-	for _, want := range []string{"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:", "UID:xyz@homecore", "DTSTAMP:20261222T093000Z", "DTSTART:20261222T093000Z", "DTEND:20261222T103000Z", "SUMMARY:" + title, `LOCATION:a\,b\;c`, `DESCRIPTION:a\\b\nBEGIN:VEVENT\nnext`, "END:VEVENT\r\nEND:VCALENDAR\r\n"} {
+	for _, want := range []string{"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:", "UID:xyz@finalcloud", "DTSTAMP:20261222T093000Z", "DTSTART:20261222T093000Z", "DTEND:20261222T103000Z", "SUMMARY:" + title, `LOCATION:a\,b\;c`, `DESCRIPTION:a\\b\nBEGIN:VEVENT\nnext`, "END:VEVENT\r\nEND:VCALENDAR\r\n"} {
 		if !strings.Contains(raw, want) {
 			t.Errorf("missing %q", want)
 		}
 	}
 	events, skipped, err := Parse(b.String())
-	if err != nil || len(events) != 1 || skipped != 0 || events[0].UID != "xyz@homecore" || events[0].Title != title || events[0].Location != "a,b;c" || events[0].Description != "a\\b\nBEGIN:VEVENT\nnext" || !events[0].Start.Equal(start) {
+	if err != nil || len(events) != 1 || skipped != 0 || events[0].UID != "xyz@finalcloud" || events[0].Title != title || events[0].Location != "a,b;c" || events[0].Description != "a\\b\nBEGIN:VEVENT\nnext" || !events[0].Start.Equal(start) {
 		t.Fatal(events, skipped, err)
 	}
 }

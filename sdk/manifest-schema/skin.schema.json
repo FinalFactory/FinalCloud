@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://homecore.local/schemas/skin.schema.json",
-  "title": "HomeCore Declarative Skin Manifest",
+  "$id": "https://finalcloud.local/schemas/skin.schema.json",
+  "title": "FinalCloud Declarative Skin Manifest",
   "description": "Future-proof, purely declarative skin contract. Skins define semantic role styles and generic layout rules—never module-specific selectors, custom CSS, or executable code.",
   "type": "object",
   "additionalProperties": false,

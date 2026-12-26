@@ -6,9 +6,9 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/homecore/homecore/modules/accounting/internal/db"
-	"github.com/homecore/homecore/modules/accounting/internal/tax"
-	"github.com/homecore/homecore/modules/accounting/mappings"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/db"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/tax"
+	"github.com/finalfactory/finalcloud/modules/accounting/mappings"
 )
 
 type Row struct {

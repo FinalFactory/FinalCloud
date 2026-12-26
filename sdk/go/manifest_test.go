@@ -12,7 +12,7 @@ name: Mail Module
 version: 0.1.0
 runtime:
   type: container
-  image: ghcr.io/homecore/mod-mail:0.1.0
+  image: ghcr.io/finalcloud/mod-mail:0.1.0
   port: 8081
   health_path: /healthz
 permissions:

@@ -6,14 +6,14 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/homecore/homecore/modules/mail/internal/testdb"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/testdb"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func TestUnsignedRequest(t *testing.T) {
 	s := Server{}
 	r := httptest.NewRequest("GET", "/search", nil)
-	r.Header.Set("X-HomeCore-User-Role", "admin")
+	r.Header.Set("X-FinalCloud-User-Role", "admin")
 	w := httptest.NewRecorder()
 	s.Routes(nil).ServeHTTP(w, r)
 	if w.Code != 401 {
@@ -63,7 +63,7 @@ func TestMailAccess(t *testing.T) {
 	if !strings.Contains(get("core", "/accounts", 200), `"supports_bcc":true`) {
 		t.Fatal("missing Bcc capability")
 	}
-	if !strings.Contains(get("core", "/search?q=body", 200), "homecore://mail/msg/msg") {
+	if !strings.Contains(get("core", "/search?q=body", 200), "finalcloud://mail/msg/msg") {
 		t.Fatal("bad deep link")
 	}
 	if strings.Contains(get("core", "/messages?q=%25", 200), `"id":"msg"`) {

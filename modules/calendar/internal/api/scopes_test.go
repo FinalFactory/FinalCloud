@@ -4,7 +4,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func TestServiceRoutes(t *testing.T) {

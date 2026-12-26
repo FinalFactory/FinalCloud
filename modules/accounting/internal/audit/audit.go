@@ -3,7 +3,7 @@ package audit
 import (
 	"context"
 
-	"github.com/homecore/homecore/modules/accounting/internal/db"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/db"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

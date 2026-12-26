@@ -8,15 +8,15 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/mail/internal/db"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/db"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
 func Pool(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	url := os.Getenv("HOMECORE_TEST_DATABASE_URL")
+	url := os.Getenv("FINALCLOUD_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("requires HOMECORE_TEST_DATABASE_URL")
+		t.Skip("requires FINALCLOUD_TEST_DATABASE_URL")
 	}
 	ctx := context.Background()
 	admin, err := pgxpool.New(ctx, url)

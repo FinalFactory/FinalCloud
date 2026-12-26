@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5"
 )
 

@@ -11,13 +11,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/homecore/homecore/modules/finance/internal/api"
-	"github.com/homecore/homecore/modules/finance/internal/crypto"
-	"github.com/homecore/homecore/modules/finance/internal/db"
-	"github.com/homecore/homecore/modules/finance/internal/fints"
-	"github.com/homecore/homecore/modules/finance/internal/paypal"
-	"github.com/homecore/homecore/modules/finance/internal/tagger"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/api"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/crypto"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/db"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/fints"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/paypal"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/tagger"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go"
 )
@@ -48,7 +48,7 @@ func main() {
 	if _, err = pool.Exec(ctx, db.SQL); err != nil {
 		log.Fatal("database initialization failed")
 	}
-	nc, err := nats.Connect(env("NATS_URL", nats.DefaultURL), nats.Name("homecore-finance"), nats.RetryOnFailedConnect(true), nats.MaxReconnects(-1))
+	nc, err := nats.Connect(env("NATS_URL", nats.DefaultURL), nats.Name("finalcloud-finance"), nats.RetryOnFailedConnect(true), nats.MaxReconnects(-1))
 	if err != nil {
 		log.Fatal("NATS configuration invalid")
 	}

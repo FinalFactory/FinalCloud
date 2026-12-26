@@ -1,4 +1,4 @@
-# HomeCore (`v0.2.1`)
+# FinalCloud (`v0.2.1`)
 
 A fast, slim, self-hosted **modular personal digital home**—the process-isolated, security-hardened alternative to Nextcloud.
 
@@ -11,21 +11,21 @@ A fast, slim, self-hosted **modular personal digital home**—the process-isolat
   - `modules/llm-sorter/` — Durable NATS JetStream worker calling local **Ollama** (e.g. GTX 1070 Ti) or optional cloud OpenAI-compatible APIs with grammar-enforced JSON Schema, prompt-injection detection, and 1-tap Approval proposals.
   - `modules/calendar/` — De-Googled PostgreSQL Calendar with Month/Week/Agenda API, `pg_trgm` search, RFC 5545 `.ics` export, and automatic reconciliation of approved appointment proposals.
   - `modules/tailscale/` — Optional native Go `tsnet` zero-port-forwarding private HTTPS bridge.
-- **Web UI (`web/`):** React 19 + Vite + TypeScript unified workspace implementing the HomeCore Master Design & live Declarative Skin Runtime (switches both colors and layout archetypes live across Desktop & Notebook).
+- **Web UI (`web/`):** React 19 + Vite + TypeScript unified workspace implementing the FinalCloud Master Design & live Declarative Skin Runtime (switches both colors and layout archetypes live across Desktop & Notebook).
 - **Android Companion App (`android/`):** Native Kotlin + Jetpack Compose + Room offline cache, single persistent WebSocket foreground push service (zero Google FCM / zero Play Store, `BootReceiver`, 401 handling, deep links), native Mail & Approvals screens, dynamic authenticated Module WebView shell, R8 minification, and GitHub Actions **Obtainium** signed APK releases (`.github/workflows/android-release.yml`).
 
 ## Quick Start
 
-HomeCore runs the same way everywhere (Unraid, Proxmox LXC, bare-metal Linux, or Docker) — deploy **PostgreSQL 17 + HomeCore Core**, then install, update, start, and stop isolated sibling modules (`Mail`, `Calendar`, `Mail Sorter`, `Tailscale`, or custom `module.yaml` apps) directly from the Web UI **Modules & Store** with zero host port conflicts.
+FinalCloud runs the same way everywhere (Unraid, Proxmox LXC, bare-metal Linux, or Docker) — deploy **PostgreSQL 17 + FinalCloud Core**, then install, update, start, and stop isolated sibling modules (`Mail`, `Calendar`, `Mail Sorter`, `Tailscale`, or custom `module.yaml` apps) directly from the Web UI **Modules & Store** with zero host port conflicts.
 
 ### Path A — Unraid Single Container (existing PostgreSQL 17)
 
 1. Download the Unraid template once in the Unraid Web Terminal:
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/FinalFactory/HomeCore/master/deploy/unraid/my-homecore.xml \
-     -o /boot/config/plugins/dockerMan/templates-user/my-homecore.xml
+   curl -fsSL https://raw.githubusercontent.com/FinalFactory/FinalCloud/master/deploy/unraid/my-finalcloud.xml \
+     -o /boot/config/plugins/dockerMan/templates-user/my-finalcloud.xml
    ```
-2. In Unraid → **Docker → Add Container → Template: `HomeCore`**, set `DATABASE_URL`, `HOMECORE_MASTER_KEY`, and `HOMECORE_INTERNAL_SECRET` (generate keys with `openssl rand -hex 32`), then click **Apply**.
+2. In Unraid → **Docker → Add Container → Template: `FinalCloud`**, set `DATABASE_URL`, `FINALCLOUD_MASTER_KEY`, and `FINALCLOUD_INTERNAL_SECRET` (generate keys with `openssl rand -hex 32`), then click **Apply**.
 3. Open `http://<UNRAID_IP>:8080` → **Modules & Store** → click **Install & Start** on any module you want (for the Local LLM Sorter, point it at your Ollama container URL right inside the dashboard).
 
 ### Path B — Universal 2-Container Stack (`postgres` + `core`)
@@ -35,8 +35,8 @@ Works on **Unraid Compose Manager**, **Proxmox LXC (with Docker)**, or **any Lin
 ```bash
 cp deploy/.env.example deploy/.env
 # Generate required secrets and fill them into deploy/.env:
-#   openssl rand -hex 32   -> HOMECORE_MASTER_KEY
-#   openssl rand -hex 32   -> HOMECORE_INTERNAL_SECRET
+#   openssl rand -hex 32   -> FINALCLOUD_MASTER_KEY
+#   openssl rand -hex 32   -> FINALCLOUD_INTERNAL_SECRET
 #   openssl rand -base64 24 -> POSTGRES_PASSWORD
 
 docker compose -f deploy/docker-compose.core.yml --env-file deploy/.env up -d

@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/homecore/homecore/modules/finance/internal/ingest"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/ingest"
 	"golang.org/x/text/encoding/charmap"
 )
 

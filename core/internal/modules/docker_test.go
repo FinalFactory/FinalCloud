@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 type fakeDocker struct {
@@ -59,10 +59,10 @@ func newFakeDocker() *fakeDocker {
 		containers: map[string]*fakeContainer{
 			"core-self": {
 				ID:       "core-self",
-				Name:     "/HomeCore",
+				Name:     "/FinalCloud",
 				Labels:   map[string]string{},
 				State:    "running",
-				Networks: map[string][]string{"proxynet": {"HomeCore"}, "br0.30": {}},
+				Networks: map[string][]string{"proxynet": {"FinalCloud"}, "br0.30": {}},
 			},
 			"unmanaged-1": {
 				ID:     "unmanaged-1",
@@ -304,7 +304,7 @@ func TestSiblingModuleLifecycleAndSecurity(t *testing.T) {
 	}
 	mgr.docker.selfID = "core-self"
 	mgr.SetRuntimeOptions(RuntimeOptions{
-		DatabaseURL:        "postgres://homecore:pw@postgres:5432/homecore",
+		DatabaseURL:        "postgres://finalcloud:pw@postgres:5432/finalcloud",
 		MasterKeyHex:       "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
 		InternalSecret:     "internal-secret-123",
 		ModuleRegistry:     "git.finalfactory.de/finalfactory",
@@ -325,7 +325,7 @@ func TestSiblingModuleLifecycleAndSecurity(t *testing.T) {
 			Version: "0.1.0",
 			Runtime: sdk.RuntimeConfig{
 				Type:      "container",
-				Image:     "ghcr.io/finalfactory/homecore-mail:v0.1.0-rc.2",
+				Image:     "ghcr.io/finalfactory/finalcloud-mail:v0.1.0-rc.2",
 				Port:      8081,
 				Resources: sdk.ResourceConfig{MemoryLimitMB: 128},
 			},
@@ -344,7 +344,7 @@ func TestSiblingModuleLifecycleAndSecurity(t *testing.T) {
 			Version: "0.1.0",
 			Runtime: sdk.RuntimeConfig{
 				Type:  "container",
-				Image: "ghcr.io/finalfactory/homecore-llm-sorter:v0.1.0-rc.2",
+				Image: "ghcr.io/finalfactory/finalcloud-llm-sorter:v0.1.0-rc.2",
 				Port:  8083,
 			},
 			Dependencies: sdk.DependencyConfig{Database: true},
@@ -387,11 +387,11 @@ func TestSiblingModuleLifecycleAndSecurity(t *testing.T) {
 	if rec.Endpoint != "http://mail:8081" {
 		t.Fatalf("expected endpoint http://mail:8081, got %s", rec.Endpoint)
 	}
-	if !slices.Contains(fd.pulled, "git.finalfactory.de/finalfactory/homecore-mail:v0.1.0-rc.2") {
+	if !slices.Contains(fd.pulled, "git.finalfactory.de/finalfactory/finalcloud-mail:v0.1.0-rc.2") {
 		t.Fatalf("expected rewritten image pull, got %v", fd.pulled)
 	}
-	if !slices.Contains(fd.connected["homecore-net"], "core-self") {
-		t.Fatalf("expected core-self connected to homecore-net, got %v", fd.connected)
+	if !slices.Contains(fd.connected["finalcloud-net"], "core-self") {
+		t.Fatalf("expected core-self connected to finalcloud-net, got %v", fd.connected)
 	}
 	mailC := fd.containers[rec.Container.ID]
 	if !slices.Contains(mailC.CapDrop, "ALL") || !slices.Contains(mailC.SecOpt, "no-new-privileges:true") {
@@ -403,13 +403,13 @@ func TestSiblingModuleLifecycleAndSecurity(t *testing.T) {
 	if slices.Contains(fd.connected["br0.30"], mailC.ID) {
 		t.Fatalf("sibling module must NEVER be attached to macvlan VLAN br0.30")
 	}
-	// Explicit HOMECORE_DOCKER_NETWORK should keep modules strictly on that single network.
-	primaryOnly, extras, err := mgr.docker.EnsureCoreNetwork(t.Context(), "homecore-net")
-	if err != nil || primaryOnly != "homecore-net" || len(extras) != 0 {
+	// Explicit FINALCLOUD_DOCKER_NETWORK should keep modules strictly on that single network.
+	primaryOnly, extras, err := mgr.docker.EnsureCoreNetwork(t.Context(), "finalcloud-net")
+	if err != nil || primaryOnly != "finalcloud-net" || len(extras) != 0 {
 		t.Fatalf("explicit network must not attach extras: primary=%q extras=%v err=%v", primaryOnly, extras, err)
 	}
-	hasMaster := slices.ContainsFunc(mailC.Env, func(s string) bool { return strings.HasPrefix(s, "HOMECORE_MASTER_KEY=") })
-	hasInternal := slices.ContainsFunc(mailC.Env, func(s string) bool { return strings.HasPrefix(s, "HOMECORE_INTERNAL_SECRET=") })
+	hasMaster := slices.ContainsFunc(mailC.Env, func(s string) bool { return strings.HasPrefix(s, "FINALCLOUD_MASTER_KEY=") })
+	hasInternal := slices.ContainsFunc(mailC.Env, func(s string) bool { return strings.HasPrefix(s, "FINALCLOUD_INTERNAL_SECRET=") })
 	if !hasMaster || hasInternal {
 		t.Fatalf("unexpected secret env on core.mail: master=%v internal=%v", hasMaster, hasInternal)
 	}
@@ -446,7 +446,7 @@ func TestSiblingModuleLifecycleAndSecurity(t *testing.T) {
 		t.Fatalf("install community.notes: %v", err)
 	}
 	notesC := fd.containers[notesRec.Container.ID]
-	for _, forbidden := range []string{"HOMECORE_MASTER_KEY=", "HOMECORE_INTERNAL_SECRET=", "DATABASE_URL="} {
+	for _, forbidden := range []string{"FINALCLOUD_MASTER_KEY=", "FINALCLOUD_INTERNAL_SECRET=", "DATABASE_URL="} {
 		if slices.ContainsFunc(notesC.Env, func(s string) bool { return strings.HasPrefix(s, forbidden) }) {
 			t.Fatalf("third-party module received forbidden env %s: %v", forbidden, notesC.Env)
 		}

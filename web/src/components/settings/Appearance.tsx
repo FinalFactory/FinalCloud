@@ -61,7 +61,7 @@ export function AppearanceSection({ skins, skinsError, active, choose, busy, ret
             <h2>Color scheme</h2>
             <small>
               {skin.schemes.light
-                ? 'Applies to every device signed in to this HomeCore.'
+                ? 'Applies to every device signed in to this FinalCloud.'
                 : skin.name + ' is a dark-only skin. Pick another skin to use a light scheme.'}
             </small>
           </div>

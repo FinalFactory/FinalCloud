@@ -216,7 +216,7 @@ export function HomeDashboard(props: Props) {
         <Landscape />
         <div className="label row">
           <Home />
-          HomeCore
+          FinalCloud
           <span aria-hidden="true">/</span>
           {now.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short' })}
         </div>
@@ -316,7 +316,7 @@ export function HomeDashboard(props: Props) {
           <span className="ico">
             <PackagePlus />
           </span>
-          <h2>Your HomeCore is ready</h2>
+          <h2>Your FinalCloud is ready</h2>
           <p>
             Core gives you sign-in, approvals, search and this dashboard. Everything else arrives as a module
             {catalog.length ? ' — ' + list(catalog.map((m) => m.name)) + ', or one you bring yourself.' : ', from the store or one you bring yourself.'}

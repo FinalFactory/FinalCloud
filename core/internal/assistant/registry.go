@@ -14,9 +14,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/homecore/homecore/core/internal/auth"
-	"github.com/homecore/homecore/core/internal/modules"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	"github.com/finalfactory/finalcloud/core/internal/modules"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 var errModule = errors.New("assistant module unavailable")

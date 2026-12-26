@@ -23,11 +23,11 @@ import (
 	_ "github.com/emersion/go-message/charset"
 	"github.com/emersion/go-message/mail"
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/mail/internal/blob"
-	"github.com/homecore/homecore/modules/mail/internal/crypto"
-	"github.com/homecore/homecore/modules/mail/internal/htmlsafe"
-	"github.com/homecore/homecore/modules/mail/internal/rules"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/blob"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/crypto"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/htmlsafe"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/rules"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/microcosm-cc/bluemonday"
 	"github.com/nats-io/nats.go"
@@ -553,7 +553,7 @@ func (m *Manager) ingestMessage(ctx context.Context, acc *Account, uid int64, ra
 				ModuleID: "core.mail",
 				Title:    sender,
 				Body:     subject,
-				DeepLink: "homecore://mail/msg/" + id,
+				DeepLink: "finalcloud://mail/msg/" + id,
 				Priority: prio,
 				Meta: map[string]string{
 					"account": acc.EmailAddress,

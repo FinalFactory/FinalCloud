@@ -9,42 +9,42 @@ import (
 	"strings"
 	"testing"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func TestCheckModuleUpdatesAndUpdateAll(t *testing.T) {
 	f := newFakeDocker()
 	f.containers["c-mail"] = &fakeContainer{
 		ID:     "c-mail",
-		Name:   "/homecore-mod-mail",
-		Image:  "ghcr.io/finalfactory/homecore-mail:v0.1.0-rc.5",
+		Name:   "/finalcloud-mod-mail",
+		Image:  "ghcr.io/finalfactory/finalcloud-mail:v0.1.0-rc.5",
 		State:  "running",
 		Labels: map[string]string{labelManaged: "true", labelModuleID: "core.mail"},
 	}
 	f.containers["c-cal"] = &fakeContainer{
 		ID:     "c-cal",
-		Name:   "/homecore-mod-calendar",
-		Image:  "ghcr.io/finalfactory/homecore-calendar:latest",
+		Name:   "/finalcloud-mod-calendar",
+		Image:  "ghcr.io/finalfactory/finalcloud-calendar:latest",
 		State:  "running",
 		Labels: map[string]string{labelManaged: "true", labelModuleID: "core.calendar"},
 	}
 	f.containers["c-ts"] = &fakeContainer{
 		ID:     "c-ts",
-		Name:   "/homecore-mod-tailscale",
-		Image:  "ghcr.io/finalfactory/homecore-tailscale:latest",
+		Name:   "/finalcloud-mod-tailscale",
+		Image:  "ghcr.io/finalfactory/finalcloud-tailscale:latest",
 		State:  "running",
 		Labels: map[string]string{labelManaged: "true", labelModuleID: "core.tailscale"},
 	}
 
 	imageDigests := map[string][]string{
-		"sha256:mail-old": {"ghcr.io/finalfactory/homecore-mail@sha256:1111"},
-		"sha256:cal-old":  {"ghcr.io/finalfactory/homecore-calendar@sha256:2222"},
-		"sha256:ts-same":  {"ghcr.io/finalfactory/homecore-tailscale@sha256:3333"},
+		"sha256:mail-old": {"ghcr.io/finalfactory/finalcloud-mail@sha256:1111"},
+		"sha256:cal-old":  {"ghcr.io/finalfactory/finalcloud-calendar@sha256:2222"},
+		"sha256:ts-same":  {"ghcr.io/finalfactory/finalcloud-tailscale@sha256:3333"},
 	}
 	remoteDigests := map[string]string{
-		"ghcr.io/finalfactory/homecore-mail:v0.1.0-rc.6":  "sha256:1111new",
-		"ghcr.io/finalfactory/homecore-calendar:latest":   "sha256:2222new",
-		"ghcr.io/finalfactory/homecore-tailscale:latest":  "sha256:3333",
+		"ghcr.io/finalfactory/finalcloud-mail:v0.1.0-rc.6":  "sha256:1111new",
+		"ghcr.io/finalfactory/finalcloud-calendar:latest":   "sha256:2222new",
+		"ghcr.io/finalfactory/finalcloud-tailscale:latest":  "sha256:3333",
 	}
 
 	baseHandler := f.handler()
@@ -106,7 +106,7 @@ func TestCheckModuleUpdatesAndUpdateAll(t *testing.T) {
 				Manifest: sdk.Manifest{
 					ID:      "core.mail",
 					Name:    "Mail Hub",
-					Runtime: sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/homecore-mail:v0.1.0-rc.6", Port: 8081},
+					Runtime: sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/finalcloud-mail:v0.1.0-rc.6", Port: 8081},
 				},
 			},
 			"core.calendar": {
@@ -116,7 +116,7 @@ func TestCheckModuleUpdatesAndUpdateAll(t *testing.T) {
 				Manifest: sdk.Manifest{
 					ID:      "core.calendar",
 					Name:    "Calendar",
-					Runtime: sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/homecore-calendar:latest", Port: 8082},
+					Runtime: sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/finalcloud-calendar:latest", Port: 8082},
 				},
 			},
 			"core.tailscale": {
@@ -126,7 +126,7 @@ func TestCheckModuleUpdatesAndUpdateAll(t *testing.T) {
 				Manifest: sdk.Manifest{
 					ID:      "core.tailscale",
 					Name:    "Tailscale",
-					Runtime: sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/homecore-tailscale:latest", Port: 8084},
+					Runtime: sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/finalcloud-tailscale:latest", Port: 8084},
 				},
 			},
 		}
@@ -176,8 +176,8 @@ func TestInstalledVersionAndCoreCompatibilityEnforcement(t *testing.T) {
 	// c-mail is running v0.1.1 with max Core <0.2.0 (core_too_high on Core 0.2.1!).
 	f.containers["c-mail"] = &fakeContainer{
 		ID:    "c-mail",
-		Name:  "/homecore-mod-mail",
-		Image: "ghcr.io/finalfactory/homecore-mail:latest",
+		Name:  "/finalcloud-mod-mail",
+		Image: "ghcr.io/finalfactory/finalcloud-mail:latest",
 		State: "running",
 		Labels: map[string]string{
 			labelManaged:       "true",
@@ -190,8 +190,8 @@ func TestInstalledVersionAndCoreCompatibilityEnforcement(t *testing.T) {
 	// c-cal is running v0.2.0, and its next catalog update requires Core >=0.3.0 (core_too_low!).
 	f.containers["c-cal"] = &fakeContainer{
 		ID:    "c-cal",
-		Name:  "/homecore-mod-calendar",
-		Image: "ghcr.io/finalfactory/homecore-calendar:latest",
+		Name:  "/finalcloud-mod-calendar",
+		Image: "ghcr.io/finalfactory/finalcloud-calendar:latest",
 		State: "running",
 		Labels: map[string]string{
 			labelManaged:       "true",
@@ -212,9 +212,9 @@ func TestInstalledVersionAndCoreCompatibilityEnforcement(t *testing.T) {
 			return
 		}
 		if r.Method == http.MethodGet && strings.HasPrefix(p, "/images/") && strings.HasSuffix(p, "/json") {
-			if strings.Contains(p, "homecore-mail") {
+			if strings.Contains(p, "finalcloud-mail") {
 				_ = json.NewEncoder(w).Encode(map[string]any{
-					"RepoDigests": []string{"ghcr.io/finalfactory/homecore-mail@sha256:old"},
+					"RepoDigests": []string{"ghcr.io/finalfactory/finalcloud-mail@sha256:old"},
 					"Config": map[string]any{
 						"Labels": map[string]string{
 							labelOCIVersion:       "v0.2.1",
@@ -224,9 +224,9 @@ func TestInstalledVersionAndCoreCompatibilityEnforcement(t *testing.T) {
 				})
 				return
 			}
-			if strings.Contains(p, "homecore-calendar") {
+			if strings.Contains(p, "finalcloud-calendar") {
 				_ = json.NewEncoder(w).Encode(map[string]any{
-					"RepoDigests": []string{"ghcr.io/finalfactory/homecore-calendar@sha256:old"},
+					"RepoDigests": []string{"ghcr.io/finalfactory/finalcloud-calendar@sha256:old"},
 					"Config": map[string]any{
 						"Labels": map[string]string{
 							labelOCIVersion:       "v0.3.0",
@@ -253,7 +253,7 @@ func TestInstalledVersionAndCoreCompatibilityEnforcement(t *testing.T) {
 				ID:           "core.mail",
 				Name:         "Mail Hub",
 				Version:      "0.2.1",
-				Runtime:      sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/homecore-mail:latest", Port: 8081},
+				Runtime:      sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/finalcloud-mail:latest", Port: 8081},
 				Dependencies: sdk.DependencyConfig{CoreVersion: ">=0.2.0 <0.3.0"},
 			},
 		},
@@ -266,7 +266,7 @@ func TestInstalledVersionAndCoreCompatibilityEnforcement(t *testing.T) {
 				ID:           "core.calendar",
 				Name:         "Calendar",
 				Version:      "0.3.0",
-				Runtime:      sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/homecore-calendar:latest", Port: 8082},
+				Runtime:      sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/finalcloud-calendar:latest", Port: 8082},
 				Dependencies: sdk.DependencyConfig{CoreVersion: ">=0.3.0 <0.4.0"},
 			},
 		},
@@ -324,8 +324,8 @@ func TestCheckModuleUpdatesOmitsStaleCatalogAvailableVersion(t *testing.T) {
 	// Calendar is running v0.2.4 on :latest while Core's bundled module.yaml still declares 0.2.1.
 	f.containers["c-cal"] = &fakeContainer{
 		ID:    "c-cal",
-		Name:  "/homecore-mod-calendar",
-		Image: "ghcr.io/finalfactory/homecore-calendar:latest",
+		Name:  "/finalcloud-mod-calendar",
+		Image: "ghcr.io/finalfactory/finalcloud-calendar:latest",
 		State: "running",
 		Labels: map[string]string{
 			labelManaged:    "true",
@@ -345,7 +345,7 @@ func TestCheckModuleUpdatesOmitsStaleCatalogAvailableVersion(t *testing.T) {
 		}
 		if r.Method == http.MethodGet && strings.HasPrefix(p, "/images/") && strings.HasSuffix(p, "/json") {
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"RepoDigests": []string{"ghcr.io/finalfactory/homecore-calendar@sha256:olddigest"},
+				"RepoDigests": []string{"ghcr.io/finalfactory/finalcloud-calendar@sha256:olddigest"},
 			})
 			return
 		}
@@ -365,7 +365,7 @@ func TestCheckModuleUpdatesOmitsStaleCatalogAvailableVersion(t *testing.T) {
 				ID:      "core.calendar",
 				Name:    "Calendar",
 				Version: "0.2.1",
-				Runtime: sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/homecore-calendar:latest", Port: 8082},
+				Runtime: sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/finalfactory/finalcloud-calendar:latest", Port: 8082},
 			},
 		},
 	}

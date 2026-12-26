@@ -15,9 +15,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/homecore/homecore/modules/desk/internal/channel"
-	"github.com/homecore/homecore/modules/desk/internal/config"
-	"github.com/homecore/homecore/modules/desk/internal/db"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/config"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
 )
 
 const apiURL = "https://discord.com/api/v10"

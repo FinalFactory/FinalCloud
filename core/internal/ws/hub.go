@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/homecore/homecore/core/internal/auth"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/nats-io/nats.go"
 )
 

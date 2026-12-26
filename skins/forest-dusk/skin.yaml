@@ -2,8 +2,8 @@ id: core.forest-dusk
 name: Forest Dusk (Default)
 version: 1.0.0
 schema_version: 1
-author: HomeCore
-description: Default emerald-slate HomeCore skin with top navigation, balanced density, and illustrated home hero.
+author: FinalCloud
+description: Default emerald-slate FinalCloud skin with top navigation, balanced density, and illustrated home hero.
 default_scheme: dark
 
 layout:

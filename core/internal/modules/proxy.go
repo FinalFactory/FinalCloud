@@ -15,8 +15,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/homecore/homecore/core/internal/auth"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func (m *Manager) IssueTokenFor(rec *ModuleRecord, u *auth.User) (string, error) {
@@ -148,7 +148,7 @@ func (m *Manager) ProxyHandler() http.Handler {
 				req.Trailer = nil
 				for key := range req.Header {
 					name := strings.ToLower(key)
-					if name == "cookie" || name == "authorization" || name == "proxy-authorization" || strings.HasPrefix(name, "x-homecore-") {
+					if name == "cookie" || name == "authorization" || name == "proxy-authorization" || strings.HasPrefix(name, "x-finalcloud-") {
 						delete(req.Header, key)
 					}
 				}

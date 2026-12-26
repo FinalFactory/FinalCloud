@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/homecore/homecore/core/internal/auth"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func TestServiceScopes(t *testing.T) {
@@ -74,8 +74,8 @@ func TestFinanceAndAccountingEnvironment(t *testing.T) {
 		id, mount, forbidden string
 		expected             []string
 	}{
-		{"core.finance", "/data/finance", "HOMECORE_INTERNAL_SECRET=", []string{"HOMECORE_MASTER_KEY=master", "FINANCE_DATA_DIR=/data/finance", "OLLAMA_URL=http://host.docker.internal:11434", "OLLAMA_MODEL=qwen3.5:4b"}},
-		{"core.accounting", "/data/accounting-vault", "HOMECORE_MASTER_KEY=", []string{"HOMECORE_INTERNAL_SECRET=internal", "FINANCE_URL=http://finance:8085", "MAIL_URL=http://mail:8081", "ACCOUNTING_VAULT_DIR=/data/accounting-vault"}},
+		{"core.finance", "/data/finance", "FINALCLOUD_INTERNAL_SECRET=", []string{"FINALCLOUD_MASTER_KEY=master", "FINANCE_DATA_DIR=/data/finance", "OLLAMA_URL=http://host.docker.internal:11434", "OLLAMA_MODEL=qwen3.5:4b"}},
+		{"core.accounting", "/data/accounting-vault", "FINALCLOUD_MASTER_KEY=", []string{"FINALCLOUD_INTERNAL_SECRET=internal", "FINANCE_URL=http://finance:8085", "MAIL_URL=http://mail:8081", "ACCOUNTING_VAULT_DIR=/data/accounting-vault"}},
 	} {
 		rec := &ModuleRecord{ID: tc.id}
 		env, _, err := m.buildModuleEnv(rec, nil)

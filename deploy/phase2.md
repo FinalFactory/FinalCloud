@@ -8,7 +8,7 @@ keeps JetStream events for seven days, including jobs awaiting a sleeping PC.
 
 Only expose Core to clients. The modules rely on the internal network and
 Core's proxy at `/m/<module-id>` for signed, audience-specific identity and role
-claims. Only Core and the sorter receive `HOMECORE_INTERNAL_SECRET`. The sorter
+claims. Only Core and the sorter receive `FINALCLOUD_INTERNAL_SECRET`. The sorter
 exchanges it for a short-lived Mail token and publishes results through JetStream.
 Core stores proposals and Mail adds `needs-review` to suspicious messages.
 Calendar checks approved actions on receipt, at startup and every five minutes.
@@ -25,7 +25,7 @@ The default stack has no Docker socket access. For deployments needing Docker
 management, define a `docker-socket-proxy` profile in a local Compose override.
 Mount the host socket only in the proxy, isolate its listener on a private
 network shared with Core, and allow only the API operations required. Use a
-Unix socket relay on a dedicated volume for Core's `HOMECORE_DOCKER_SOCK`.
+Unix socket relay on a dedicated volume for Core's `FINALCLOUD_DOCKER_SOCK`.
 Start the override with `docker compose --profile docker-socket-proxy up -d`.
 Never publish the proxy port to the host.
 
@@ -83,6 +83,6 @@ after a restart. Disconnecting does not revoke a key or delete the tailnet devic
 ## Verification
 
 Run `go test -v ./...` inside each new module. Set
-`HOMECORE_TEST_DATABASE_URL` to a disposable PostgreSQL database to include
+`FINALCLOUD_TEST_DATABASE_URL` to a disposable PostgreSQL database to include
 the storage tests. The account must be able to create a schema and install
 `pg_trgm`. Provider and proxy tests use local fixtures and require no live keys.

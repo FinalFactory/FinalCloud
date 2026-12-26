@@ -28,11 +28,11 @@ var (
 	passwordSlots    = make(chan struct{}, 4)
 )
 
-const sessionCookieName = "homecore_session"
+const sessionCookieName = "finalcloud_session"
 
 type ctxKey string
 
-const userCtxKey ctxKey = "homecore_user"
+const userCtxKey ctxKey = "finalcloud_user"
 
 type User struct {
 	ID          string    `json:"id"`

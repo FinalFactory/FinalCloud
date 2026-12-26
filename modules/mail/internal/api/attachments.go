@@ -6,7 +6,7 @@ import (
 	"mime"
 	"net/http"
 
-	"github.com/homecore/homecore/modules/mail/internal/blob"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/blob"
 	"github.com/jackc/pgx/v5"
 )
 

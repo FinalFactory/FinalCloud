@@ -17,9 +17,9 @@ import (
 )
 
 const (
-	HeaderModuleToken = "X-HomeCore-Module-Token"
-	HeaderUserID      = "X-HomeCore-User-ID"
-	HeaderUserRole    = "X-HomeCore-User-Role"
+	HeaderModuleToken = "X-FinalCloud-Module-Token"
+	HeaderUserID      = "X-FinalCloud-User-ID"
+	HeaderUserRole    = "X-FinalCloud-User-Role"
 )
 
 type claimsCtxKey struct{}

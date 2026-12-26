@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/homecore/homecore/modules/tailscale/internal/ui"
-	sdk "github.com/homecore/homecore/sdk/go"
-	"github.com/homecore/homecore/sdk/go/moduleui"
+	"github.com/finalfactory/finalcloud/modules/tailscale/internal/ui"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
+	"github.com/finalfactory/finalcloud/sdk/go/moduleui"
 	"tailscale.com/tsnet"
 )
 
@@ -36,14 +36,14 @@ type Bridge struct {
 func New(coreURL, dir string) (*Bridge, error) {
 	target, err := url.Parse(coreURL)
 	if err != nil || target.Hostname() == "" || target.User != nil || (target.Scheme != "http" && target.Scheme != "https") {
-		return nil, errors.New("invalid HOMECORE_CORE_URL")
+		return nil, errors.New("invalid FINALCLOUD_CORE_URL")
 	}
 	proxy := &httputil.ReverseProxy{Rewrite: func(p *httputil.ProxyRequest) {
 		p.SetURL(target)
 		p.SetXForwarded()
 	}}
 	return &Bridge{proxy: proxy, status: Status{State: "standby"}, listen: func(ctx context.Context, key string) (net.Listener, string, io.Closer, error) {
-		node := &tsnet.Server{Dir: dir, Hostname: "homecore", AuthKey: key, Logf: func(string, ...any) {}, UserLogf: func(string, ...any) {}}
+		node := &tsnet.Server{Dir: dir, Hostname: "finalcloud", AuthKey: key, Logf: func(string, ...any) {}, UserLogf: func(string, ...any) {}}
 		status, err := node.Up(ctx)
 		if err != nil {
 			node.Close()

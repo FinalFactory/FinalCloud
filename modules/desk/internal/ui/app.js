@@ -941,9 +941,9 @@ function event(name) {
   )
     live();
 }
-window.addEventListener("homecore:event", (e) => event(e.detail?.type || e.detail?.event || e.detail));
+window.addEventListener("finalcloud:event", (e) => event(e.detail?.type || e.detail?.event || e.detail));
 window.addEventListener("message", (e) => {
-  if (e.origin === location.origin && e.source === window.parent && e.data?.type === "homecore:event")
+  if (e.origin === location.origin && e.source === window.parent && e.data?.type === "finalcloud:event")
     event(e.data.event);
 });
 setInterval(

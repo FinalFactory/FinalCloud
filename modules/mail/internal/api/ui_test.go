@@ -3,8 +3,8 @@ package api
 import (
 	"testing"
 
-	"github.com/homecore/homecore/modules/mail/internal/testdb"
-	"github.com/homecore/homecore/sdk/go/moduletest"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/testdb"
+	"github.com/finalfactory/finalcloud/sdk/go/moduletest"
 )
 
 func TestUIAndWidget(t *testing.T) {

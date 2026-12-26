@@ -1,23 +1,23 @@
-# Deploying HomeCore Anywhere
+# Deploying FinalCloud Anywhere
 
-HomeCore uses a **single deployment model** (no custom OS like HA OS). You only deploy **PostgreSQL 17 + HomeCore Core**, and Core installs, updates, starts, and stops isolated sibling modules (`Mail`, `Calendar`, `Local LLM Sorter`, `Tailscale`, or custom `module.yaml` apps) directly from the Web UI **Modules & Store** dashboard — with zero host port conflicts.
+FinalCloud uses a **single deployment model** (no custom OS like HA OS). You only deploy **PostgreSQL 17 + FinalCloud Core**, and Core installs, updates, starts, and stops isolated sibling modules (`Mail`, `Calendar`, `Local LLM Sorter`, `Tailscale`, or custom `module.yaml` apps) directly from the Web UI **Modules & Store** dashboard — with zero host port conflicts.
 
 ---
 
 ## Option 1 — Unraid Single Docker Template (if you already run PostgreSQL 17)
 
-1. Download [unraid/my-homecore.xml](unraid/my-homecore.xml) into Unraid's user templates folder:
+1. Download [unraid/my-finalcloud.xml](unraid/my-finalcloud.xml) into Unraid's user templates folder:
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/FinalFactory/HomeCore/master/deploy/unraid/my-homecore.xml \
-     -o /boot/config/plugins/dockerMan/templates-user/my-homecore.xml
+   curl -fsSL https://raw.githubusercontent.com/FinalFactory/FinalCloud/master/deploy/unraid/my-finalcloud.xml \
+     -o /boot/config/plugins/dockerMan/templates-user/my-finalcloud.xml
    ```
-2. In Unraid UI → **Docker** → **Add Container** → select **HomeCore** from the template dropdown.
+2. In Unraid UI → **Docker** → **Add Container** → select **FinalCloud** from the template dropdown.
 3. Fill in:
    - `DATABASE_URL` (your PostgreSQL 17 container URL)
-   - `HOMECORE_MASTER_KEY` (`openssl rand -hex 32`)
-   - `HOMECORE_INTERNAL_SECRET` (`openssl rand -hex 32`)
+   - `FINALCLOUD_MASTER_KEY` (`openssl rand -hex 32`)
+   - `FINALCLOUD_INTERNAL_SECRET` (`openssl rand -hex 32`)
 4. Click **Apply** and open `http://<UNRAID_IP>:8080`.
-5. Go to **Modules & Store** and click **Install & Start** on any module you want — Core creates `homecore-net`, attaches itself as `core`, pulls the image, and starts the isolated sibling container automatically.
+5. Go to **Modules & Store** and click **Install & Start** on any module you want — Core creates `finalcloud-net`, attaches itself as `core`, pulls the image, and starts the isolated sibling container automatically.
 
 ---
 
@@ -27,7 +27,7 @@ Works identically inside a **Proxmox LXC with Docker**, on **Unraid Compose Mana
 
 ```bash
 cp deploy/.env.example deploy/.env
-# Fill POSTGRES_PASSWORD, HOMECORE_MASTER_KEY, HOMECORE_INTERNAL_SECRET in deploy/.env
+# Fill POSTGRES_PASSWORD, FINALCLOUD_MASTER_KEY, FINALCLOUD_INTERNAL_SECRET in deploy/.env
 
 docker compose -f deploy/docker-compose.core.yml --env-file deploy/.env up -d
 ```
@@ -48,7 +48,7 @@ docker compose -f deploy/docker-compose.prod.yml --env-file deploy/.env up -d
 
 ## Private Registry Support (e.g. Forgejo)
 
-Set `HOMECORE_MODULE_REGISTRY=git.example.com/<owner>` (and optionally `HOMECORE_MODULE_TAG=v0.2.1`) on Core so UI Store installs pull from your private registry instead of `ghcr.io/finalfactory`.
+Set `FINALCLOUD_MODULE_REGISTRY=git.example.com/<owner>` (and optionally `FINALCLOUD_MODULE_TAG=v0.2.1`) on Core so UI Store installs pull from your private registry instead of `ghcr.io/finalfactory`.
 
 ---
 
@@ -58,14 +58,14 @@ If you ever lose your Passkey or forget an admin password, run the recovery CLI 
 
 ```bash
 # List users and see usernames / passkey counts
-docker exec -it homecore-core-1 /app/homecore auth list-users
+docker exec -it finalcloud-core-1 /app/finalcloud auth list-users
 
 # Generate a one-time 15-minute Passkey recovery link (no password needed)
-docker exec -it homecore-core-1 /app/homecore auth reset-passkey --username florian
+docker exec -it finalcloud-core-1 /app/finalcloud auth reset-passkey --username florian
 
 # Or set a temporary emergency password (prints generated password if --password omitted)
-docker exec -it homecore-core-1 /app/homecore auth reset-password --username florian
+docker exec -it finalcloud-core-1 /app/finalcloud auth reset-password --username florian
 
 # Remove all passkeys for a user and revoke active sessions
-docker exec -it homecore-core-1 /app/homecore auth clear-passkeys --username florian
+docker exec -it finalcloud-core-1 /app/finalcloud auth clear-passkeys --username florian
 ```

@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/homecore/homecore/modules/llm-sorter/internal/llm"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/llm-sorter/internal/llm"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 

@@ -8,13 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 const (
 	testMasterKey      = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
 	testInternalSecret = "internal-secret-123"
-	testDatabaseURL    = "postgres://homecore:db-password@postgres:5432/homecore"
+	testDatabaseURL    = "postgres://finalcloud:db-password@postgres:5432/finalcloud"
 	testLLMKey         = "sk-live-do-not-leak"
 )
 
@@ -42,7 +42,7 @@ func configTestManager(t *testing.T) (*Manager, *fakeDocker) {
 		ID: "core.llm-sorter", Name: "Mail Sorter", Version: "0.1.0", Status: "available",
 		Manifest: sdk.Manifest{
 			ID: "core.llm-sorter", Name: "Mail Sorter", Version: "0.1.0",
-			Runtime:      sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/example/homecore-llm-sorter:0.1.0", Port: 8083},
+			Runtime:      sdk.RuntimeConfig{Type: "container", Image: "ghcr.io/example/finalcloud-llm-sorter:0.1.0", Port: 8083},
 			Dependencies: sdk.DependencyConfig{Database: true},
 			Permissions:  sdk.Permissions{Events: sdk.EventPermissions{Subscribe: []string{"mail.received"}}},
 		},
@@ -74,8 +74,8 @@ func TestSecretEnvKeys(t *testing.T) {
 	for key, want := range map[string]bool{
 		"LLM_API_KEY":              true,
 		"TAILSCALE_AUTH_KEY":       true,
-		"HOMECORE_MASTER_KEY":      true,
-		"HOMECORE_INTERNAL_SECRET": true,
+		"FINALCLOUD_MASTER_KEY":      true,
+		"FINALCLOUD_INTERNAL_SECRET": true,
 		"DATABASE_URL":             true,
 		"NOTES_TOKEN":              true,
 		"SMTP_PASSWORD":            true,
@@ -115,7 +115,7 @@ func TestModuleConfigMasksSecrets(t *testing.T) {
 	}
 	// The container really holds every secret, so the checks below mean something.
 	env := envOf(t, fd, rec)
-	if env["LLM_API_KEY"] != testLLMKey || env["HOMECORE_INTERNAL_SECRET"] != testInternalSecret || env["DATABASE_URL"] != testDatabaseURL {
+	if env["LLM_API_KEY"] != testLLMKey || env["FINALCLOUD_INTERNAL_SECRET"] != testInternalSecret || env["DATABASE_URL"] != testDatabaseURL {
 		t.Fatalf("container env lacks the secrets under test: %v", env)
 	}
 
@@ -139,7 +139,7 @@ func TestModuleConfigMasksSecrets(t *testing.T) {
 	if len(cfg.Secrets) != 1 || !cfg.Secrets["LLM_API_KEY"].Configured {
 		t.Errorf("secrets = %v", cfg.Secrets)
 	}
-	if cfg.ModuleID != "core.llm-sorter" || cfg.Image != "ghcr.io/example/homecore-llm-sorter:0.1.0" || cfg.FreeForm {
+	if cfg.ModuleID != "core.llm-sorter" || cfg.Image != "ghcr.io/example/finalcloud-llm-sorter:0.1.0" || cfg.FreeForm {
 		t.Errorf("config header = %+v", cfg)
 	}
 	if !slices.Equal(cfg.Keys, []string{"LLM_API_KEY", "OLLAMA_MODEL", "OLLAMA_URL", "OPENAI_BASE_URL"}) {
@@ -153,7 +153,7 @@ func TestModuleConfigMasksSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, secret := range []string{testLLMKey, testInternalSecret, testMasterKey, testDatabaseURL, "db-password", "HOMECORE_", "DATABASE_URL", "CORE_URL", "NATS_URL", "MAIL_URL"} {
+	for _, secret := range []string{testLLMKey, testInternalSecret, testMasterKey, testDatabaseURL, "db-password", "FINALCLOUD_", "DATABASE_URL", "CORE_URL", "NATS_URL", "MAIL_URL"} {
 		if strings.Contains(string(raw), secret) {
 			t.Errorf("config response leaks %q: %s", secret, raw)
 		}
@@ -210,16 +210,16 @@ func TestUpdateModuleConfig(t *testing.T) {
 		"OLLAMA_MODEL":             "llama3:8b",
 		"OLLAMA_URL":               "http://10.0.0.5:11434",
 		"LLM_API_KEY":              testLLMKey,
-		"HOMECORE_INTERNAL_SECRET": testInternalSecret,
+		"FINALCLOUD_INTERNAL_SECRET": testInternalSecret,
 		"DATABASE_URL":             testDatabaseURL,
-		"HOMECORE_MODULE_ID":       id,
+		"FINALCLOUD_MODULE_ID":       id,
 	} {
 		if env[k] != want {
 			t.Errorf("env[%s] = %q, want %q", k, env[k], want)
 		}
 	}
 	container := fd.containers[updated.Container.ID]
-	if container.Image != "ghcr.io/example/homecore-llm-sorter:0.1.0" {
+	if container.Image != "ghcr.io/example/finalcloud-llm-sorter:0.1.0" {
 		t.Errorf("image changed to %s", container.Image)
 	}
 	if len(fd.pulled) != pulls {
@@ -255,9 +255,9 @@ func TestUpdateModuleConfig(t *testing.T) {
 	before := updated.Container.ID
 	for name, changes := range map[string]map[string]*string{
 		"reserved database url":   {"DATABASE_URL": ptr("postgres://evil")},
-		"reserved master key":     {"HOMECORE_MASTER_KEY": ptr("00")},
-		"reserved internal token": {"HOMECORE_INTERNAL_SECRET": ptr("x")},
-		"reserved key removal":    {"HOMECORE_INTERNAL_SECRET": nil},
+		"reserved master key":     {"FINALCLOUD_MASTER_KEY": ptr("00")},
+		"reserved internal token": {"FINALCLOUD_INTERNAL_SECRET": ptr("x")},
+		"reserved key removal":    {"FINALCLOUD_INTERNAL_SECRET": nil},
 		"key of another module":   {"TAILSCALE_AUTH_KEY": ptr("tskey")},
 		"unknown key":             {"SOMETHING_ELSE": ptr("1")},
 		"lowercase key":           {"ollama_url": ptr("http://x")},
@@ -356,12 +356,12 @@ func TestFreeFormModuleConfig(t *testing.T) {
 	if env["NOTES_LANG"] != "de" || env["NOTES_TOKEN"] != "t0p-secret" {
 		t.Errorf("env after update = %v", env)
 	}
-	for _, gone := range []string{"NOTES_THEME", "PATH", "NOTES_BUILD", "DATABASE_URL", "HOMECORE_MASTER_KEY", "HOMECORE_INTERNAL_SECRET"} {
+	for _, gone := range []string{"NOTES_THEME", "PATH", "NOTES_BUILD", "DATABASE_URL", "FINALCLOUD_MASTER_KEY", "FINALCLOUD_INTERNAL_SECRET"} {
 		if _, ok := env[gone]; ok {
 			t.Errorf("%s must not be set on the recreated container: %v", gone, env)
 		}
 	}
-	if _, err := mgr.UpdateModuleConfig(ctx, id, map[string]*string{"HOMECORE_MASTER_KEY": ptr("00")}); !errors.Is(err, ErrInvalid) {
+	if _, err := mgr.UpdateModuleConfig(ctx, id, map[string]*string{"FINALCLOUD_MASTER_KEY": ptr("00")}); !errors.Is(err, ErrInvalid) {
 		t.Errorf("reserved key on a free-form module: %v", err)
 	}
 

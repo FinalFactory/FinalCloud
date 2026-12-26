@@ -14,10 +14,10 @@ import (
 	"sync"
 	"time"
 
-	"github.com/homecore/homecore/modules/desk/internal/channel"
-	"github.com/homecore/homecore/modules/desk/internal/config"
-	"github.com/homecore/homecore/modules/desk/internal/db"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/config"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 type token struct {

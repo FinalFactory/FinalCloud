@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/desk/internal/db"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 type AdapterStatus struct {
@@ -58,7 +58,7 @@ func (s *IngestService) notify(c db.Conversation, reminder bool) {
 	if reminder {
 		body = "Snooze ended · " + body
 	}
-	s.Publish(sdk.SubjectNotifyPush, sdk.PushNotificationEvent{ModuleID: "core.desk", Title: title, Body: sdk.TruncateRunes(body, 160), DeepLink: "homecore://desk/conv/" + c.ID, Priority: "high"})
+	s.Publish(sdk.SubjectNotifyPush, sdk.PushNotificationEvent{ModuleID: "core.desk", Title: title, Body: sdk.TruncateRunes(body, 160), DeepLink: "finalcloud://desk/conv/" + c.ID, Priority: "high"})
 }
 func (s *IngestService) Ingest(ctx context.Context, in Incoming) (string, error) {
 	if in.Identity == "" || (!in.ThreadOnly && in.External == "") {

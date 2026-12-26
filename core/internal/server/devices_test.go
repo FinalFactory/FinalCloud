@@ -15,11 +15,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/core/internal/auth"
-	"github.com/homecore/homecore/core/internal/bus"
-	"github.com/homecore/homecore/core/internal/config"
-	"github.com/homecore/homecore/core/internal/modules"
-	"github.com/homecore/homecore/core/internal/version"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	"github.com/finalfactory/finalcloud/core/internal/bus"
+	"github.com/finalfactory/finalcloud/core/internal/config"
+	"github.com/finalfactory/finalcloud/core/internal/modules"
+	"github.com/finalfactory/finalcloud/core/internal/version"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -98,7 +98,7 @@ func TestPairingCreateAndExchange(t *testing.T) {
 	if !pairingCodePattern.MatchString(created.Code) {
 		t.Fatalf("code %q is not XXXX-XXXX from the unambiguous alphabet", created.Code)
 	}
-	if want := "homecore-pair://home.example:8080?code=" + created.Code; created.PairURI != want {
+	if want := "finalcloud-pair://home.example:8080?code=" + created.Code; created.PairURI != want {
 		t.Errorf("pair_uri = %q, want %q", created.PairURI, want)
 	}
 	if ttl := time.Until(created.ExpiresAt); ttl < 4*time.Minute || ttl > 5*time.Minute+10*time.Second {

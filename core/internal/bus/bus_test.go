@@ -3,7 +3,7 @@ package bus
 import (
 	"testing"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func TestUpgradeExistingStream(t *testing.T) {

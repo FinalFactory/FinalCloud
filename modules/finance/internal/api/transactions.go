@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/homecore/homecore/modules/finance/internal/db"
-	"github.com/homecore/homecore/modules/finance/internal/ingest"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/db"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/ingest"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5"
 )
 

@@ -6,11 +6,11 @@ import (
 	"errors"
 	"time"
 
-	"github.com/homecore/homecore/modules/finance/internal/crypto"
-	"github.com/homecore/homecore/modules/finance/internal/db"
-	"github.com/homecore/homecore/modules/finance/internal/ingest"
-	"github.com/homecore/homecore/modules/finance/internal/paypal"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/crypto"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/db"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/ingest"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/paypal"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
@@ -138,7 +138,7 @@ func (s *Service) Sync(parent context.Context, id, session string) (string, erro
 				return err
 			}
 			payload["session_id"] = sid
-			link = "homecore://finance/tan/" + sid
+			link = "finalcloud://finance/tan/" + sid
 		default:
 			// Preserve client state even when a malformed statement rolls back ingestion.
 			if err := pgx.BeginFunc(save, tx, func(batch pgx.Tx) error {
@@ -173,7 +173,7 @@ func (s *Service) Sync(parent context.Context, id, session string) (string, erro
 		}
 		if reason != "" {
 			subject = sdk.SubjectFinanceSyncError
-			link = "homecore://finance/connections"
+			link = "finalcloud://finance/connections"
 			payload["status"] = status
 		}
 		if subject != "" {

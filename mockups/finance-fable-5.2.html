@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>HomeCore · Finance Hub (core.finance) — desktop mockup · Fable 5.2</title>
+<title>FinalCloud · Finance Hub (core.finance) — desktop mockup · Fable 5.2</title>
 <style>
 /* ==========================================================================
-   1 · HomeCore skin tokens
-   In production Core posts these to the module frame (homecore:skin, see
+   1 · FinalCloud skin tokens
+   In production Core posts these to the module frame (finalcloud:skin, see
    sdk/go/moduleui/skin.js). Values: sdk/go/moduleui/base.css + skins/<id>/skin.yaml,
    derived tokens as in modules/mail/internal/ui/app.css. The mockup switches
    them with data attributes instead of a postMessage.
@@ -553,7 +553,7 @@ pre.json{font:11.5px/1.55 var(--font-mono);padding:10px 12px;border-radius:var(-
 
 <div class="shell">
   <div class="corenav" aria-hidden="true">
-    <span class="logo"><i><svg class="i"><use href="#i-home"/></svg></i><span class="t">HomeCore</span></span>
+    <span class="logo"><i><svg class="i"><use href="#i-home"/></svg></i><span class="t">FinalCloud</span></span>
     <span class="ni"><svg class="i"><use href="#i-home"/></svg><span class="t">Home</span></span>
     <span class="ni"><svg class="i"><use href="#i-mail"/></svg><span class="t">Mail</span></span>
     <span class="ni"><svg class="i"><use href="#i-cal"/></svg><span class="t">Calendar</span></span>
@@ -657,9 +657,9 @@ pre.json{font:11.5px/1.55 var(--font-mono);padding:10px 12px;border-radius:var(-
             </div>
             <div class="field"><span><label for="pid">FinTS Produkt-ID</label>
               <span class="tipwrap" id="pidTip"><button type="button" class="tipbtn" data-act="tip" aria-label="What is the FinTS Produkt-ID?" aria-expanded="false"><svg class="i"><use href="#i-help"/></svg></button>
-                <span class="tip" role="tooltip"><b>Why does HomeCore need a Produkt-ID?</b>
+                <span class="tip" role="tooltip"><b>Why does FinalCloud need a Produkt-ID?</b>
                   <span>Since 2019 German banks reject FinTS clients that do not send a product registration number issued by Die Deutsche Kreditwirtschaft (DK). The registration is free and personal to your installation.</span>
-                  <ol><li>Fill in the DK registration form (product name: “HomeCore Finance”).</li><li>The number arrives by e-mail, usually within a few working days.</li><li>Paste the 25-character ID here. It is sent in every dialog init (HKVVB).</li></ol>
+                  <ol><li>Fill in the DK registration form (product name: “FinalCloud Finance”).</li><li>The number arrives by e-mail, usually within a few working days.</li><li>Paste the 25-character ID here. It is sent in every dialog init (HKVVB).</li></ol>
                   <a href="https://www.fints.org/de/hersteller/produktregistrierung" target="_blank" rel="noopener">DK FinTS product registration ↗</a></span></span>
               <em>required by the DK since 2019</em></span>
               <input id="pid" class="mono" value="9FA6681DEC0CF3046BFC2F8A6" maxlength="25"></div>
@@ -668,7 +668,7 @@ pre.json{font:11.5px/1.55 var(--font-mono);padding:10px 12px;border-radius:var(-
           </div>
 
           <div class="pane" data-pane="3" hidden>
-            <small>Methods reported by the bank for this login (HITANS). Scheduled sync needs a decoupled method: you approve on the phone, nothing is typed into HomeCore.</small>
+            <small>Methods reported by the bank for this login (HITANS). Scheduled sync needs a decoupled method: you approve on the phone, nothing is typed into FinalCloud.</small>
             <div class="tan" role="radiogroup" aria-label="TAN method">
               <label><input type="radio" name="tan" checked><b>921 · pushTAN</b><span class="bd ok">Recommended</span><small>Decoupled. Approve in the S-pushTAN app, then tap “Bestätigt / Fortsetzen” here.</small></label>
               <label><input type="radio" name="tan" disabled><b>913 · chipTAN QR</b><span class="bd">Not for scheduled sync</span><small>Needs a TAN generator and a typed TAN for every challenge.</small></label>
@@ -693,7 +693,7 @@ pre.json{font:11.5px/1.55 var(--font-mono);padding:10px 12px;border-radius:var(-
           <header><div class="grow"><h2>PayPal · Transaction Search API v1</h2><small><code>GET /v1/reporting/transactions</code> with an OAuth2 REST app</small></div><span class="bd ok"><i class="dot" style="--c:var(--success)"></i>Active</span></header>
           <div class="pane">
             <div class="cols">
-              <label class="field"><span>Client ID</span><input class="mono" value="AZd4Kq…w81xP-HomeCoreFinance" autocomplete="off"></label>
+              <label class="field"><span>Client ID</span><input class="mono" value="AZd4Kq…w81xP-FinalCloudFinance" autocomplete="off"></label>
               <label class="field"><span>Secret <em>stored encrypted, never shown again</em></span><input class="mono" type="password" value="••••••••••••••••••••" readonly></label>
             </div>
             <div class="cols">
@@ -814,7 +814,7 @@ function renderBanner(){
     <button class="btn" data-act="sync">${I('sync')}Sync now</button></div>`;
   else b.innerHTML=`<div class="banner dg" role="alert"><span class="ic">${I('lock')}</span>
     <div class="grow"><h2>Sparkasse sync halted — the bank rejected the PIN <span class="strikes" title="1 of 3 failed attempts"><i class="x"></i><i></i><i></i></span></h2>
-    <p><b>1 of 3 strikes used.</b> HomeCore stopped all scheduled syncs for this connection and will not retry on its own: two more failed attempts would lock your online banking. Check the PIN, then unlock the connection yourself.</p></div>
+    <p><b>1 of 3 strikes used.</b> FinalCloud stopped all scheduled syncs for this connection and will not retry on its own: two more failed attempts would lock your online banking. Check the PIN, then unlock the connection yourself.</p></div>
     <button class="btn danger" data-act="unlockGo">${I('unlock')}Review &amp; unlock</button></div>`;
 }
 function renderHead(){
@@ -992,7 +992,7 @@ const BLZ={'76050101':['Sparkasse Nürnberg','SSKNDE77XXX','https://banking-by1.
 function renderBlz(){const v=$('#blz').value.trim(),hit=BLZ[v],r=$('#blzRes'),u=$('#furl');
   r.className='lookup'+(hit?'':' miss');
   r.innerHTML=hit?`<span class="ic">${I('bank')}</span><b style="color:var(--text-strong)">${hit[0]}</b><small>BIC ${hit[1]} · Finanz Informatik · FinTS 3.0 (HBCI+ PIN/TAN)</small><small>${I('check')} found in the built-in bank directory</small>`
-    :`<span class="ic">${I('help')}</span><b style="color:var(--text-strong)">${v.length<8?'Enter all 8 digits':'BLZ not in the directory'}</b><small>${v.length<8?'The lookup runs locally, no request leaves HomeCore.':'Enter the FinTS URL from your bank by hand.'}</small><small></small>`;
+    :`<span class="ic">${I('help')}</span><b style="color:var(--text-strong)">${v.length<8?'Enter all 8 digits':'BLZ not in the directory'}</b><small>${v.length<8?'The lookup runs locally, no request leaves FinalCloud.':'Enter the FinTS URL from your bank by hand.'}</small><small></small>`;
   u.value=hit?hit[2]:'';u.readOnly=!!hit||v.length<8;u.placeholder=hit?'':'https://…/fints30'}
 function renderConn(){
   $$('.cc[data-panel]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.panel===S.panel));
@@ -1005,7 +1005,7 @@ function renderConn(){
   $('#spkState').innerHTML=S.bank==='tan'?`<div class="callout wn">${I('phone')}<div class="grow"><b>Waiting for your pushTAN approval</b><p>The paused FinTS dialog is stored encrypted in <code>finance_tan_sessions</code>. Approve in the S-pushTAN app, then continue.</p></div><button class="btn primary" data-act="tan">Confirm pushTAN</button></div>`
    :S.bank==='ok'?`<div class="callout ok">${I('check')}<div class="grow"><b>Connection healthy</b><p>Last sync today 09:14 fetched 7 new transactions as CAMT.053. Scheduled every 6 hours.</p></div><button class="btn" data-act="sync">${I('sync')}Sync now</button></div>`
    :`<div class="breaker"><h3>${I('lock')}Circuit breaker open — scheduled sync is off <span class="strikes"><i class="x"></i><i></i><i></i></span></h3>
-      <p>Today 09:14 the Sparkasse answered <code>9931 · Zugang gesperrt / PIN falsch</code>. After <b>one</b> rejected PIN HomeCore stops: the bank locks online banking after three, and a scheduler that keeps retrying would burn the remaining two.</p>
+      <p>Today 09:14 the Sparkasse answered <code>9931 · Zugang gesperrt / PIN falsch</code>. After <b>one</b> rejected PIN FinalCloud stops: the bank locks online banking after three, and a scheduler that keeps retrying would burn the remaining two.</p>
       <label class="field" style="max-width:320px"><span>Re-enter PIN</span><input id="pin2" type="password" autocomplete="off" placeholder="Current online-banking PIN"></label>
       <label class="chk"><input type="checkbox" id="pinOk"><span>I logged in at sparkasse-nuernberg.de with this PIN and it works.</span></label>
       <div class="row"><button class="btn primary" id="unlockBtn" data-act="unlock" disabled>${I('unlock')}Unlock &amp; run one test sync</button><small>Uses exactly one attempt. A second failure keeps the breaker open.</small></div></div>`;
@@ -1055,7 +1055,7 @@ function tanBody(stage){
   return`<header><span class="ic">${I('phone')}</span><div class="grow"><h2 id="tanTitle">Confirm pushTAN</h2><small>Sparkasse Nürnberg · Legitimations-ID ••••0019</small></div><button class="btn icon" data-act="dlgClose" aria-label="Close">${I('x')}</button></header>
    <ol class="flow"><li class="done"><div><b>Push sent to “Pixel 9”</b>09:14 · the bank asked for strong authentication.</div></li>
     <li class="now"><div><b>Approve in the S-pushTAN app</b>Open the app on your phone and release the request shown below.</div></li>
-    <li><div><b>Continue here</b>HomeCore resumes the paused dialog and finishes the sync.</div></li></ol>
+    <li><div><b>Continue here</b>FinalCloud resumes the paused dialog and finishes the sync.</div></li></ol>
    <div class="challenge"><span class="label">Challenge from the bank</span>
     <blockquote lang="de">Bitte bestätigen Sie den Vorgang in Ihrer S-pushTAN-App: Umsatzabfrage für Konto DE89 7605 0101 0012 3456 78, Zeitraum 23.09.2026 bis 22.12.2026. Auftrag vom 22.12.2026, 09:14:07 Uhr.</blockquote>
     <div class="meta"><span class="bd">921 · pushTAN</span><span class="bd in">decoupled</span><span class="bd mono">tan_7f3a91c2</span></div></div>

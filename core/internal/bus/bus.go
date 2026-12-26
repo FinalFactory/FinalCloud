@@ -7,12 +7,12 @@ import (
 	"slices"
 	"time"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
 )
 
-// Bus embeds a NATS JetStream server directly inside HomeCore Core.
+// Bus embeds a NATS JetStream server directly inside FinalCloud Core.
 type Bus struct {
 	Server *natsserver.Server
 	Conn   *nats.Conn
@@ -24,7 +24,7 @@ func StartEmbedded(host string, port int, storeDir string) (*Bus, error) {
 		return nil, fmt.Errorf("create nats store dir: %w", err)
 	}
 	opts := &natsserver.Options{
-		ServerName: "homecore-nats",
+		ServerName: "finalcloud-nats",
 		Host:       host,
 		Port:       port,
 		JetStream:  true,
@@ -40,7 +40,7 @@ func StartEmbedded(host string, port int, storeDir string) (*Bus, error) {
 		return nil, fmt.Errorf("embedded nats failed to start within 10s")
 	}
 
-	nc, err := nats.Connect(srv.ClientURL(), nats.Name("homecore-core"))
+	nc, err := nats.Connect(srv.ClientURL(), nats.Name("finalcloud-core"))
 	if err != nil {
 		srv.Shutdown()
 		return nil, fmt.Errorf("connect to embedded nats: %w", err)
@@ -52,7 +52,7 @@ func StartEmbedded(host string, port int, storeDir string) (*Bus, error) {
 		return nil, fmt.Errorf("init jetstream context: %w", err)
 	}
 
-	// Ensure durable HOMECORE stream exists.
+	// Ensure durable FINALCLOUD stream exists.
 	subjects := []string{"finance.>", "accounting.>", "assistant.>", "desk.>"}
 	info, err := js.StreamInfo(sdk.StreamName)
 	if errors.Is(err, nats.ErrStreamNotFound) {

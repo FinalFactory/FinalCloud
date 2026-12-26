@@ -16,10 +16,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/homecore/homecore/modules/llm-sorter/internal/llm"
-	"github.com/homecore/homecore/modules/llm-sorter/internal/ui"
-	sdk "github.com/homecore/homecore/sdk/go"
-	"github.com/homecore/homecore/sdk/go/moduleui"
+	"github.com/finalfactory/finalcloud/modules/llm-sorter/internal/llm"
+	"github.com/finalfactory/finalcloud/modules/llm-sorter/internal/ui"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
+	"github.com/finalfactory/finalcloud/sdk/go/moduleui"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go"
@@ -78,12 +78,12 @@ func main() {
 		db:      db,
 		local:   env("OLLAMA_URL", "http://host.docker.internal:11434"),
 		cloud:   env("OPENAI_BASE_URL", "https://api.openai.com"),
-		mail:    env("MAIL_URL", env("HOMECORE_MAIL_URL", "http://mail:8081")),
+		mail:    env("MAIL_URL", env("FINALCLOUD_MAIL_URL", "http://mail:8081")),
 		core:    env("CORE_URL", "http://core:8080"),
-		secret:  os.Getenv("HOMECORE_INTERNAL_SECRET"),
+		secret:  os.Getenv("FINALCLOUD_INTERNAL_SECRET"),
 	}
 	if s.secret == "" {
-		log.Fatal("HOMECORE_INTERNAL_SECRET is required")
+		log.Fatal("FINALCLOUD_INTERNAL_SECRET is required")
 	}
 	if _, err = db.Exec(ctx, `CREATE TABLE IF NOT EXISTS sorter_settings (singleton boolean PRIMARY KEY CHECK(singleton), config jsonb NOT NULL)`); err != nil {
 		log.Fatal(err)
@@ -94,7 +94,7 @@ func main() {
 	if err = s.loadHistory(ctx); err != nil {
 		log.Fatal(err)
 	}
-	nc, err := nats.Connect(env("NATS_URL", nats.DefaultURL), nats.Name("homecore-sorter"), nats.RetryOnFailedConnect(true), nats.MaxReconnects(-1))
+	nc, err := nats.Connect(env("NATS_URL", nats.DefaultURL), nats.Name("finalcloud-sorter"), nats.RetryOnFailedConnect(true), nats.MaxReconnects(-1))
 	if err != nil {
 		log.Fatal(err)
 	}

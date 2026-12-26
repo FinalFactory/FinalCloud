@@ -8,9 +8,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/homecore/homecore/modules/mail/internal/imapworker"
-	"github.com/homecore/homecore/modules/mail/internal/rules"
-	mailsmtp "github.com/homecore/homecore/modules/mail/internal/smtp"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/imapworker"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/rules"
+	mailsmtp "github.com/finalfactory/finalcloud/modules/mail/internal/smtp"
 )
 
 func TestAttachmentAndTrash(t *testing.T) {

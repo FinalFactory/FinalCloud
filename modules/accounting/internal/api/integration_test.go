@@ -20,14 +20,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/accounting/internal/audit"
-	"github.com/homecore/homecore/modules/accounting/internal/db"
-	"github.com/homecore/homecore/modules/accounting/internal/einvoice"
-	"github.com/homecore/homecore/modules/accounting/internal/ingest"
-	"github.com/homecore/homecore/modules/accounting/internal/ledger"
-	"github.com/homecore/homecore/modules/accounting/internal/tax"
-	"github.com/homecore/homecore/modules/accounting/internal/vault"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/audit"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/db"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/einvoice"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/ingest"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/ledger"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/tax"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/vault"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -380,7 +380,7 @@ func TestIssueAndZ3(t *testing.T) {
 	}
 	a.post(b)
 	w := a.request("/export/z3?year=2026", nil, "core", "")
-	if w.Code != 200 || w.Header().Get("X-HomeCore-Z3-SHA256") != vault.Hash(w.Body.Bytes()) {
+	if w.Code != 200 || w.Header().Get("X-FinalCloud-Z3-SHA256") != vault.Hash(w.Body.Bytes()) {
 		t.Fatal(w.Code, w.Body.String())
 	}
 	z, e := zip.NewReader(bytes.NewReader(w.Body.Bytes()), int64(w.Body.Len()))

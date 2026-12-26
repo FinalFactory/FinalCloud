@@ -66,19 +66,19 @@ jobs:
           version="${GITHUB_REF_NAME#android-v}"
           : "${KEYSTORE:?}" "${ANDROID_KEYSTORE_PASSWORD:?}" "${ANDROID_KEY_ALIAS:?}" "${ANDROID_KEY_PASSWORD:?}"
           umask 077
-          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/homecore.jks"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/finalcloud.jks"
           trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
           printf '%s' "$KEYSTORE" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           unset KEYSTORE
           ./gradlew --no-daemon assembleRelease -PversionName="$version"
-          asset="HomeCore-$version.apk"
+          asset="FinalCloud-$version.apk"
           cp app/build/outputs/apk/release/app-release.apk "$asset"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$asset"
           echo "ASSET=android/$asset" >> "$GITHUB_ENV"
       - name: Publish Obtainium asset
         uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
-          name: HomeCore ${{ github.ref_name }}
+          name: FinalCloud ${{ github.ref_name }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: ${{ env.ASSET }}

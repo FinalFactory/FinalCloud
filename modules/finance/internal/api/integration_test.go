@@ -15,13 +15,13 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/finance/internal/crypto"
-	"github.com/homecore/homecore/modules/finance/internal/db"
-	"github.com/homecore/homecore/modules/finance/internal/fints"
-	"github.com/homecore/homecore/modules/finance/internal/ingest"
-	"github.com/homecore/homecore/modules/finance/internal/tagger"
-	sdk "github.com/homecore/homecore/sdk/go"
-	"github.com/homecore/homecore/sdk/go/moduletest"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/crypto"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/db"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/fints"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/ingest"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/tagger"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
+	"github.com/finalfactory/finalcloud/sdk/go/moduletest"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go"
 )
@@ -204,7 +204,7 @@ func TestBank(t *testing.T) {
 	if f.worker.calls[1].State != "state-one" || f.worker.calls[1].PIN != "test-pin" {
 		t.Fatal("state not restored")
 	}
-	if !strings.Contains(f.scalar("select envelope::text from finance_outbox where subject='notify.push'"), "homecore://finance/tan/"+session) {
+	if !strings.Contains(f.scalar("select envelope::text from finance_outbox where subject='notify.push'"), "finalcloud://finance/tan/"+session) {
 		t.Fatal("no deep link")
 	}
 	for _, raw := range []string{f.scalar("select encrypted_state_blob||encrypted_credentials from finance_connections"), f.scalar("select encrypted_paused_blob from finance_tan_sessions"), f.call("GET", "/connections", nil, 200), f.call("GET", "/tan-sessions", nil, 200)} {

@@ -55,7 +55,7 @@ export interface PasskeyInfo {
 export interface PairingCode {
   code: string;
   expires_at: string;
-  /** `homecore-pair://<host>?code=<code>`, for a companion app to open or scan. */
+  /** `finalcloud-pair://<host>?code=<code>`, for a companion app to open or scan. */
   pair_uri: string;
 }
 

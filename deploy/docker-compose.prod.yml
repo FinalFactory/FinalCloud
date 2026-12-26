@@ -13,27 +13,27 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: homecore
+      POSTGRES_USER: finalcloud
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      POSTGRES_DB: homecore
+      POSTGRES_DB: finalcloud
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U homecore"]
+      test: ["CMD-SHELL", "pg_isready -U finalcloud"]
       interval: 5s
       timeout: 3s
       retries: 10
     networks:
-      - homecore-net
+      - finalcloud-net
 
   core:
-    image: ${HOMECORE_REGISTRY:?}/homecore-core:${HOMECORE_TAG:-v0.2.1}
+    image: ${FINALCLOUD_REGISTRY:?}/finalcloud-core:${FINALCLOUD_TAG:-v0.4.0}
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     ports:
-      - "${HOMECORE_PORT:-8080}:8080"
+      - "${FINALCLOUD_PORT:-8080}:8080"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/api/healthz"]
       interval: 10s
@@ -41,24 +41,24 @@ services:
       retries: 10
       start_period: 15s
     environment:
-      DATABASE_URL: postgres://homecore:${POSTGRES_PASSWORD:?}@postgres:5432/homecore?sslmode=disable
-      HOMECORE_MASTER_KEY: ${HOMECORE_MASTER_KEY:?}
-      HOMECORE_INTERNAL_SECRET: ${HOMECORE_INTERNAL_SECRET:?}
-      HOMECORE_ALLOWED_ORIGINS: ${HOMECORE_ALLOWED_ORIGINS:-}
-      HOMECORE_TRUSTED_PROXIES: ${HOMECORE_TRUSTED_PROXIES:-}
-      HOMECORE_MAIL_URL: http://mail:8081
-      HOMECORE_DESK_URL: http://desk:8087
+      DATABASE_URL: postgres://finalcloud:${POSTGRES_PASSWORD:?}@postgres:5432/finalcloud?sslmode=disable
+      FINALCLOUD_MASTER_KEY: ${FINALCLOUD_MASTER_KEY:?}
+      FINALCLOUD_INTERNAL_SECRET: ${FINALCLOUD_INTERNAL_SECRET:?}
+      FINALCLOUD_ALLOWED_ORIGINS: ${FINALCLOUD_ALLOWED_ORIGINS:-}
+      FINALCLOUD_TRUSTED_PROXIES: ${FINALCLOUD_TRUSTED_PROXIES:-}
+      FINALCLOUD_MAIL_URL: http://mail:8081
+      FINALCLOUD_DESK_URL: http://desk:8087
     volumes:
       - nats_data:/data/nats
     networks:
-      - homecore-net
+      - finalcloud-net
 
   mail:
-    image: ${HOMECORE_REGISTRY:?}/homecore-mail:${HOMECORE_TAG:-v0.2.1}
+    image: ${FINALCLOUD_REGISTRY:?}/finalcloud-mail:${FINALCLOUD_TAG:-v0.4.0}
     restart: unless-stopped
     labels:
-      homecore.managed: "true"
-      homecore.module.id: "core.mail"
+      finalcloud.managed: "true"
+      finalcloud.module.id: "core.mail"
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,20 +73,20 @@ services:
     environment:
       CORE_URL: http://core:8080
       MAIL_INITIAL_SYNC_DAYS: ${MAIL_INITIAL_SYNC_DAYS:-30}
-      DATABASE_URL: postgres://homecore:${POSTGRES_PASSWORD:?}@postgres:5432/homecore?sslmode=disable
+      DATABASE_URL: postgres://finalcloud:${POSTGRES_PASSWORD:?}@postgres:5432/finalcloud?sslmode=disable
       NATS_URL: nats://core:4222
-      HOMECORE_MASTER_KEY: ${HOMECORE_MASTER_KEY:?}
+      FINALCLOUD_MASTER_KEY: ${FINALCLOUD_MASTER_KEY:?}
     volumes:
       - mail_blobs:/data/mail-blobs
     networks:
-      - homecore-net
+      - finalcloud-net
 
   calendar:
-    image: ${HOMECORE_REGISTRY:?}/homecore-calendar:${HOMECORE_TAG:-v0.2.1}
+    image: ${FINALCLOUD_REGISTRY:?}/finalcloud-calendar:${FINALCLOUD_TAG:-v0.4.0}
     restart: unless-stopped
     labels:
-      homecore.managed: "true"
-      homecore.module.id: "core.calendar"
+      finalcloud.managed: "true"
+      finalcloud.module.id: "core.calendar"
     depends_on:
       postgres:
         condition: service_healthy
@@ -100,17 +100,17 @@ services:
       start_period: 15s
     environment:
       CORE_URL: http://core:8080
-      DATABASE_URL: postgres://homecore:${POSTGRES_PASSWORD:?}@postgres:5432/homecore?sslmode=disable
+      DATABASE_URL: postgres://finalcloud:${POSTGRES_PASSWORD:?}@postgres:5432/finalcloud?sslmode=disable
       NATS_URL: nats://core:4222
     networks:
-      - homecore-net
+      - finalcloud-net
 
   llm-sorter:
-    image: ${HOMECORE_REGISTRY:?}/homecore-llm-sorter:${HOMECORE_TAG:-v0.2.1}
+    image: ${FINALCLOUD_REGISTRY:?}/finalcloud-llm-sorter:${FINALCLOUD_TAG:-v0.4.0}
     restart: unless-stopped
     labels:
-      homecore.managed: "true"
-      homecore.module.id: "core.llm-sorter"
+      finalcloud.managed: "true"
+      finalcloud.module.id: "core.llm-sorter"
     depends_on:
       postgres:
         condition: service_healthy
@@ -128,8 +128,8 @@ services:
       start_period: 15s
     environment:
       CORE_URL: http://core:8080
-      HOMECORE_INTERNAL_SECRET: ${HOMECORE_INTERNAL_SECRET:?}
-      DATABASE_URL: postgres://homecore:${POSTGRES_PASSWORD:?}@postgres:5432/homecore?sslmode=disable
+      FINALCLOUD_INTERNAL_SECRET: ${FINALCLOUD_INTERNAL_SECRET:?}
+      DATABASE_URL: postgres://finalcloud:${POSTGRES_PASSWORD:?}@postgres:5432/finalcloud?sslmode=disable
       NATS_URL: nats://core:4222
       MAIL_URL: http://mail:8081
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
@@ -137,15 +137,15 @@ services:
       OPENAI_BASE_URL: ${OPENAI_BASE_URL:-https://api.openai.com}
       LLM_API_KEY: ${LLM_API_KEY:-}
     networks:
-      - homecore-net
+      - finalcloud-net
 
   tailscale:
     profiles: [tailscale]
-    image: ${HOMECORE_REGISTRY:?}/homecore-tailscale:${HOMECORE_TAG:-v0.2.1}
+    image: ${FINALCLOUD_REGISTRY:?}/finalcloud-tailscale:${FINALCLOUD_TAG:-v0.4.0}
     restart: unless-stopped
     labels:
-      homecore.managed: "true"
-      homecore.module.id: "core.tailscale"
+      finalcloud.managed: "true"
+      finalcloud.module.id: "core.tailscale"
     depends_on:
       core:
         condition: service_healthy
@@ -162,14 +162,14 @@ services:
     volumes:
       - ts_state:/data/tailscale
     networks:
-      - homecore-net
+      - finalcloud-net
 
   finance:
-    image: ${HOMECORE_REGISTRY:?}/homecore-finance:${HOMECORE_TAG:-v0.2.1}
+    image: ${FINALCLOUD_REGISTRY:?}/finalcloud-finance:${FINALCLOUD_TAG:-v0.4.0}
     restart: unless-stopped
     labels:
-      homecore.managed: "true"
-      homecore.module.id: "core.finance"
+      finalcloud.managed: "true"
+      finalcloud.module.id: "core.finance"
     depends_on:
       postgres:
         condition: service_healthy
@@ -185,9 +185,9 @@ services:
       start_period: 15s
     environment:
       CORE_URL: http://core:8080
-      DATABASE_URL: postgres://homecore:${POSTGRES_PASSWORD:?}@postgres:5432/homecore?sslmode=disable
+      DATABASE_URL: postgres://finalcloud:${POSTGRES_PASSWORD:?}@postgres:5432/finalcloud?sslmode=disable
       NATS_URL: nats://core:4222
-      HOMECORE_MASTER_KEY: ${HOMECORE_MASTER_KEY:?}
+      FINALCLOUD_MASTER_KEY: ${FINALCLOUD_MASTER_KEY:?}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen3.5:4b}
       FINANCE_SYNC_INTERVAL_HOURS: ${FINANCE_SYNC_INTERVAL_HOURS:-6}
@@ -196,14 +196,14 @@ services:
     volumes:
       - finance_data:/data/finance
     networks:
-      - homecore-net
+      - finalcloud-net
 
   accounting:
-    image: ${HOMECORE_REGISTRY:?}/homecore-accounting:${HOMECORE_TAG:-v0.2.1}
+    image: ${FINALCLOUD_REGISTRY:?}/finalcloud-accounting:${FINALCLOUD_TAG:-v0.4.0}
     restart: unless-stopped
     labels:
-      homecore.managed: "true"
-      homecore.module.id: "core.accounting"
+      finalcloud.managed: "true"
+      finalcloud.module.id: "core.accounting"
     depends_on:
       postgres:
         condition: service_healthy
@@ -219,23 +219,23 @@ services:
       start_period: 15s
     environment:
       CORE_URL: http://core:8080
-      DATABASE_URL: postgres://homecore:${POSTGRES_PASSWORD:?}@postgres:5432/homecore?sslmode=disable
+      DATABASE_URL: postgres://finalcloud:${POSTGRES_PASSWORD:?}@postgres:5432/finalcloud?sslmode=disable
       NATS_URL: nats://core:4222
-      HOMECORE_INTERNAL_SECRET: ${HOMECORE_INTERNAL_SECRET:?}
+      FINALCLOUD_INTERNAL_SECRET: ${FINALCLOUD_INTERNAL_SECRET:?}
       FINANCE_URL: http://finance:8085
       MAIL_URL: http://mail:8081
       ACCOUNTING_VAULT_DIR: /data/accounting-vault
     volumes:
       - accounting_vault:/data/accounting-vault
     networks:
-      - homecore-net
+      - finalcloud-net
 
   desk:
-    image: ${HOMECORE_REGISTRY:?}/homecore-desk:${HOMECORE_TAG:-v0.2.1}
+    image: ${FINALCLOUD_REGISTRY:?}/finalcloud-desk:${FINALCLOUD_TAG:-v0.4.0}
     restart: unless-stopped
     labels:
-      homecore.managed: "true"
-      homecore.module.id: "core.desk"
+      finalcloud.managed: "true"
+      finalcloud.module.id: "core.desk"
     depends_on:
       postgres:
         condition: service_healthy
@@ -253,10 +253,10 @@ services:
       start_period: 15s
     environment:
       CORE_URL: http://core:8080
-      DATABASE_URL: postgres://homecore:${POSTGRES_PASSWORD:?}@postgres:5432/homecore?sslmode=disable
+      DATABASE_URL: postgres://finalcloud:${POSTGRES_PASSWORD:?}@postgres:5432/finalcloud?sslmode=disable
       NATS_URL: nats://core:4222
-      HOMECORE_MASTER_KEY: ${HOMECORE_MASTER_KEY:?}
-      HOMECORE_INTERNAL_SECRET: ${HOMECORE_INTERNAL_SECRET:?}
+      FINALCLOUD_MASTER_KEY: ${FINALCLOUD_MASTER_KEY:?}
+      FINALCLOUD_INTERNAL_SECRET: ${FINALCLOUD_INTERNAL_SECRET:?}
       MAIL_URL: http://mail:8081
       DESK_DATA_DIR: /data/desk
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
@@ -267,7 +267,7 @@ services:
     volumes:
       - desk_data:/data/desk
     networks:
-      - homecore-net
+      - finalcloud-net
 
 volumes:
   ts_state:
@@ -279,5 +279,5 @@ volumes:
   desk_data:
 
 networks:
-  homecore-net:
+  finalcloud-net:
     driver: bridge

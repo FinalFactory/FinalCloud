@@ -8,13 +8,13 @@
 services:
   postgres:
     volumes:
-      - /mnt/user/appdata/homecore/postgres:/var/lib/postgresql/data
+      - /mnt/user/appdata/finalcloud/postgres:/var/lib/postgresql/data
   core:
     volumes:
-      - /mnt/user/appdata/homecore/nats:/data/nats
+      - /mnt/user/appdata/finalcloud/nats:/data/nats
   mail:
     volumes:
-      - /mnt/user/appdata/homecore/mail-blobs:/data/mail-blobs
+      - /mnt/user/appdata/finalcloud/mail-blobs:/data/mail-blobs
   llm-sorter:
     environment:
       # Point to your Unraid Ollama container (on the RTX 3070 Ti)

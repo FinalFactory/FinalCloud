@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/homecore/homecore/core/internal/auth"
-	"github.com/homecore/homecore/core/internal/skins"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	"github.com/finalfactory/finalcloud/core/internal/skins"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func (s *Server) handleSkins(w http.ResponseWriter, r *http.Request) {

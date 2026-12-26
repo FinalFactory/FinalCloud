@@ -4,9 +4,9 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/homecore/homecore/core/internal/assistant"
-	"github.com/homecore/homecore/core/internal/auth"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/assistant"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5"
 )
 

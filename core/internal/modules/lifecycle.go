@@ -9,7 +9,7 @@ import (
 	"sort"
 	"strings"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 var (
@@ -39,9 +39,9 @@ var reservedEnvKeys = map[string]bool{
 	"CORE_URL":                 true,
 	"NATS_URL":                 true,
 	"DATABASE_URL":             true,
-	"HOMECORE_MASTER_KEY":      true,
-	"HOMECORE_INTERNAL_SECRET": true,
-	"HOMECORE_MODULE_ID":       true,
+	"FINALCLOUD_MASTER_KEY":      true,
+	"FINALCLOUD_INTERNAL_SECRET": true,
+	"FINALCLOUD_MODULE_ID":       true,
 	"FINANCE_URL":              true,
 	"MAIL_URL":                 true,
 }
@@ -93,7 +93,7 @@ func moduleAlias(moduleID string) string {
 }
 
 func moduleContainerName(moduleID string) string {
-	return "homecore-mod-" + moduleAlias(moduleID)
+	return "finalcloud-mod-" + moduleAlias(moduleID)
 }
 
 func (m *Manager) runtimeOptions() RuntimeOptions {
@@ -142,7 +142,7 @@ func (m *Manager) resolveModuleImage(rec *ModuleRecord, override string) (string
 func (m *Manager) buildModuleEnv(rec *ModuleRecord, userEnv map[string]string) ([]string, []string, error) {
 	opts := m.runtimeOptions()
 	envMap := map[string]string{
-		"HOMECORE_MODULE_ID": rec.ID,
+		"FINALCLOUD_MODULE_ID": rec.ID,
 		"CORE_URL":           firstNonEmpty(opts.CoreInternalURL, "http://core:8080"),
 	}
 
@@ -160,7 +160,7 @@ func (m *Manager) buildModuleEnv(rec *ModuleRecord, userEnv map[string]string) (
 	switch rec.ID {
 	case "core.mail", "core.finance":
 		if opts.MasterKeyHex != "" {
-			envMap["HOMECORE_MASTER_KEY"] = opts.MasterKeyHex
+			envMap["FINALCLOUD_MASTER_KEY"] = opts.MasterKeyHex
 		}
 		if rec.ID == "core.finance" {
 			envMap["FINANCE_DATA_DIR"] = "/data/finance"
@@ -169,17 +169,17 @@ func (m *Manager) buildModuleEnv(rec *ModuleRecord, userEnv map[string]string) (
 		}
 	case "core.desk":
 		if opts.MasterKeyHex != "" {
-			envMap["HOMECORE_MASTER_KEY"] = opts.MasterKeyHex
+			envMap["FINALCLOUD_MASTER_KEY"] = opts.MasterKeyHex
 		}
 		if opts.InternalSecret != "" {
-			envMap["HOMECORE_INTERNAL_SECRET"] = opts.InternalSecret
+			envMap["FINALCLOUD_INTERNAL_SECRET"] = opts.InternalSecret
 		}
 		envMap["MAIL_URL"] = "http://mail:8081"
 		envMap["DESK_DATA_DIR"] = "/data/desk"
 		envMap["OPENAI_BASE_URL"] = "https://api.openai.com"
 	case "core.llm-sorter", "core.accounting":
 		if opts.InternalSecret != "" {
-			envMap["HOMECORE_INTERNAL_SECRET"] = opts.InternalSecret
+			envMap["FINALCLOUD_INTERNAL_SECRET"] = opts.InternalSecret
 		}
 		envMap["MAIL_URL"] = "http://mail:8081"
 		if rec.ID == "core.accounting" {
@@ -248,7 +248,7 @@ func (m *Manager) buildModuleBinds(rec *ModuleRecord) []string {
 		hostBase := strings.TrimRight(opts.DataHostDir, "/\\")
 		return []string{hostBase + "/modules/" + alias + ":" + mountTarget}
 	}
-	return []string{"homecore-mod-" + alias + ":" + mountTarget}
+	return []string{"finalcloud-mod-" + alias + ":" + mountTarget}
 }
 
 func (m *Manager) setModuleStatus(ctx context.Context, id, status, endpoint string) error {

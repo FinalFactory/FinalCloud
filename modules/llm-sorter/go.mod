@@ -1,10 +1,10 @@
-module github.com/homecore/homecore/modules/llm-sorter
+module github.com/finalfactory/finalcloud/modules/llm-sorter
 
 go 1.26.0
 
 require (
 	github.com/google/uuid v1.6.0
-	github.com/homecore/homecore/sdk/go v0.0.0
+	github.com/finalfactory/finalcloud/sdk/go v0.0.0
 	github.com/jackc/pgx/v5 v5.7.2
 	github.com/nats-io/nats-server/v2 v2.10.25
 	github.com/nats-io/nats.go v1.39.1
@@ -32,4 +32,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/homecore/homecore/sdk/go => ../../sdk/go
+replace github.com/finalfactory/finalcloud/sdk/go => ../../sdk/go

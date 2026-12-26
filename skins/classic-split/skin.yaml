@@ -2,7 +2,7 @@ id: core.classic-split
 name: Classic Workbench
 version: 1.0.0
 schema_version: 1
-author: HomeCore
+author: FinalCloud
 description: High-density left-sidebar layout with horizontal top/bottom split panes (Thunderbird-style) and docked corner sheets.
 default_scheme: dark
 

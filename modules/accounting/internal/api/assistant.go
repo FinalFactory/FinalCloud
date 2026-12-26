@@ -11,11 +11,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/accounting/internal/db"
-	"github.com/homecore/homecore/modules/accounting/internal/ledger"
-	"github.com/homecore/homecore/modules/accounting/internal/redactor"
-	"github.com/homecore/homecore/modules/accounting/internal/vault"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/db"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/ledger"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/redactor"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/vault"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 const readScope = "accounting:read_pseudonymized"

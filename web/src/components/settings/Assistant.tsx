@@ -28,7 +28,7 @@ export function AssistantSettings() {
           set(await assistant.save(cfg, keys));
           setKeys({});
           mark(true);
-          window.dispatchEvent(new Event('homecore:assistant-settings'));
+          window.dispatchEvent(new Event('finalcloud:assistant-settings'));
         } catch (e) {
           fail(errorText(e));
         } finally {

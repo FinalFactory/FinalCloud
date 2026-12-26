@@ -9,10 +9,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/desk/internal/channel/discord"
-	"github.com/homecore/homecore/modules/desk/internal/channel/email"
-	"github.com/homecore/homecore/modules/desk/internal/db"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel/discord"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel/email"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func profile(q db.Queries, id, exclude string) (object, error) {

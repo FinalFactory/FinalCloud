@@ -36,7 +36,7 @@ export function UsersSection({ user }: { user: User }) {
           </span>
           <div className="grow">
             <h2>Household</h2>
-            <small>Everyone who can sign in to this HomeCore.</small>
+            <small>Everyone who can sign in to this FinalCloud.</small>
           </div>
           <Badge tone="neutral">
             {people.length} {people.length === 1 ? 'person' : 'people'}

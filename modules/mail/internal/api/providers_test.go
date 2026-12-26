@@ -7,9 +7,9 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	"github.com/homecore/homecore/modules/mail/internal/crypto"
-	"github.com/homecore/homecore/modules/mail/internal/testdb"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/crypto"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/testdb"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func testServer(t *testing.T) (*Server, func(string, string, any, int) *httptest.ResponseRecorder) {

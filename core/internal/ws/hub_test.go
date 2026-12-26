@@ -3,7 +3,7 @@ package ws
 import (
 	"testing"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func TestPushAudience(t *testing.T) {

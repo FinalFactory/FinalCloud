@@ -120,7 +120,7 @@ function PairDevice({ sessions, reload }: { sessions?: SessionInfo[]; reload: ()
         <div className="grow">
           <h2>Pair Android / mobile device</h2>
           <small>
-            Sign the HomeCore app in without typing a password. A pairing code works once and expires after five
+            Sign the FinalCloud app in without typing a password. A pairing code works once and expires after five
             minutes.
           </small>
         </div>
@@ -175,7 +175,7 @@ function PairDevice({ sessions, reload }: { sessions?: SessionInfo[]; reload: ()
             </div>
           </div>
           <ol className="pairSteps">
-            <li>Open the HomeCore app on your device and choose to pair it.</li>
+            <li>Open the FinalCloud app on your device and choose to pair it.</li>
             <li>Scan the QR code, or enter this server’s address and the pairing code.</li>
             <li>This page confirms as soon as the device is signed in.</li>
           </ol>
@@ -385,7 +385,7 @@ function Passkeys({
           </button>
         </form>
       ) : (
-        <Notice tone="warning">Passkeys need a secure connection. Open HomeCore over HTTPS to add one.</Notice>
+        <Notice tone="warning">Passkeys need a secure connection. Open FinalCloud over HTTPS to add one.</Notice>
       )}
     </section>
   );

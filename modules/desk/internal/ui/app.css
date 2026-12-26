@@ -1,4 +1,4 @@
-/* Use the active HomeCore scheme and the Desk palette from the approved layouts. */
+/* Use the active FinalCloud scheme and the Desk palette from the approved layouts. */
 :root {
   --border-strong: color-mix(in srgb, var(--border), var(--text-muted) 50%);
   --text-strong: var(--text);

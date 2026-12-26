@@ -15,7 +15,7 @@ var (
 	semverPattern   = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$`)
 )
 
-// Manifest defines the HomeCore module contract loaded from module.yaml.
+// Manifest defines the FinalCloud module contract loaded from module.yaml.
 type Manifest struct {
 	ID           string           `yaml:"id" json:"id"`
 	Name         string           `yaml:"name" json:"name"`

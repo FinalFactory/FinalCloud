@@ -9,9 +9,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/homecore/homecore/core/internal/auth"
-	"github.com/homecore/homecore/core/internal/modules"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	"github.com/finalfactory/finalcloud/core/internal/modules"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 // A stopped managed container can still report a dashboard warning. A legacy

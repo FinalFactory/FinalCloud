@@ -1,4 +1,4 @@
-module github.com/homecore/homecore/modules/accounting
+module github.com/finalfactory/finalcloud/modules/accounting
 
 go 1.26.0
 
@@ -30,7 +30,7 @@ require (
 	github.com/boxesandglue/svgreader v0.0.11 // indirect
 	github.com/boxesandglue/textshape v0.0.23 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
-	github.com/homecore/homecore/sdk/go v0.0.0
+	github.com/finalfactory/finalcloud/sdk/go v0.0.0
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.2 // indirect
@@ -46,4 +46,4 @@ require (
 	golang.org/x/text v0.44.0 // indirect
 )
 
-replace github.com/homecore/homecore/sdk/go => ../../sdk/go
+replace github.com/finalfactory/finalcloud/sdk/go => ../../sdk/go

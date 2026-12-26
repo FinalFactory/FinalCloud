@@ -94,9 +94,9 @@ func TestLikePatternAndNatsSubjectMatch(t *testing.T) {
 }
 
 func TestLoadMasterKeyRejectsPlaceholder(t *testing.T) {
-	t.Setenv("HOMECORE_DEV", "")
-	t.Setenv("HOMECORE_MASTER_KEY", KnownExampleMasterKey)
+	t.Setenv("FINALCLOUD_DEV", "")
+	t.Setenv("FINALCLOUD_MASTER_KEY", KnownExampleMasterKey)
 	if _, err := LoadMasterKey(); err == nil {
-		t.Fatal("expected example placeholder key to be rejected when HOMECORE_DEV != 1")
+		t.Fatal("expected example placeholder key to be rejected when FINALCLOUD_DEV != 1")
 	}
 }

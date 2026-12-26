@@ -13,8 +13,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/llm-sorter/internal/llm"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/llm-sorter/internal/llm"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
@@ -150,9 +150,9 @@ func TestJetStreamRedelivery(t *testing.T) {
 
 func TestSettingsPersistence(t *testing.T) {
 	t.Setenv("LLM_API_KEY", "")
-	url := os.Getenv("HOMECORE_TEST_DATABASE_URL")
+	url := os.Getenv("FINALCLOUD_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("set HOMECORE_TEST_DATABASE_URL to use a test PostgreSQL server")
+		t.Skip("set FINALCLOUD_TEST_DATABASE_URL to use a test PostgreSQL server")
 	}
 	ctx := context.Background()
 	cfg, err := pgxpool.ParseConfig(url)

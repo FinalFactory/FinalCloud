@@ -12,7 +12,7 @@ async function refresh(path = "status", body) {
   $("#state").textContent = state;
   $("#dot").dataset.state = state;
   $("#detail").textContent = {
-    connected: "HomeCore is reachable on your private network.",
+    connected: "FinalCloud is reachable on your private network.",
     standby: "Remote access is off.",
     connecting: "Waiting for the Tailscale node and TLS certificate…",
     error: "Connection failed. Check your key and tailnet HTTPS settings.",

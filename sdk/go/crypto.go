@@ -15,24 +15,24 @@ import (
 
 const KnownExampleMasterKey = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
-// LoadMasterKey loads and validates HOMECORE_MASTER_KEY.
-// Fails fast in production when missing or set to the example key unless HOMECORE_DEV=1.
+// LoadMasterKey loads and validates FINALCLOUD_MASTER_KEY.
+// Fails fast in production when missing or set to the example key unless FINALCLOUD_DEV=1.
 func LoadMasterKey() ([]byte, error) {
-	raw := strings.TrimSpace(os.Getenv("HOMECORE_MASTER_KEY"))
-	isDev := os.Getenv("HOMECORE_DEV") == "1"
+	raw := strings.TrimSpace(os.Getenv("FINALCLOUD_MASTER_KEY"))
+	isDev := os.Getenv("FINALCLOUD_DEV") == "1"
 	if raw == "" {
 		if isDev {
-			log.Println("WARN: HOMECORE_MASTER_KEY unset (HOMECORE_DEV=1); deriving deterministic local dev key")
-			return DeriveSubkey([]byte("homecore-local-dev-only-key-material"), "dev-master"), nil
+			log.Println("WARN: FINALCLOUD_MASTER_KEY unset (FINALCLOUD_DEV=1); deriving deterministic local dev key")
+			return DeriveSubkey([]byte("finalcloud-local-dev-only-key-material"), "dev-master"), nil
 		}
-		return nil, errors.New("HOMECORE_MASTER_KEY is required (64-char hex); set HOMECORE_DEV=1 only for local development")
+		return nil, errors.New("FINALCLOUD_MASTER_KEY is required (64-char hex); set FINALCLOUD_DEV=1 only for local development")
 	}
 	if strings.EqualFold(raw, KnownExampleMasterKey) && !isDev {
-		return nil, errors.New("HOMECORE_MASTER_KEY is set to the example placeholder key; generate a unique key with 'openssl rand -hex 32'")
+		return nil, errors.New("FINALCLOUD_MASTER_KEY is set to the example placeholder key; generate a unique key with 'openssl rand -hex 32'")
 	}
 	key, err := hex.DecodeString(raw)
 	if err != nil || len(key) != 32 {
-		return nil, errors.New("HOMECORE_MASTER_KEY must be a 64-character hex string (32 bytes)")
+		return nil, errors.New("FINALCLOUD_MASTER_KEY must be a 64-character hex string (32 bytes)")
 	}
 	return key, nil
 }
@@ -40,7 +40,7 @@ func LoadMasterKey() ([]byte, error) {
 // DeriveSubkey derives an independent 32-byte key for a named purpose using HKDF-SHA256 (RFC 5869).
 func DeriveSubkey(masterKey []byte, purpose string) []byte {
 	// HKDF-Extract with fixed domain salt
-	extract := hmac.New(sha256.New, []byte("homecore-hkdf-v1"))
+	extract := hmac.New(sha256.New, []byte("finalcloud-hkdf-v1"))
 	extract.Write(masterKey)
 	prk := extract.Sum(nil)
 
@@ -54,7 +54,7 @@ func DeriveSubkey(masterKey []byte, purpose string) []byte {
 // DeriveTokenKeyPair deterministically derives Core's Ed25519 module-token keypair from masterKey.
 // Core keeps the private key; modules only ever receive the public key.
 func DeriveTokenKeyPair(masterKey []byte) (ed25519.PublicKey, ed25519.PrivateKey) {
-	seed := DeriveSubkey(masterKey, "homecore-module-token-ed25519")
+	seed := DeriveSubkey(masterKey, "finalcloud-module-token-ed25519")
 	priv := ed25519.NewKeyFromSeed(seed)
 	pub := priv.Public().(ed25519.PublicKey)
 	return pub, priv

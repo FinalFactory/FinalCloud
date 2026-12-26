@@ -1,11 +1,11 @@
 id: core.accounting
 name: German Accounting (EÜR & USt)
-version: 0.3.0
+version: 0.4.0
 description: GoBD-hardened German EÜR & VAT accounting with 1-click Kleinunternehmer/Regelbesteuerung switch, E-Rechnung (XRechnung/ZUGFeRD), Buhl Steuer Kennzahl export, and pseudonymized AI audit bridge.
 
 runtime:
   type: container
-  image: ghcr.io/finalfactory/homecore-accounting:latest
+  image: ghcr.io/finalfactory/finalcloud-accounting:latest
   endpoint: http://accounting:8086
   port: 8086
   health_path: /healthz
@@ -14,7 +14,7 @@ runtime:
     gpu: false
 
 dependencies:
-  core_version: ">=0.3.0 <0.4.0"
+  core_version: ">=0.4.0 <0.5.0"
   modules:
     - id: core.finance
       version: ">=0.1.0"

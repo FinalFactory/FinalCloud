@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/homecore/homecore/modules/finance/internal/db"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/db"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go"

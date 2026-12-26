@@ -1,16 +1,16 @@
 id: core.desk
 name: Desk
-version: 0.1.0
+version: 0.4.0
 description: Lightweight chat-first omnichannel support and communication desk (Email via core.mail + Discord Gateway bot) with spam-proof intake and on-demand AI assist.
 runtime:
   type: container
-  image: ghcr.io/finalfactory/homecore-desk:latest
+  image: ghcr.io/finalfactory/finalcloud-desk:latest
   endpoint: http://desk:8087
   port: 8087
   health_path: /healthz
   resources: { memory_limit_mb: 128, gpu: false }
 dependencies:
-  core_version: ">=0.3.0 <0.4.0"
+  core_version: ">=0.4.0 <0.5.0"
   database: true
   blob_store: true
 permissions:

@@ -12,7 +12,7 @@ import (
 	"strconv"
 	"strings"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 type Config struct {
@@ -52,31 +52,31 @@ type Config struct {
 
 func Load() Config {
 	cfg := Config{
-		ListenAddr:         envOr("HOMECORE_ADDR", ":8080"),
-		DatabaseURL:        envOr("DATABASE_URL", "postgres://homecore:homecore@localhost:5432/homecore?sslmode=disable"),
-		NATSHost:           envOr("HOMECORE_NATS_HOST", "0.0.0.0"),
-		NATSPort:           envIntOr("HOMECORE_NATS_PORT", 4222),
-		NATSDataDir:        envOr("HOMECORE_NATS_DIR", "./data/nats"),
-		WebDir:             envOr("HOMECORE_WEB_DIR", "../web/dist"),
-		ModulesDir:         envOr("HOMECORE_MODULES_DIR", "../modules"),
-		DockerSock:         envOr("HOMECORE_DOCKER_SOCK", "/var/run/docker.sock"),
-		DockerNetwork:      strings.TrimSpace(os.Getenv("HOMECORE_DOCKER_NETWORK")),
-		DataHostDir:        strings.TrimSpace(os.Getenv("HOMECORE_DATA_HOST_DIR")),
-		ModuleRegistry:     strings.TrimRight(strings.TrimSpace(os.Getenv("HOMECORE_MODULE_REGISTRY")), "/"),
-		ModuleTag:          strings.TrimSpace(os.Getenv("HOMECORE_MODULE_TAG")),
-		CoreInternalURL:    envOr("HOMECORE_CORE_INTERNAL_URL", "http://core:8080"),
-		NATSInternalURL:    envOr("HOMECORE_NATS_INTERNAL_URL", "nats://core:4222"),
+		ListenAddr:         envOr("FINALCLOUD_ADDR", ":8080"),
+		DatabaseURL:        envOr("DATABASE_URL", "postgres://finalcloud:finalcloud@localhost:5432/finalcloud?sslmode=disable"),
+		NATSHost:           envOr("FINALCLOUD_NATS_HOST", "0.0.0.0"),
+		NATSPort:           envIntOr("FINALCLOUD_NATS_PORT", 4222),
+		NATSDataDir:        envOr("FINALCLOUD_NATS_DIR", "./data/nats"),
+		WebDir:             envOr("FINALCLOUD_WEB_DIR", "../web/dist"),
+		ModulesDir:         envOr("FINALCLOUD_MODULES_DIR", "../modules"),
+		DockerSock:         envOr("FINALCLOUD_DOCKER_SOCK", "/var/run/docker.sock"),
+		DockerNetwork:      strings.TrimSpace(os.Getenv("FINALCLOUD_DOCKER_NETWORK")),
+		DataHostDir:        strings.TrimSpace(os.Getenv("FINALCLOUD_DATA_HOST_DIR")),
+		ModuleRegistry:     strings.TrimRight(strings.TrimSpace(os.Getenv("FINALCLOUD_MODULE_REGISTRY")), "/"),
+		ModuleTag:          strings.TrimSpace(os.Getenv("FINALCLOUD_MODULE_TAG")),
+		CoreInternalURL:    envOr("FINALCLOUD_CORE_INTERNAL_URL", "http://core:8080"),
+		NATSInternalURL:    envOr("FINALCLOUD_NATS_INTERNAL_URL", "nats://core:4222"),
 		DefaultOllamaURL:   envOr("OLLAMA_URL", "http://host.docker.internal:11434"),
 		DefaultOllamaModel: envOr("OLLAMA_MODEL", "qwen3.5:4b"),
 		TailscaleAuthKey:   strings.TrimSpace(os.Getenv("TAILSCALE_AUTH_KEY")),
-		CalendarURL:        os.Getenv("HOMECORE_CALENDAR_URL"),
-		LLMURL:             os.Getenv("HOMECORE_LLM_URL"),
-		TailscaleURL:       os.Getenv("HOMECORE_TAILSCALE_URL"),
-		SkinsDir:           envOr("HOMECORE_SKINS_DIR", "../skins"),
-		FinanceURL:         envOr("HOMECORE_FINANCE_URL", "http://finance:8085"),
-		AccountingURL:      envOr("HOMECORE_ACCOUNTING_URL", "http://accounting:8086"),
-		DeskURL:            envOr("HOMECORE_DESK_URL", "http://desk:8087"),
-		MailURL:            os.Getenv("HOMECORE_MAIL_URL"),
+		CalendarURL:        os.Getenv("FINALCLOUD_CALENDAR_URL"),
+		LLMURL:             os.Getenv("FINALCLOUD_LLM_URL"),
+		TailscaleURL:       os.Getenv("FINALCLOUD_TAILSCALE_URL"),
+		SkinsDir:           envOr("FINALCLOUD_SKINS_DIR", "../skins"),
+		FinanceURL:         envOr("FINALCLOUD_FINANCE_URL", "http://finance:8085"),
+		AccountingURL:      envOr("FINALCLOUD_ACCOUNTING_URL", "http://accounting:8086"),
+		DeskURL:            envOr("FINALCLOUD_DESK_URL", "http://desk:8087"),
+		MailURL:            os.Getenv("FINALCLOUD_MAIL_URL"),
 	}
 
 	master, err := sdk.LoadMasterKey()
@@ -86,8 +86,8 @@ func Load() Config {
 	cfg.MasterKeyHex = hex.EncodeToString(master)
 	cfg.VaultKey = sdk.DeriveSubkey(master, "core-vault")
 	cfg.TokenPublicKey, cfg.TokenPrivateKey = sdk.DeriveTokenKeyPair(master)
-	cfg.InternalSecret = envOr("HOMECORE_INTERNAL_SECRET", hex.EncodeToString(sdk.DeriveSubkey(master, "internal-service-auth")))
-	for _, value := range strings.Split(os.Getenv("HOMECORE_ALLOWED_ORIGINS"), ",") {
+	cfg.InternalSecret = envOr("FINALCLOUD_INTERNAL_SECRET", hex.EncodeToString(sdk.DeriveSubkey(master, "internal-service-auth")))
+	for _, value := range strings.Split(os.Getenv("FINALCLOUD_ALLOWED_ORIGINS"), ",") {
 		origin := strings.TrimSpace(value)
 		if origin == "" {
 			continue
@@ -98,7 +98,7 @@ func Load() Config {
 		}
 		cfg.AllowedOrigins = append(cfg.AllowedOrigins, origin)
 	}
-	for _, value := range strings.Split(os.Getenv("HOMECORE_TRUSTED_PROXIES"), ",") {
+	for _, value := range strings.Split(os.Getenv("FINALCLOUD_TRUSTED_PROXIES"), ",") {
 		cidr := strings.TrimSpace(value)
 		if cidr == "" {
 			continue

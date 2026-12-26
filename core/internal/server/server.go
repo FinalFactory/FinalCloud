@@ -14,15 +14,15 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/core/internal/assistant"
-	"github.com/homecore/homecore/core/internal/auth"
-	"github.com/homecore/homecore/core/internal/bus"
-	"github.com/homecore/homecore/core/internal/config"
-	"github.com/homecore/homecore/core/internal/modules"
-	"github.com/homecore/homecore/core/internal/skins"
-	"github.com/homecore/homecore/core/internal/vault"
-	"github.com/homecore/homecore/core/internal/ws"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/assistant"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	"github.com/finalfactory/finalcloud/core/internal/bus"
+	"github.com/finalfactory/finalcloud/core/internal/config"
+	"github.com/finalfactory/finalcloud/core/internal/modules"
+	"github.com/finalfactory/finalcloud/core/internal/skins"
+	"github.com/finalfactory/finalcloud/core/internal/vault"
+	"github.com/finalfactory/finalcloud/core/internal/ws"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -135,7 +135,7 @@ func (s *Server) Routes() http.Handler {
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, s.buildInfo(map[string]any{
 		"status":           "ok",
-		"service":          "homecore-core",
+		"service":          "finalcloud-core",
 		"docker_available": s.modMgr.DockerAvailable(),
 	}))
 }
@@ -270,7 +270,7 @@ func (s *Server) handleUIManifest(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	s.writeActive(w, r, s.buildInfo(map[string]any{
-		"app_name":          "HomeCore",
+		"app_name":          "FinalCloud",
 		"docker_available":  s.modMgr.DockerAvailable(),
 		"docker_error":      s.modMgr.DockerError(),
 		"nav":               nav,
@@ -481,7 +481,7 @@ func (s *Server) handleUpdateAllModules(w http.ResponseWriter, r *http.Request) 
 
 func (s *Server) handleUninstallModule(w http.ResponseWriter, r *http.Request) {
 	purge := r.URL.Query().Get("purge_data") == "true"
-	confirm := r.Header.Get("X-HomeCore-Accounting-Purge-Confirm")
+	confirm := r.Header.Get("X-FinalCloud-Accounting-Purge-Confirm")
 	if confirm == "" {
 		confirm = r.URL.Query().Get("z3_export_sha256")
 	}
@@ -646,7 +646,7 @@ func (s *Server) spaHandler() http.Handler {
 		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write([]byte(`{"service":"homecore-core","message":"Web UI not built yet. Run 'cd web && npm install && npm run build'."}`))
+		_, _ = w.Write([]byte(`{"service":"finalcloud-core","message":"Web UI not built yet. Run 'cd web && npm install && npm run build'."}`))
 	})
 }
 

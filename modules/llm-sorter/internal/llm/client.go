@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/santhosh-tekuri/jsonschema/v6"
 	"golang.org/x/net/html"
 )
@@ -452,7 +452,7 @@ func (r Result) Events(id string) []Event {
 	if a := r.Extracted.Appointment; a != nil {
 		payload, _ := json.Marshal(a)
 		events = append(events, Event{sdk.SubjectApprovalCreated, sdk.ApprovalRequestEvent{
-			ApprovalID: uuid.NewSHA1(uuid.NameSpaceURL, []byte("homecore://mail/"+id+"/appointment")).String(),
+			ApprovalID: uuid.NewSHA1(uuid.NameSpaceURL, []byte("finalcloud://mail/"+id+"/appointment")).String(),
 			ModuleID:   "core.llm-sorter", Title: "Approve & Add to Calendar",
 			Description: fmt.Sprintf("%s • %s – %s • %s", a.Title, a.Start.Format(time.RFC3339), a.End.Format(time.RFC3339), a.Location),
 			ActionType:  "calendar.create_event", Payload: payload,

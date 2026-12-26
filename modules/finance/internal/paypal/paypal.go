@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/homecore/homecore/modules/finance/internal/importer"
-	"github.com/homecore/homecore/modules/finance/internal/ingest"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/importer"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/ingest"
 )
 
 const Live = "https://api-m.paypal.com"

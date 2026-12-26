@@ -39,17 +39,17 @@ const core: Record<CoreSection, { label: string; icon: ReactNode; about: string 
   appearance: {
     label: 'Appearance & Skins',
     icon: <Palette />,
-    about: 'How HomeCore and its modules look.',
+    about: 'How FinalCloud and its modules look.',
   },
   users: {
     label: 'Household Users',
     icon: <Users />,
-    about: 'The people who share this HomeCore.',
+    about: 'The people who share this FinalCloud.',
   },
   modules: {
     label: 'Modules & Store',
     icon: <Boxes />,
-    about: 'Install, update, configure and inspect what runs on your HomeCore.',
+    about: 'Install, update, configure and inspect what runs on your FinalCloud.',
   },
   assistant: {
     label: 'AI Assistant',
@@ -130,7 +130,7 @@ export function SettingsPage(props: Props) {
             })}
           </div>
         ))}
-        {manifest.version && <small className="buildInfo">HomeCore v{manifest.version}</small>}
+        {manifest.version && <small className="buildInfo">FinalCloud v{manifest.version}</small>}
       </aside>
 
       <label className="settingsPicker">

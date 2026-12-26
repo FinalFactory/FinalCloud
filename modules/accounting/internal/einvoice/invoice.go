@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/homecore/homecore/modules/accounting/internal/tax"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/tax"
 	"github.com/shopspring/decimal"
 	en "github.com/speedata/einvoice"
 	pdf "github.com/speedata/pdfdisassembler"

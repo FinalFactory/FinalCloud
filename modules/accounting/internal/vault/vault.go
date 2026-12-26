@@ -11,7 +11,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/accounting/internal/db"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/db"
 )
 
 type Vault string

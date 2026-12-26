@@ -7,15 +7,15 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/homecore/homecore/core/internal/config"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/config"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func TestDefaultEndpoints(t *testing.T) {
-	t.Setenv("HOMECORE_DEV", "1")
-	t.Setenv("HOMECORE_MASTER_KEY", "")
+	t.Setenv("FINALCLOUD_DEV", "1")
+	t.Setenv("FINALCLOUD_MASTER_KEY", "")
 	for _, name := range []string{"MAIL", "CALENDAR", "LLM", "TAILSCALE"} {
-		t.Setenv("HOMECORE_"+name+"_URL", "")
+		t.Setenv("FINALCLOUD_"+name+"_URL", "")
 	}
 	cfg := config.Load()
 	for _, tc := range []struct{ override, endpoint string }{

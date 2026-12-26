@@ -13,7 +13,7 @@ import (
 
 var hexColorPattern = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
-// SkinManifest defines a purely declarative, future-proof HomeCore Skin.
+// SkinManifest defines a purely declarative, future-proof FinalCloud Skin.
 // Skins NEVER target module-specific elements and NEVER execute code or raw CSS.
 type SkinManifest struct {
 	ID            string               `yaml:"id" json:"id"`

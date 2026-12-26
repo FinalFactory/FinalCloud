@@ -13,15 +13,15 @@ import (
 	"strings"
 	"time"
 
-	"github.com/homecore/homecore/modules/desk/internal/ai"
-	"github.com/homecore/homecore/modules/desk/internal/channel"
-	"github.com/homecore/homecore/modules/desk/internal/channel/discord"
-	"github.com/homecore/homecore/modules/desk/internal/channel/email"
-	"github.com/homecore/homecore/modules/desk/internal/config"
-	"github.com/homecore/homecore/modules/desk/internal/db"
-	"github.com/homecore/homecore/modules/desk/internal/ui"
-	sdk "github.com/homecore/homecore/sdk/go"
-	"github.com/homecore/homecore/sdk/go/moduleui"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/ai"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel/discord"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel/email"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/config"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/ui"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
+	"github.com/finalfactory/finalcloud/sdk/go/moduleui"
 )
 
 type Server struct {
@@ -118,14 +118,14 @@ func (s Server) search(_ http.ResponseWriter, r *http.Request) (any, error) {
 		return nil, e
 	}
 	for _, c := range page.Conversations {
-		out.Results = append(out.Results, sdk.SearchResult{ModuleID: "core.desk", ItemID: c.ID, Title: c.Subject, Subtitle: c.Name, Snippet: c.Preview, DeepLink: "homecore://desk/conv/" + c.ID, Timestamp: c.Last, Score: 1})
+		out.Results = append(out.Results, sdk.SearchResult{ModuleID: "core.desk", ItemID: c.ID, Title: c.Subject, Subtitle: c.Name, Snippet: c.Preview, DeepLink: "finalcloud://desk/conv/" + c.ID, Timestamp: c.Last, Score: 1})
 	}
 	contacts, e := db.Read(r.Context(), s.Service.Store, func(q db.Queries) ([]db.Contact, error) { return q.Contacts(term) })
 	if e != nil {
 		return nil, e
 	}
 	for _, p := range contacts[:min(len(contacts), 10)] {
-		out.Results = append(out.Results, sdk.SearchResult{ModuleID: "core.desk", ItemID: p.ID, Title: p.Name, Subtitle: "Contact", DeepLink: "homecore://desk/contact/" + p.ID, Timestamp: p.Updated, Score: 0.8})
+		out.Results = append(out.Results, sdk.SearchResult{ModuleID: "core.desk", ItemID: p.ID, Title: p.Name, Subtitle: "Contact", DeepLink: "finalcloud://desk/contact/" + p.ID, Timestamp: p.Updated, Score: 0.8})
 	}
 	return out, nil
 }
@@ -141,7 +141,7 @@ func (s Server) widget(_ http.ResponseWriter, r *http.Request) (any, error) {
 	}
 	recent := []object{}
 	for _, c := range p.Conversations {
-		recent = append(recent, object{"title": c.Subject, "contact": c.Name, "deep_link": "homecore://desk/conv/" + c.ID})
+		recent = append(recent, object{"title": c.Subject, "contact": c.Name, "deep_link": "finalcloud://desk/conv/" + c.ID})
 	}
 	if len(p.Conversations) > 0 {
 		w.Summary = p.Conversations[0].Name + " · " + p.Conversations[0].Subject

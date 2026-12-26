@@ -83,12 +83,12 @@ export function frameable<T extends { module_id: string; path: string }>(entries
   return (entries ?? []).filter((entry) => modulePath(entry.path, entry.module_id));
 }
 
-const deepLinkPattern = /^homecore:\/\/([a-z0-9-]+)(?:\/[\w-]+)*$/i;
+const deepLinkPattern = /^finalcloud:\/\/([a-z0-9-]+)(?:\/[\w-]+)*$/i;
 const itemPattern = /^[\w-]{1,128}$/;
 
 /**
  * Where a global search hit opens. A hit either carries a module URL, which is
- * framed as-is, or a `homecore://` link, which is handed to the owning module's
+ * framed as-is, or a `finalcloud://` link, which is handed to the owning module's
  * own UI as `?deep_link=…&item=…`. Core never interprets a module's items.
  */
 export function searchTarget(hit: SearchResult, nav: NavEntry[]): Route {
@@ -304,7 +304,7 @@ export function configChanges(
 }
 
 export interface ImageRef {
-  /** The repository's last path segment, e.g. `homecore-mail`. Empty for a bare image id. */
+  /** The repository's last path segment, e.g. `finalcloud-mail`. Empty for a bare image id. */
   name: string;
   /** The tag, or a shortened digest when the image is pinned or untagged. */
   tag: string;
@@ -423,7 +423,7 @@ const shellSafe = /^[A-Za-z0-9_.@-]+$/;
 /** Quotes a value for a POSIX shell unless it is plainly safe as it stands. */
 const shellArg = (value: string) => (shellSafe.test(value) ? value : "'" + value.replace(/'/g, "'\\''") + "'");
 
-export const defaultCoreContainer = 'homecore-core-1';
+export const defaultCoreContainer = 'finalcloud-core-1';
 /** Whether Docker would accept this as a container name. */
 export const validContainerName = (name: string) => containerNamePattern.test(name.trim());
 
@@ -434,7 +434,7 @@ export const validContainerName = (name: string) => containerNamePattern.test(na
  */
 export function recoveryCommands(container: string, username: string): { label: string; command: string }[] {
   const name = validContainerName(container) ? container.trim() : defaultCoreContainer;
-  const auth = 'docker exec -it ' + name + ' /app/homecore auth ';
+  const auth = 'docker exec -it ' + name + ' /app/finalcloud auth ';
   const user = ' --username ' + shellArg(username);
   return [
     { label: 'List users and how they sign in', command: auth + 'list-users' },

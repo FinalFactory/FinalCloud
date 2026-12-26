@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func CheckUI(t *testing.T, id string, routes func(*sdk.PublicKeyProvider) http.Handler) sdk.ModuleWidget {

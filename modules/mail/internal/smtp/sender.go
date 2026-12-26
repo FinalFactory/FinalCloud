@@ -17,8 +17,8 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/mail/internal/blob"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/blob"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 type AccountConfig struct {
@@ -43,7 +43,7 @@ type OutgoingMessage struct {
 
 // Send submits mail directly through the account's real SMTP server to preserve SPF/DKIM/DMARC.
 func Send(acc AccountConfig, msg OutgoingMessage) (string, error) {
-	msgID := fmt.Sprintf("<%s@homecore.local>", uuid.NewString())
+	msgID := fmt.Sprintf("<%s@finalcloud.local>", uuid.NewString())
 	raw, recipients, err := prepare(acc, msg, msgID)
 	if err != nil {
 		return "", err

@@ -181,7 +181,7 @@ const derivedTokens = [
 ];
 
 export interface SkinMessage {
-  type: 'homecore:skin';
+  type: 'finalcloud:skin';
   scheme: Scheme;
   vars: Record<string, string>;
 }
@@ -202,12 +202,12 @@ export function skinMessage(
     const value = computed.getPropertyValue(name).trim() || root.style.getPropertyValue(name).trim();
     if (value) vars[name] = value;
   }
-  return { type: 'homecore:skin', scheme: root.dataset.scheme === 'light' ? 'light' : 'dark', vars };
+  return { type: 'finalcloud:skin', scheme: root.dataset.scheme === 'light' ? 'light' : 'dark', vars };
 }
 
 // The sign-in screen has no skin yet (the manifest needs a session), so it
 // follows the scheme this browser last used, then the system preference.
-const schemeKey = 'homecore.scheme';
+const schemeKey = 'finalcloud.scheme';
 export function rememberScheme(scheme: Scheme) {
   try {
     localStorage.setItem(schemeKey, scheme);

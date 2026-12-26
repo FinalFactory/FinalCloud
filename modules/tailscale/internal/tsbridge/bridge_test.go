@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func call(b *Bridge, method, path, body string, admin bool) *httptest.ResponseRecorder {
@@ -58,7 +58,7 @@ func TestProxyAndDisconnect(t *testing.T) {
 		if key != "private" {
 			t.Error("key missing")
 		}
-		return ln, "https://homecore.example", io.NopCloser(strings.NewReader("")), nil
+		return ln, "https://finalcloud.example", io.NopCloser(strings.NewReader("")), nil
 	}
 	defer b.Disconnect()
 	w := call(b, "POST", "/configure", `{"auth_key":"private"}`, true)

@@ -110,7 +110,7 @@ export function SystemSection({ user, manifest, live }: Props) {
           <div>
             <dt>Service</dt>
             <dd>
-              <code>{health.data?.service ?? 'homecore-core'}</code>
+              <code>{health.data?.service ?? 'finalcloud-core'}</code>
             </dd>
           </div>
           <div>
@@ -200,7 +200,7 @@ export function SystemSection({ user, manifest, live }: Props) {
           <div className="grow">
             <h2>Recovery commands</h2>
             <small>
-              Lost a passkey or locked out? Run these on the machine that hosts HomeCore. They need shell access, never
+              Lost a passkey or locked out? Run these on the machine that hosts FinalCloud. They need shell access, never
               a browser session.
             </small>
           </div>

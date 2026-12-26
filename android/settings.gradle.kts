@@ -12,5 +12,5 @@ dependencyResolutionManagement {
         mavenCentral()
     }
 }
-rootProject.name = "HomeCore"
+rootProject.name = "FinalCloud"
 include(":app")

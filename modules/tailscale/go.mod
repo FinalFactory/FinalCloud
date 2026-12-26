@@ -1,9 +1,9 @@
-module github.com/homecore/homecore/modules/tailscale
+module github.com/finalfactory/finalcloud/modules/tailscale
 
 go 1.27.4
 
 require (
-	github.com/homecore/homecore/sdk/go v0.0.0
+	github.com/finalfactory/finalcloud/sdk/go v0.0.0
 	tailscale.com v1.106.7
 )
 
@@ -55,4 +55,4 @@ require (
 	gvisor.dev/gvisor v0.0.0-20261117040555-0303b2605d5e // indirect
 )
 
-replace github.com/homecore/homecore/sdk/go => ../../sdk/go
+replace github.com/finalfactory/finalcloud/sdk/go => ../../sdk/go

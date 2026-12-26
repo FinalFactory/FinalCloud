@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/homecore/homecore/modules/mail/internal/blob"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/blob"
 )
 
 func TestSSRFBlocksNonPublicAddresses(t *testing.T) {

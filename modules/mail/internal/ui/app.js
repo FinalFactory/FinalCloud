@@ -353,11 +353,11 @@ function syncAccountProviderUI() {
 const emptyRow = (glyph, title, hint) =>
   `<div class="empty"><span class="ico">${icon(glyph)}</span><h2>${title}</h2><p>${hint}</p></div>`;
 
-const DRAFT_PROVIDER_KEY = "homecore.mail.addAccount.provider_id";
-const DRAFT_GROUP_KEY = "homecore.mail.addAccount.account_group";
-const ACCOUNT_SORT_KEY = "homecore.mail.accountSort";
-const COLLAPSED_GROUPS_KEY = "homecore.mail.collapsedGroups";
-const TRUSTED_SENDERS_KEY = "homecore.mail.trustedSenders";
+const DRAFT_PROVIDER_KEY = "finalcloud.mail.addAccount.provider_id";
+const DRAFT_GROUP_KEY = "finalcloud.mail.addAccount.account_group";
+const ACCOUNT_SORT_KEY = "finalcloud.mail.accountSort";
+const COLLAPSED_GROUPS_KEY = "finalcloud.mail.collapsedGroups";
+const TRUSTED_SENDERS_KEY = "finalcloud.mail.trustedSenders";
 const SORT_MODES = new Set([
   "group",
   "domain",
@@ -2261,7 +2261,7 @@ if (settings) {
     if (
       event.source !== window.parent ||
       event.origin !== window.location.origin ||
-      event.data?.type !== "homecore:event"
+      event.data?.type !== "finalcloud:event"
     ) {
       return;
     }

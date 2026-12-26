@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/homecore/homecore/core/internal/auth"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
 )
 
 func TestProxyTransportAllowsLongLLMResponsesAndReportsTimeout(t *testing.T) {

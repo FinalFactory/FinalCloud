@@ -12,10 +12,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/calendar/internal/ics"
-	"github.com/homecore/homecore/modules/calendar/internal/ui"
-	sdk "github.com/homecore/homecore/sdk/go"
-	"github.com/homecore/homecore/sdk/go/moduleui"
+	"github.com/finalfactory/finalcloud/modules/calendar/internal/ics"
+	"github.com/finalfactory/finalcloud/modules/calendar/internal/ui"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
+	"github.com/finalfactory/finalcloud/sdk/go/moduleui"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -223,7 +223,7 @@ func (s Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.URL.Path == "/export.ics" {
 		w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
-		w.Header().Set("Content-Disposition", `attachment; filename="homecore.ics"`)
+		w.Header().Set("Content-Disposition", `attachment; filename="finalcloud.ics"`)
 		if err = ics.Write(w, list); err != nil {
 			log.Print("calendar export interrupted")
 		}
@@ -377,7 +377,7 @@ func (s Server) search(w http.ResponseWriter, r *http.Request) {
 				fail(w, err)
 				return
 			}
-			item.DeepLink = "homecore://calendar/event/" + item.ItemID
+			item.DeepLink = "finalcloud://calendar/event/" + item.ItemID
 			out.Results = append(out.Results, item)
 		}
 		if err = rows.Err(); err != nil {

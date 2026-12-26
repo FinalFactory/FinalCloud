@@ -1,4 +1,4 @@
-/* Mail Hub — a module page framed edge to edge inside HomeCore's shell.
+/* Mail Hub — a module page framed edge to edge inside FinalCloud's shell.
    Core posts the active skin as CSS custom properties (see skin.js). The values
    below are the Forest Dusk defaults for every token Core derives but base.css
    does not define, so the page is complete before the first skin message. */

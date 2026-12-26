@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 // logFrame builds one multiplexed frame the way the Docker Engine sends it.
@@ -146,7 +146,7 @@ func TestModuleLogs(t *testing.T) {
 		t.Fatalf("tty logs: %q %v", got, err)
 	}
 
-	// A container that carries the module's name but not HomeCore's label is off limits.
+	// A container that carries the module's name but not FinalCloud's label is off limits.
 	container.Labels[labelManaged] = "false"
 	fd.containers["rogue"] = &fakeContainer{
 		ID: "rogue", Name: "/rogue", State: "running",

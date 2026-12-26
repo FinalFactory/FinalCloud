@@ -13,11 +13,11 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/core/internal/auth"
-	"github.com/homecore/homecore/core/internal/db"
-	"github.com/homecore/homecore/core/internal/modules"
-	"github.com/homecore/homecore/core/internal/vault"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	"github.com/finalfactory/finalcloud/core/internal/db"
+	"github.com/finalfactory/finalcloud/core/internal/modules"
+	"github.com/finalfactory/finalcloud/core/internal/vault"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -44,9 +44,9 @@ func TestForbiddenAndDowngrade(t *testing.T) {
 
 func assistantDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
-	dsn := os.Getenv("HOMECORE_TEST_DATABASE_URL")
+	dsn := os.Getenv("FINALCLOUD_TEST_DATABASE_URL")
 	if dsn == "" {
-		t.Skip("requires HOMECORE_TEST_DATABASE_URL")
+		t.Skip("requires FINALCLOUD_TEST_DATABASE_URL")
 	}
 	ctx := context.Background()
 	admin, err := pgxpool.New(ctx, dsn)

@@ -7,9 +7,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/homecore/homecore/modules/desk/internal/channel"
-	"github.com/homecore/homecore/modules/desk/internal/db"
-	"github.com/homecore/homecore/modules/desk/internal/teststore"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/teststore"
 )
 
 func (f *fixture) ai(w http.ResponseWriter, r *http.Request) {

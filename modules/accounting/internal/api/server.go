@@ -16,17 +16,17 @@ import (
 	"strings"
 	"time"
 
-	"github.com/homecore/homecore/modules/accounting"
-	"github.com/homecore/homecore/modules/accounting/internal/audit"
-	"github.com/homecore/homecore/modules/accounting/internal/db"
-	"github.com/homecore/homecore/modules/accounting/internal/einvoice"
-	"github.com/homecore/homecore/modules/accounting/internal/ingest"
-	"github.com/homecore/homecore/modules/accounting/internal/ledger"
-	"github.com/homecore/homecore/modules/accounting/internal/redactor"
-	"github.com/homecore/homecore/modules/accounting/internal/ui"
-	"github.com/homecore/homecore/modules/accounting/internal/z3"
-	sdk "github.com/homecore/homecore/sdk/go"
-	"github.com/homecore/homecore/sdk/go/moduleui"
+	"github.com/finalfactory/finalcloud/modules/accounting"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/audit"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/db"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/einvoice"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/ingest"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/ledger"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/redactor"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/ui"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/z3"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
+	"github.com/finalfactory/finalcloud/sdk/go/moduleui"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
@@ -327,7 +327,7 @@ func (s Server) export(w http.ResponseWriter, r *http.Request) {
 		fail(w, e)
 		return
 	}
-	w.Header().Set("X-HomeCore-Z3-SHA256", fmt.Sprintf("%x", h.Sum(nil)))
+	w.Header().Set("X-FinalCloud-Z3-SHA256", fmt.Sprintf("%x", h.Sum(nil)))
 	w.Header().Set("Content-Type", "application/zip")
 	w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=Z3-%d.zip", y))
 	http.ServeContent(w, r, "z3.zip", time.Time{}, f)

@@ -5,8 +5,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <application android:networkSecurityConfig="@xml/network_security_config" android:name=".HomeCore" android:label="HomeCore" android:dataExtractionRules="@xml/extraction_rules"
-        android:icon="@drawable/ic_homecore" android:allowBackup="false" android:fullBackupContent="false"
+    <application android:networkSecurityConfig="@xml/network_security_config" android:name=".FinalCloud" android:label="FinalCloud" android:dataExtractionRules="@xml/extraction_rules"
+        android:icon="@drawable/ic_finalcloud" android:allowBackup="false" android:fullBackupContent="false"
         android:usesCleartextTraffic="false" android:theme="@android:style/Theme.Material.NoActionBar">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
             android:windowSoftInputMode="adjustResize">
@@ -18,25 +18,25 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="homecore-pair" />
+                <data android:scheme="finalcloud-pair" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="homecore" android:host="mail" android:pathPrefix="/msg/" />
+                <data android:scheme="finalcloud" android:host="mail" android:pathPrefix="/msg/" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="homecore" android:host="approvals" />
+                <data android:scheme="finalcloud" android:host="approvals" />
             </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="homecore" android:host="calendar" android:pathPrefix="/event/" />
+                <data android:scheme="finalcloud" android:host="calendar" android:pathPrefix="/event/" />
             </intent-filter>
         </activity>
         <provider android:name="androidx.core.content.FileProvider"
@@ -51,10 +51,10 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-        <service android:name=".push.HomeCorePushService" android:exported="false"
+        <service android:name=".push.FinalCloudPushService" android:exported="false"
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="User-enabled persistent private HomeCore WebSocket for immediate LAN mail, login codes and approval alerts without cloud push" />
+                android:value="User-enabled persistent private FinalCloud WebSocket for immediate LAN mail, login codes and approval alerts without cloud push" />
         </service>
     </application>
 </manifest>

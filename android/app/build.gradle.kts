@@ -19,12 +19,12 @@ fun releaseCode(version: String): Int {
 }
 
 android {
-    namespace = "de.homecore.app"
+    namespace = "de.finalcloud.app"
     compileSdk = 35
     sourceSets["androidTest"].assets.srcDir("schemas")
 
     defaultConfig {
-        applicationId = "de.homecore.app"
+        applicationId = "de.finalcloud.app"
         minSdk = 26
         targetSdk = 35
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

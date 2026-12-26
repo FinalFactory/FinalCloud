@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HomeCore · Core AI Chat (Mobile 390×844) — Fable 5.2</title>
+<title>FinalCloud · Core AI Chat (Mobile 390×844) — Fable 5.2</title>
 <style>
 /* ==========================================================================
    1 · Tokens. Names and values follow web/src/styles.css + web/src/skin.ts.
@@ -501,7 +501,7 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
     </span>
   </div>
   <header>
-    <span class="brand"><svg><use href="#i-logo"/></svg>HomeCore</span>
+    <span class="brand"><svg><use href="#i-logo"/></svg>FinalCloud</span>
     <div class="tools">
       <button class="iconBtn aiToggle" data-chat-toggle aria-expanded="true" aria-controls="chatPanel" title="KI-Assistent"><svg><use href="#i-spark"/></svg><span class="badge" data-pending-badge>3</span><span class="sr">KI-Assistent ein-/ausblenden</span></button>
       <span class="avatar" title="Jonas Weber">JW</span>
@@ -899,7 +899,7 @@ Erinnerung: 3 Tage vorher.</textarea></label>
     });
     $('#schemeNote').hidden = hasLight;
     try { history.replaceState(null, '', '#skin=' + skinId + '&scheme=' + wanted); } catch (e) { /* file:// sandboxes */ }
-    document.dispatchEvent(new Event('homecore:skin'));
+    document.dispatchEvent(new Event('finalcloud:skin'));
   }
   $$('[data-skin-btn]').forEach((b) => b.addEventListener('click', () => { skinId = b.dataset.skinBtn; syncSkin(); }));
   $$('[data-scheme-btn]').forEach((b) => b.addEventListener('click', () => {
@@ -1142,7 +1142,7 @@ Erinnerung: 3 Tage vorher.</textarea></label>
     const areas = $$('textarea[data-field]', el);
     const fit = () => areas.forEach((t) => { t.style.height = 'auto'; t.style.height = Math.min(420, t.scrollHeight) + 'px'; });
     areas.forEach((t) => t.addEventListener('input', fit));
-    document.addEventListener('homecore:skin', fit);
+    document.addEventListener('finalcloud:skin', fit);
     fit();
     let debounce;
     inputs.forEach((i) => i.addEventListener('input', () => { markDirty(); clearTimeout(debounce); debounce = setTimeout(() => refresh(true), 220); }));

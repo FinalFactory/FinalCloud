@@ -1,6 +1,6 @@
 # Finance Hub
 
-Core supplies `DATABASE_URL`, `NATS_URL`, `CORE_URL` and `HOMECORE_MASTER_KEY`. The module listens on `:8085` and expects Core's Ed25519 header on every route except `GET /healthz`. Build from the repository root with `docker build -f modules/finance/Dockerfile .`. The Python worker lives in the image's isolated virtual environment.
+Core supplies `DATABASE_URL`, `NATS_URL`, `CORE_URL` and `FINALCLOUD_MASTER_KEY`. The module listens on `:8085` and expects Core's Ed25519 header on every route except `GET /healthz`. Build from the repository root with `docker build -f modules/finance/Dockerfile .`. The Python worker lives in the image's isolated virtual environment.
 
 ## Connections
 

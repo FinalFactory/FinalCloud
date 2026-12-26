@@ -5,7 +5,7 @@ import (
 	_ "embed"
 	"fmt"
 
-	"github.com/homecore/homecore/modules/mail/internal/crypto"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/crypto"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

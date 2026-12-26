@@ -7,7 +7,7 @@ import (
 	"log"
 	"time"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5"
 	"github.com/nats-io/nats.go"
 )

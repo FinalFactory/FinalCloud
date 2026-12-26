@@ -15,8 +15,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/homecore/homecore/modules/mail/internal/htmlsafe"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/htmlsafe"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 const (
@@ -220,7 +220,7 @@ func fetchRemoteImage(ctx context.Context, client *http.Client, rawURL string, t
 	if err != nil {
 		return "", 0, false
 	}
-	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; HomeCoreMail/1.0)")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (compatible; FinalCloudMail/1.0)")
 	req.Header.Set("Accept", "image/avif,image/webp,image/png,image/jpeg,image/gif,*/*;q=0.5")
 
 	resp, err := client.Do(req)

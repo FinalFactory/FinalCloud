@@ -15,10 +15,10 @@ import (
 	"github.com/emersion/go-imap/v2"
 	"github.com/emersion/go-imap/v2/imapclient"
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/mail/internal/crypto"
-	"github.com/homecore/homecore/modules/mail/internal/db"
-	"github.com/homecore/homecore/modules/mail/internal/testdb"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/crypto"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/db"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/testdb"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/nats-io/nats.go"
 )
 
@@ -193,7 +193,7 @@ func TestCredentialMigration(t *testing.T) {
 }
 
 func TestJetStreamOutboxAndEnrichment(t *testing.T) {
-	url := os.Getenv("HOMECORE_TEST_NATS_URL")
+	url := os.Getenv("FINALCLOUD_TEST_NATS_URL")
 	if url == "" {
 		t.Skip("requires isolated empty JetStream server")
 	}

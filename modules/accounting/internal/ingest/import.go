@@ -10,11 +10,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/accounting/internal/db"
-	"github.com/homecore/homecore/modules/accounting/internal/einvoice"
-	"github.com/homecore/homecore/modules/accounting/internal/ledger"
-	"github.com/homecore/homecore/modules/accounting/internal/tax"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/db"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/einvoice"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/ledger"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/tax"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5"
 	"github.com/shopspring/decimal"
 )

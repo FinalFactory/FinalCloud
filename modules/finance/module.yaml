@@ -1,11 +1,11 @@
 id: core.finance
 name: Finance Hub
-version: 0.3.0
+version: 0.4.0
 description: Unified personal & business bank sync (Sparkasse FinTS, PayPal, MoR/CSV), analytics, and local LLM auto-tagging.
 
 runtime:
   type: container
-  image: ghcr.io/finalfactory/homecore-finance:latest
+  image: ghcr.io/finalfactory/finalcloud-finance:latest
   endpoint: http://finance:8085
   port: 8085
   health_path: /healthz
@@ -14,7 +14,7 @@ runtime:
     gpu: false
 
 dependencies:
-  core_version: ">=0.3.0 <0.4.0"
+  core_version: ">=0.4.0 <0.5.0"
   database: true
   blob_store: true
 

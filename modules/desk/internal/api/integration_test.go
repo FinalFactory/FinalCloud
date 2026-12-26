@@ -18,14 +18,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/desk/internal/channel"
-	"github.com/homecore/homecore/modules/desk/internal/channel/discord"
-	"github.com/homecore/homecore/modules/desk/internal/channel/email"
-	"github.com/homecore/homecore/modules/desk/internal/config"
-	"github.com/homecore/homecore/modules/desk/internal/db"
-	"github.com/homecore/homecore/modules/desk/internal/teststore"
-	sdk "github.com/homecore/homecore/sdk/go"
-	"github.com/homecore/homecore/sdk/go/moduletest"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel/discord"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/channel/email"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/config"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/teststore"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
+	"github.com/finalfactory/finalcloud/sdk/go/moduletest"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -270,10 +270,10 @@ func exercise(t *testing.T, store db.Store) {
 	}
 	f.receive("m1")
 	f.receive("m1")
-	if len(f.pushes) != 1 || f.pushes[0].Priority != "high" || !strings.HasPrefix(f.pushes[0].DeepLink, "homecore://desk/conv/") {
+	if len(f.pushes) != 1 || f.pushes[0].Priority != "high" || !strings.HasPrefix(f.pushes[0].DeepLink, "finalcloud://desk/conv/") {
 		t.Fatal(f.pushes)
 	}
-	id := strings.TrimPrefix(f.pushes[0].DeepLink, "homecore://desk/conv/")
+	id := strings.TrimPrefix(f.pushes[0].DeepLink, "finalcloud://desk/conv/")
 	path := "/conversations/" + id
 	var detail struct {
 		Messages []db.Message
@@ -356,7 +356,7 @@ func exercise(t *testing.T, store db.Store) {
 	}
 	for _, category := range []string{"spam", "newsletter", "deleted"} {
 		f.receive(category)
-		last := strings.TrimPrefix(f.pushes[len(f.pushes)-1].DeepLink, "homecore://desk/conv/")
+		last := strings.TrimPrefix(f.pushes[len(f.pushes)-1].DeepLink, "finalcloud://desk/conv/")
 		topic := sdk.SubjectMailEnriched
 		if category == "deleted" {
 			topic = sdk.SubjectMailUpdated

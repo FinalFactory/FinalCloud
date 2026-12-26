@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/homecore/homecore/modules/accounting"
-	"github.com/homecore/homecore/modules/accounting/internal/db"
-	"github.com/homecore/homecore/modules/accounting/internal/ledger"
-	"github.com/homecore/homecore/modules/accounting/internal/tax"
-	"github.com/homecore/homecore/modules/accounting/internal/vault"
+	"github.com/finalfactory/finalcloud/modules/accounting"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/db"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/ledger"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/tax"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/vault"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -85,7 +85,7 @@ func Export(ctx context.Context, q db.Query, v vault.Vault, year int, procedure 
 		return e
 	}
 	var index bytes.Buffer
-	index.WriteString(`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE DataSet SYSTEM "gdpdu-01-08-2002.dtd"><DataSet><Version>1.1</Version><Media><Name>HomeCore</Name>`)
+	index.WriteString(`<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE DataSet SYSTEM "gdpdu-01-08-2002.dtd"><DataSet><Version>1.1</Version><Media><Name>FinalCloud</Name>`)
 	for _, table := range tables {
 		rows, e := q.Query(ctx, table.query, pgx.QueryResultFormats{pgx.TextFormatCode}, year)
 		if e != nil {
@@ -117,7 +117,7 @@ func Export(ctx context.Context, q db.Query, v vault.Vault, year int, procedure 
 	if e = rows.Err(); e != nil {
 		return e
 	}
-	for n, b := range map[string][]byte{"index.xml": index.Bytes(), "gdpdu-01-08-2002.dtd": dtd, "README.txt": []byte(fmt.Sprintf("HomeCore Z3 %d · UTF-8 · Semikolon · EUR mit Dezimalkomma · YYYYMMDD\r\n%s", year, accounting.Disclaimer)), "Verfahrensdokumentation.md": []byte(procedure)} {
+	for n, b := range map[string][]byte{"index.xml": index.Bytes(), "gdpdu-01-08-2002.dtd": dtd, "README.txt": []byte(fmt.Sprintf("FinalCloud Z3 %d · UTF-8 · Semikolon · EUR mit Dezimalkomma · YYYYMMDD\r\n%s", year, accounting.Disclaimer)), "Verfahrensdokumentation.md": []byte(procedure)} {
 		if e = add(n, b); e != nil {
 			return e
 		}

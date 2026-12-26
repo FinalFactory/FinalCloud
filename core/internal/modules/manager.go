@@ -18,8 +18,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/homecore/homecore/core/internal/version"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/version"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )

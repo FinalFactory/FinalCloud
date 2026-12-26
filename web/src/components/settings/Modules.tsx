@@ -964,7 +964,7 @@ function RemoveSheet({ m, close, refresh }: { m: ModuleRecord; close: () => void
   return (
     <Sheet title={'Remove ' + m.name + '?'} subtitle={m.id} close={close}>
       <p>
-        Core stops and removes this module’s container. Its pages, widget and settings disappear from HomeCore until
+        Core stops and removes this module’s container. Its pages, widget and settings disappear from FinalCloud until
         you install it again.
       </p>
       <label className="check">

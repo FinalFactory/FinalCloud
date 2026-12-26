@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"net/http"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func tools() []sdk.AssistantTool {

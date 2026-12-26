@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/homecore/homecore/modules/tailscale/internal/tsbridge"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/tailscale/internal/tsbridge"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func main() {
@@ -18,7 +18,7 @@ func main() {
 	defer stop()
 	target := os.Getenv("CORE_URL")
 	if target == "" {
-		target = os.Getenv("HOMECORE_CORE_URL")
+		target = os.Getenv("FINALCLOUD_CORE_URL")
 	}
 	if target == "" {
 		target = "http://core:8080"

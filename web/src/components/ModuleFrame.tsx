@@ -17,9 +17,9 @@ interface Props {
 /**
  * A module's own UI, mounted edge to edge inside Core's shell.
  *
- * Skin bridge: the frame receives `{ type: 'homecore:skin', scheme, vars }` on
+ * Skin bridge: the frame receives `{ type: 'finalcloud:skin', scheme, vars }` on
  * load, whenever the active skin or scheme changes, and whenever it asks with
- * `{ type: 'homecore:request-skin' }`. `vars` maps CSS custom property names
+ * `{ type: 'finalcloud:request-skin' }`. `vars` maps CSS custom property names
  * to resolved values, so a module can style itself with Core's tokens.
  */
 export function ModuleFrame({ src, title, healthy = true, retry, manage }: Props) {
@@ -36,16 +36,16 @@ export function ModuleFrame({ src, title, healthy = true, retry, manage }: Props
     const onMessage = (event: MessageEvent) => {
       // Only the framed module, and only while it is still on Core's origin.
       if (event.source !== frame.current?.contentWindow || event.origin !== window.location.origin) return;
-      if (event.data?.type === 'homecore:request-skin') sendSkin();
+      if (event.data?.type === 'finalcloud:request-skin') sendSkin();
     };
     const onWsEvent = (event: Event) => {
       const name = (event as CustomEvent<string>).detail;
       if (typeof name === 'string') {
-        frame.current?.contentWindow?.postMessage({ type: 'homecore:event', event: name }, window.location.origin);
+        frame.current?.contentWindow?.postMessage({ type: 'finalcloud:event', event: name }, window.location.origin);
       }
     };
     window.addEventListener('message', onMessage);
-    window.addEventListener('homecore:ws-event', onWsEvent);
+    window.addEventListener('finalcloud:ws-event', onWsEvent);
     // applySkin writes the tokens and layout attributes onto <html>.
     let scheduled = 0;
     const observer = new MutationObserver(() => {
@@ -55,7 +55,7 @@ export function ModuleFrame({ src, title, healthy = true, retry, manage }: Props
     observer.observe(document.documentElement, { attributes: true });
     return () => {
       window.removeEventListener('message', onMessage);
-      window.removeEventListener('homecore:ws-event', onWsEvent);
+      window.removeEventListener('finalcloud:ws-event', onWsEvent);
       observer.disconnect();
       cancelAnimationFrame(scheduled);
     };

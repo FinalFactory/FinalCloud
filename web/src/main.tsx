@@ -12,7 +12,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }> {
   render() {
     return this.state.failed ? (
       <main className="pad" role="alert">
-        <h1>HomeCore couldn’t display this page.</h1>
+        <h1>FinalCloud couldn’t display this page.</h1>
         <button onClick={() => location.reload()}>Reload</button>
         <a href="/">Return home</a>
       </main>

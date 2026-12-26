@@ -8,7 +8,7 @@ import (
 func TestUnsignedRequest(t *testing.T) {
 	s := service{}
 	r := httptest.NewRequest("GET", "/status", nil)
-	r.Header.Set("X-HomeCore-User-Role", "admin")
+	r.Header.Set("X-FinalCloud-User-Role", "admin")
 	w := httptest.NewRecorder()
 	s.routes(nil).ServeHTTP(w, r)
 	if w.Code != 401 {

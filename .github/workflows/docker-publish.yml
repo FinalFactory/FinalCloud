@@ -207,7 +207,7 @@ jobs:
                   "dockerfile": TARGETS[name]["dockerfile"],
                   "version": ver,
               })
-              summary_lines.append(f"- `ghcr.io/{owner}/homecore-{name}:v{ver}`")
+              summary_lines.append(f"- `ghcr.io/{owner}/finalcloud-{name}:v{ver}`")
 
           ver_part = scoped_ver if scoped_target else ref_name
           prerelease = "true" if ("-" in ver_part) else "false"
@@ -251,7 +251,7 @@ jobs:
           owner="$(printf '%s' "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
           ver="${{ matrix.version }}"
           tag="v${ver}"
-          image="ghcr.io/${owner}/homecore-${{ matrix.name }}"
+          image="ghcr.io/${owner}/finalcloud-${{ matrix.name }}"
 
           tags=("--tag" "${image}:${tag}")
           # Tag :rc for prereleases, and move :latest only for clean semver releases
@@ -266,11 +266,11 @@ jobs:
           if [[ -f "$manifest_file" ]]; then
             core_req="$(sed -nE 's/^[[:space:]]*core_version:[[:space:]]*"?([^"#]+)"?.*/\1/p' "$manifest_file" | head -n1 | xargs)"
             if [[ -n "$core_req" ]]; then
-              extra_labels+=("--label" "homecore.core_version=${core_req}")
+              extra_labels+=("--label" "finalcloud.core_version=${core_req}")
             fi
           fi
 
-          docker buildx create --use --name homecore-builder 2>/dev/null || docker buildx use homecore-builder
+          docker buildx create --use --name finalcloud-builder 2>/dev/null || docker buildx use finalcloud-builder
           docker buildx build \
             --platform linux/amd64 \
             --file "${{ matrix.dockerfile }}" \
@@ -312,12 +312,12 @@ jobs:
         run: |
           set -euo pipefail
           tag="${GITHUB_REF_NAME}"
-          flags=(--title "HomeCore ${tag}" --notes-file release-notes.md --generate-notes)
+          flags=(--title "FinalCloud ${tag}" --notes-file release-notes.md --generate-notes)
           if [[ "${IS_PRERELEASE}" == "true" ]]; then
             flags+=(--prerelease)
           fi
           if gh release view "${tag}" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
-            gh release edit "${tag}" --repo "${GITHUB_REPOSITORY}" --title "HomeCore ${tag}" --notes-file release-notes.md
+            gh release edit "${tag}" --repo "${GITHUB_REPOSITORY}" --title "FinalCloud ${tag}" --notes-file release-notes.md
           else
             gh release create "${tag}" --repo "${GITHUB_REPOSITORY}" "${flags[@]}"
           fi

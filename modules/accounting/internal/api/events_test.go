@@ -11,10 +11,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/accounting/internal/audit"
-	"github.com/homecore/homecore/modules/accounting/internal/einvoice"
-	"github.com/homecore/homecore/modules/accounting/internal/tax"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/audit"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/einvoice"
+	"github.com/finalfactory/finalcloud/modules/accounting/internal/tax"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/nats-io/nats.go"
 )
 

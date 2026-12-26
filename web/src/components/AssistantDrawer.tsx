@@ -82,7 +82,7 @@ export function AssistantDrawer({ admin, settings }: { admin: boolean; settings:
     const prompt = (e: MessageEvent) => {
       if (
         e.origin !== location.origin ||
-        e.data?.type !== 'homecore:open-assistant' ||
+        e.data?.type !== 'finalcloud:open-assistant' ||
         typeof e.data.prompt !== 'string' ||
         !Array.from(document.querySelectorAll('iframe[src^="/m/"]')).some(
           (f) => (f as HTMLIFrameElement).contentWindow === e.source,
@@ -95,13 +95,13 @@ export function AssistantDrawer({ admin, settings }: { admin: boolean; settings:
       requestAnimationFrame(() => input.current?.focus());
     };
     window.addEventListener('message', prompt);
-    window.addEventListener('homecore:ws-event', event);
-    window.addEventListener('homecore:assistant-settings', refresh);
+    window.addEventListener('finalcloud:ws-event', event);
+    window.addEventListener('finalcloud:assistant-settings', refresh);
     window.addEventListener('focus', refresh);
     return () => {
       window.removeEventListener('message', prompt);
-      window.removeEventListener('homecore:ws-event', event);
-      window.removeEventListener('homecore:assistant-settings', refresh);
+      window.removeEventListener('finalcloud:ws-event', event);
+      window.removeEventListener('finalcloud:assistant-settings', refresh);
       window.removeEventListener('focus', refresh);
     };
   }, [refresh]);

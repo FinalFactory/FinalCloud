@@ -9,8 +9,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/homecore/homecore/modules/calendar/internal/api"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/calendar/internal/api"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/nats-io/nats.go"
 )
@@ -31,7 +31,7 @@ func main() {
 	if addr == "" {
 		addr = nats.DefaultURL
 	}
-	nc, err := nats.Connect(addr, nats.Name("homecore-calendar"), nats.RetryOnFailedConnect(true), nats.MaxReconnects(-1))
+	nc, err := nats.Connect(addr, nats.Name("finalcloud-calendar"), nats.RetryOnFailedConnect(true), nats.MaxReconnects(-1))
 	if err != nil {
 		log.Fatal(err)
 	}

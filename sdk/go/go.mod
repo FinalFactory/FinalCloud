@@ -1,4 +1,4 @@
-module github.com/homecore/homecore/sdk/go
+module github.com/finalfactory/finalcloud/sdk/go
 
 go 1.24
 

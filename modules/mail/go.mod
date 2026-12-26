@@ -1,4 +1,4 @@
-module github.com/homecore/homecore/modules/mail
+module github.com/finalfactory/finalcloud/modules/mail
 
 go 1.26.0
 
@@ -6,7 +6,7 @@ require (
 	github.com/emersion/go-imap/v2 v2.0.0-beta.4
 	github.com/emersion/go-message v0.18.2
 	github.com/google/uuid v1.6.0
-	github.com/homecore/homecore/sdk/go v0.0.0
+	github.com/finalfactory/finalcloud/sdk/go v0.0.0
 	github.com/jackc/pgx/v5 v5.7.2
 	github.com/microcosm-cc/bluemonday v1.0.27
 	github.com/nats-io/nats.go v1.39.1
@@ -33,4 +33,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 )
 
-replace github.com/homecore/homecore/sdk/go => ../../sdk/go
+replace github.com/finalfactory/finalcloud/sdk/go => ../../sdk/go

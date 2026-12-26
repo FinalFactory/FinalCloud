@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://homecore.local/schemas/module.schema.json",
-  "title": "HomeCore Module Manifest",
+  "$id": "https://finalcloud.local/schemas/module.schema.json",
+  "title": "FinalCloud Module Manifest",
   "type": "object",
   "required": ["id", "name", "version", "runtime", "permissions"],
   "properties": {
@@ -61,7 +61,7 @@
       "properties": {
         "core_version": {
           "type": "string",
-          "description": "Required HomeCore Core semver range, e.g. '>=0.2.0 <0.3.0'"
+          "description": "Required FinalCloud Core semver range, e.g. '>=0.2.0 <0.3.0'"
         },
         "modules": {
           "type": "array",

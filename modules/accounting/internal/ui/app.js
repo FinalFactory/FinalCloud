@@ -348,7 +348,7 @@ document.addEventListener("click", (event) => {
         case "chat":
           return window.parent.postMessage(
             {
-              type: "homecore:open-assistant",
+              type: "finalcloud:open-assistant",
               prompt:
                 "Mach ein Audit für meine Buchführung (" +
                 $("[name=period]").value +

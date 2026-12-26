@@ -7,8 +7,8 @@ import (
 	"strings"
 
 	"github.com/go-webauthn/webauthn/webauthn"
-	"github.com/homecore/homecore/core/internal/auth"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func (s *Server) webAuthn(r *http.Request) (*webauthn.WebAuthn, error) {

@@ -184,7 +184,7 @@ func NewWebAuthnForRequest(r *http.Request, isHTTPS bool, allowedOrigins []strin
 
 	return webauthn.New(&webauthn.Config{
 		RPID:                              rpID,
-		RPDisplayName:                     "HomeCore",
+		RPDisplayName:                     "FinalCloud",
 		RPOrigins:                         origins,
 		RPTopOriginVerificationMode:       protocol.TopOriginAutoVerificationMode,
 		ExtensionsUnsolicitedOutputPolicy: protocol.UnsolicitedOutputPolicyIgnore,

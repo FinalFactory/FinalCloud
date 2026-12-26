@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/homecore/homecore/modules/finance/internal/fints"
-	"github.com/homecore/homecore/modules/finance/internal/ui"
-	sdk "github.com/homecore/homecore/sdk/go"
-	"github.com/homecore/homecore/sdk/go/moduleui"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/fints"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/ui"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
+	"github.com/finalfactory/finalcloud/sdk/go/moduleui"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )

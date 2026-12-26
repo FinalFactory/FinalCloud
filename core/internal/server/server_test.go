@@ -12,12 +12,12 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/gorilla/websocket"
-	"github.com/homecore/homecore/core/internal/bus"
-	"github.com/homecore/homecore/core/internal/config"
-	"github.com/homecore/homecore/core/internal/db"
-	"github.com/homecore/homecore/core/internal/modules"
-	"github.com/homecore/homecore/core/internal/skins"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/bus"
+	"github.com/finalfactory/finalcloud/core/internal/config"
+	"github.com/finalfactory/finalcloud/core/internal/db"
+	"github.com/finalfactory/finalcloud/core/internal/modules"
+	"github.com/finalfactory/finalcloud/core/internal/skins"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func TestApprovalSource(t *testing.T) {
@@ -27,11 +27,11 @@ func TestApprovalSource(t *testing.T) {
 	}
 }
 
-// Run against a disposable Postgres database with HOMECORE_TEST_DATABASE_URL.
+// Run against a disposable Postgres database with FINALCLOUD_TEST_DATABASE_URL.
 func TestSkinAPIAndApprovals(t *testing.T) {
-	url := os.Getenv("HOMECORE_TEST_DATABASE_URL")
+	url := os.Getenv("FINALCLOUD_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("requires HOMECORE_TEST_DATABASE_URL")
+		t.Skip("requires FINALCLOUD_TEST_DATABASE_URL")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	pool, err := db.Connect(ctx, url)

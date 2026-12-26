@@ -1,6 +1,6 @@
 # Universal Core-Only Bootstrap Stack (Unraid / Proxmox LXC / Bare-Metal Linux)
 #
-# Starts ONLY PostgreSQL 17 + HomeCore Core.
+# Starts ONLY PostgreSQL 17 + FinalCloud Core.
 # Core mounts /var/run/docker.sock (dropping to non-root UID 10001 automatically)
 # so you can install, start, stop, update, and remove all modules (Mail, Calendar,
 # Local LLM Sorter, Tailscale, or custom modules) directly from the Web UI Store
@@ -14,27 +14,27 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: homecore
+      POSTGRES_USER: finalcloud
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
-      POSTGRES_DB: homecore
+      POSTGRES_DB: finalcloud
     volumes:
       - pg_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U homecore"]
+      test: ["CMD-SHELL", "pg_isready -U finalcloud"]
       interval: 5s
       timeout: 3s
       retries: 10
     networks:
-      - homecore-net
+      - finalcloud-net
 
   core:
-    image: ${HOMECORE_REGISTRY:-ghcr.io/finalfactory}/homecore-core:${HOMECORE_TAG:-v0.2.1}
+    image: ${FINALCLOUD_REGISTRY:-ghcr.io/finalfactory}/finalcloud-core:${FINALCLOUD_TAG:-v0.2.1}
     restart: unless-stopped
     depends_on:
       postgres:
         condition: service_healthy
     ports:
-      - "${HOMECORE_PORT:-8080}:8080"
+      - "${FINALCLOUD_PORT:-8080}:8080"
     labels:
       net.unraid.docker.webui: "http://[IP]:[PORT:8080]"
       net.unraid.docker.managed: "composeman"
@@ -45,16 +45,16 @@ services:
       retries: 10
       start_period: 15s
     environment:
-      DATABASE_URL: postgres://homecore:${POSTGRES_PASSWORD:?}@postgres:5432/homecore?sslmode=disable
-      HOMECORE_MASTER_KEY: ${HOMECORE_MASTER_KEY:?}
-      HOMECORE_INTERNAL_SECRET: ${HOMECORE_INTERNAL_SECRET:?}
-      HOMECORE_ALLOWED_ORIGINS: ${HOMECORE_ALLOWED_ORIGINS:-}
-      HOMECORE_TRUSTED_PROXIES: ${HOMECORE_TRUSTED_PROXIES:-}
-      HOMECORE_DOCKER_SOCK: ${HOMECORE_DOCKER_SOCK:-/var/run/docker.sock}
-      HOMECORE_DOCKER_NETWORK: ${HOMECORE_DOCKER_NETWORK:-}
-      HOMECORE_DATA_HOST_DIR: ${HOMECORE_DATA_HOST_DIR:-}
-      HOMECORE_MODULE_REGISTRY: ${HOMECORE_MODULE_REGISTRY:-}
-      HOMECORE_MODULE_TAG: ${HOMECORE_MODULE_TAG:-}
+      DATABASE_URL: postgres://finalcloud:${POSTGRES_PASSWORD:?}@postgres:5432/finalcloud?sslmode=disable
+      FINALCLOUD_MASTER_KEY: ${FINALCLOUD_MASTER_KEY:?}
+      FINALCLOUD_INTERNAL_SECRET: ${FINALCLOUD_INTERNAL_SECRET:?}
+      FINALCLOUD_ALLOWED_ORIGINS: ${FINALCLOUD_ALLOWED_ORIGINS:-}
+      FINALCLOUD_TRUSTED_PROXIES: ${FINALCLOUD_TRUSTED_PROXIES:-}
+      FINALCLOUD_DOCKER_SOCK: ${FINALCLOUD_DOCKER_SOCK:-/var/run/docker.sock}
+      FINALCLOUD_DOCKER_NETWORK: ${FINALCLOUD_DOCKER_NETWORK:-}
+      FINALCLOUD_DATA_HOST_DIR: ${FINALCLOUD_DATA_HOST_DIR:-}
+      FINALCLOUD_MODULE_REGISTRY: ${FINALCLOUD_MODULE_REGISTRY:-}
+      FINALCLOUD_MODULE_TAG: ${FINALCLOUD_MODULE_TAG:-}
       OLLAMA_URL: ${OLLAMA_URL:-http://host.docker.internal:11434}
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:7b}
       TAILSCALE_AUTH_KEY: ${TAILSCALE_AUTH_KEY:-}
@@ -62,7 +62,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - nats_data:/data/nats
     networks:
-      homecore-net:
+      finalcloud-net:
         aliases:
           - core
 
@@ -71,5 +71,5 @@ volumes:
   nats_data:
 
 networks:
-  homecore-net:
+  finalcloud-net:
     driver: bridge

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	sdk "github.com/homecore/homecore/sdk/go"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 const appointment = `{"category":"appointment","labels":["meeting"],"summary":"Dentist","possible_prompt_injection":false,"extracted":{"carrier":null,"tracking_number":null,"invoice_amount":null,"appointment":{"title":"Dentist","start_iso":"2027-01-05T13:00:00+01:00","end_iso":"2027-01-05T14:00:00+01:00","location":"Bonn"}}}`

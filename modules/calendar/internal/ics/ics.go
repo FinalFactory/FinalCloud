@@ -44,7 +44,7 @@ func line(b *strings.Builder, key, value string) {
 
 func Write(w io.Writer, events []Event) error {
 	const format = "20060102T150405Z"
-	if _, err := io.WriteString(w, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//HomeCore//Calendar//EN\r\n"); err != nil {
+	if _, err := io.WriteString(w, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//FinalCloud//Calendar//EN\r\n"); err != nil {
 		return err
 	}
 	for _, e := range events {
@@ -52,7 +52,7 @@ func Write(w io.Writer, events []Event) error {
 		line(&b, "BEGIN", "VEVENT")
 		uid := e.UID
 		if uid == "" {
-			uid = e.ID + "@homecore"
+			uid = e.ID + "@finalcloud"
 		}
 		line(&b, "UID", uid)
 		line(&b, "DTSTAMP", e.Updated.UTC().Format(format))

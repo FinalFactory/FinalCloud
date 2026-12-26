@@ -7,15 +7,15 @@ import (
 	"runtime"
 	"time"
 
-	"github.com/homecore/homecore/core/internal/auth"
-	"github.com/homecore/homecore/core/internal/modules"
-	"github.com/homecore/homecore/core/internal/version"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/core/internal/auth"
+	"github.com/finalfactory/finalcloud/core/internal/modules"
+	"github.com/finalfactory/finalcloud/core/internal/version"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 // pairURI is the link a companion app opens or scans to pair with this Core.
 func pairURI(host, code string) string {
-	return (&url.URL{Scheme: "homecore-pair", Host: host, RawQuery: url.Values{"code": {code}}.Encode()}).String()
+	return (&url.URL{Scheme: "finalcloud-pair", Host: host, RawQuery: url.Values{"code": {code}}.Encode()}).String()
 }
 
 // buildInfo adds the fields that identify this Core build and how long it has run.

@@ -10,8 +10,8 @@ import (
 	"net/http"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/calendar/internal/ics"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/calendar/internal/ics"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -69,7 +69,7 @@ func (s Server) importICS(w http.ResponseWriter, r *http.Request) {
 					if err != nil {
 						return err
 					}
-					e.UID = fmt.Sprintf("%x@homecore", sha256.Sum256(data))
+					e.UID = fmt.Sprintf("%x@finalcloud", sha256.Sum256(data))
 				}
 				e.ID, e.CalendarID = uuid.NewString(), id
 				batch.Queue(insertSQL+" ON CONFLICT DO NOTHING", eventArgs(&e)...)

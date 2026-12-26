@@ -5,8 +5,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/homecore/homecore/modules/mail/internal/testdb"
-	sdk "github.com/homecore/homecore/sdk/go"
+	"github.com/finalfactory/finalcloud/modules/mail/internal/testdb"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
 func TestServiceRoutes(t *testing.T) {

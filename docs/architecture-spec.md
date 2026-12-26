@@ -1,7 +1,7 @@
-# HomeCore — Architecture & Module Contract Specification (V1)
+# FinalCloud — Architecture & Module Contract Specification (V1)
 
 > [!NOTE]
-> **Working Title:** `HomeCore` (placeholder—rename anytime before repo initialization).
+> **Working Title:** `FinalCloud` (placeholder—rename anytime before repo initialization).
 > **Design Goal:** A fast, slim, modular "Home Assistant for your digital life"—replacing sluggish monoliths like Nextcloud with a single-deployment Core and isolated, manifest-governed modules.
 
 ---
@@ -117,7 +117,7 @@ name: Local & Cloud LLM Sorter
 version: 0.1.0
 runtime:
   type: container # container | external
-  image: ghcr.io/homecore/mod-llm-sorter:0.1.0
+  image: ghcr.io/finalcloud/mod-llm-sorter:0.1.0
   port: 8080
   health_path: /healthz
   resources:
@@ -159,7 +159,7 @@ ui:
 ### How Core Enforces Permissions
 1. **Install / Update Approval UI:** Before starting or upgrading a module, Core displays a clear permission diff (new scopes, network egress, dependencies) for user approval. If an update requests *new* permissions, Core pauses auto-update until approved.
 2. **Scoped Capability Tokens:** Core mints a short-lived signed JWT (or opaque token verified by Core) bound to that module's approved `permissions`. Every Core API request and NATS subject ACL is checked against that token.
-3. **Network Isolation:** Sibling module containers attach to an internal `homecore-net` Docker network. Modules that do **not** declare `network.egress` are placed on an `--internal` (no internet) Docker network—so a pure local module literally cannot phone home.
+3. **Network Isolation:** Sibling module containers attach to an internal `finalcloud-net` Docker network. Modules that do **not** declare `network.egress` are placed on an `--internal` (no internet) Docker network—so a pure local module literally cannot phone home.
 4. **Zero-Downtime Updates:** Pull new OCI image → start container → wait for `/healthz` → swap Core's internal reverse proxy route → stop old container. Core never goes down.
 
 ### 4.1 Declarative Skin System (`skin.yaml` — Layout + Semantic Roles, Future-Proof)
@@ -183,8 +183,8 @@ The Store also distributes **Skins** alongside Modules, governed by `sdk/manifes
 
 ### 5.1 Core (`core/`)
 * **Auth & Household Users:** 1–5 trusted users. Built-in Argon2id password + Passkey/TOTP 2FA, session cookies for Web, revocable bearer tokens for Android.
-* **Encrypted Secrets Vault:** AES-256-GCM using a master key mounted via env/file (`HOMECORE_MASTER_KEY`). Account passwords and API keys are never stored in plaintext.
-* **Unified Push & Notification Router:** Any module with `notifications:send` publishes to `notify.push` on NATS. Core routes it over the active WebSocket to the user's Android device (with deep-link URI like `homecore://mail/msg/48192` or `homecore://approvals/99` so tapping opens the exact screen).
+* **Encrypted Secrets Vault:** AES-256-GCM using a master key mounted via env/file (`FINALCLOUD_MASTER_KEY`). Account passwords and API keys are never stored in plaintext.
+* **Unified Push & Notification Router:** Any module with `notifications:send` publishes to `notify.push` on NATS. Core routes it over the active WebSocket to the user's Android device (with deep-link URI like `finalcloud://mail/msg/48192` or `finalcloud://approvals/99` so tapping opens the exact screen).
 * **Global Search Endpoint (`GET /api/search?q=Holz`):** Queries each module's registered Postgres search index (using `pg_trgm` substring + `tsvector` ranking) and returns grouped instant results across Mail, and later Calendar/Cloud/Hausbuch.
 
 ### 5.2 Mail Module (`modules/mail/`)
@@ -251,7 +251,7 @@ sequenceDiagram
 
 ### 5.4 Optional Tailscale Module (`modules/tailscale/`)
 * Uses Go's native **`tsnet`** library—embeds a Tailscale node directly without requiring host network privileges.
-* Non-technical users enter a Tailscale auth key in Settings → instantly get private `https://homecore.<tailnet>.ts.net` access on Desktop, Notebook, and Android with zero port forwarding or DNS configuration.
+* Non-technical users enter a Tailscale auth key in Settings → instantly get private `https://finalcloud.<tailnet>.ts.net` access on Desktop, Notebook, and Android with zero port forwarding or DNS configuration.
 
 ---
 
@@ -272,7 +272,7 @@ sequenceDiagram
 ## 7. Monorepo Layout
 
 ```text
-homecore/
+finalcloud/
 ├── core/                       # Go: Gateway, Auth, Vault, Embedded NATS, Docker Sibling Mgr, Global Search
 ├── sdk/
 │   ├── go/                     # Shared Go SDK for writing modules (manifest, NATS client, auth middleware)

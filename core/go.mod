@@ -1,4 +1,4 @@
-module github.com/homecore/homecore/core
+module github.com/finalfactory/finalcloud/core
 
 go 1.26.0
 
@@ -6,7 +6,7 @@ require (
 	github.com/go-webauthn/webauthn v0.18.2
 	github.com/google/uuid v1.6.0
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
-	github.com/homecore/homecore/sdk/go v0.0.0
+	github.com/finalfactory/finalcloud/sdk/go v0.0.0
 	github.com/jackc/pgx/v5 v5.7.2
 	github.com/nats-io/nats-server/v2 v2.10.25
 	github.com/nats-io/nats.go v1.39.1
@@ -40,4 +40,4 @@ require (
 	golang.org/x/time v0.16.0 // indirect
 )
 
-replace github.com/homecore/homecore/sdk/go => ../sdk/go
+replace github.com/finalfactory/finalcloud/sdk/go => ../sdk/go

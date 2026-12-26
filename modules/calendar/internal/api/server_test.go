@@ -10,9 +10,9 @@ import (
 	"testing"
 
 	"github.com/google/uuid"
-	"github.com/homecore/homecore/modules/calendar/internal/ics"
-	sdk "github.com/homecore/homecore/sdk/go"
-	"github.com/homecore/homecore/sdk/go/moduletest"
+	"github.com/finalfactory/finalcloud/modules/calendar/internal/ics"
+	sdk "github.com/finalfactory/finalcloud/sdk/go"
+	"github.com/finalfactory/finalcloud/sdk/go/moduletest"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -61,9 +61,9 @@ func TestApprovalSource(t *testing.T) {
 const sample = `{"title":"Visit","location":"Bonn","description":"Orthodontist","start_iso":"2026-12-01T10:00:00Z","end_iso":"2026-12-01T11:00:00Z"}`
 
 func TestPostgres(t *testing.T) {
-	url := os.Getenv("HOMECORE_TEST_DATABASE_URL")
+	url := os.Getenv("FINALCLOUD_TEST_DATABASE_URL")
 	if url == "" {
-		t.Skip("set HOMECORE_TEST_DATABASE_URL to use a test PostgreSQL server")
+		t.Skip("set FINALCLOUD_TEST_DATABASE_URL to use a test PostgreSQL server")
 	}
 	ctx := context.Background()
 	cfg, err := pgxpool.ParseConfig(url)
@@ -128,7 +128,7 @@ func TestPostgres(t *testing.T) {
 		}
 	}
 	exported := request(t, h, "GET", "/export.ics", "", 200)
-	if !strings.Contains(exported, "UID:"+e.ID+"@homecore") {
+	if !strings.Contains(exported, "UID:"+e.ID+"@finalcloud") {
 		t.Error("missing ICS")
 	}
 	t.Run("ImportAndManage", func(t *testing.T) {

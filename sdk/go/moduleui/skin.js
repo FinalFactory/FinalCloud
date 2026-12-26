@@ -4,7 +4,7 @@ window.addEventListener("message", (event) => {
   if (
     event.source !== window.parent ||
     event.origin !== window.location.origin ||
-    event.data?.type !== "homecore:skin"
+    event.data?.type !== "finalcloud:skin"
   )
     return;
   const { scheme, vars } = event.data;
@@ -20,7 +20,7 @@ window.addEventListener("message", (event) => {
   }
 });
 window.parent.postMessage(
-  { type: "homecore:request-skin" },
+  { type: "finalcloud:request-skin" },
   window.location.origin,
 );
 

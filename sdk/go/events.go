@@ -18,7 +18,7 @@ const (
 	SubjectDeskConversationCreated  = "desk.conversation.created"
 	SubjectDeskMessageAdded         = "desk.message.added"
 	SubjectDeskConversationUpdated  = "desk.conversation.updated"
-	StreamName                      = "HOMECORE"
+	StreamName                      = "FINALCLOUD"
 	SubjectMailReceived             = "mail.received"
 	SubjectMailUpdated              = "mail.updated"
 	SubjectMailEnriched             = "mail.enriched"
@@ -29,7 +29,7 @@ const (
 	SubjectModuleLifecycle          = "module.lifecycle"
 )
 
-// Envelope wraps every HomeCore NATS JetStream event with provenance.
+// Envelope wraps every FinalCloud NATS JetStream event with provenance.
 type Envelope struct {
 	ID        string          `json:"id"`
 	Type      string          `json:"type"`
@@ -120,7 +120,7 @@ type PushNotificationEvent struct {
 	ModuleID string            `json:"module_id"`
 	Title    string            `json:"title"`
 	Body     string            `json:"body"`
-	DeepLink string            `json:"deep_link,omitempty"` // e.g. homecore://mail/msg/123
+	DeepLink string            `json:"deep_link,omitempty"` // e.g. finalcloud://mail/msg/123
 	Priority string            `json:"priority,omitempty"`  // normal | high
 	Meta     map[string]string `json:"meta,omitempty"`
 }

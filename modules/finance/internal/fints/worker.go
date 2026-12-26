@@ -8,7 +8,7 @@ import (
 	"errors"
 	"os/exec"
 
-	"github.com/homecore/homecore/modules/finance/internal/ingest"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/ingest"
 )
 
 //go:embed banks.json

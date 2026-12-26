@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>HomeCore · Core AI Chat (Desktop) — Fable 5.2</title>
+<title>FinalCloud · Core AI Chat (Desktop) — Fable 5.2</title>
 <style>
 /* ==========================================================================
    1 · Tokens. Names and values follow web/src/styles.css + web/src/skin.ts.
@@ -132,7 +132,7 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
 
 /* Everything outside the three "stage" blocks (this CSS block and the two HTML blocks around the
    chat panel) is identical in chat-fable-5.2.html and chat-fable-5.2-mobile.html. */
-/* STAGE-CSS-BEGIN — desktop: HomeCore shell with a slide-over drawer */
+/* STAGE-CSS-BEGIN — desktop: FinalCloud shell with a slide-over drawer */
 .stageWrap { padding: 0 var(--space-3) var(--space-3); }
 #shell {
   height: clamp(620px, calc(100dvh - 72px), 960px); max-width: 1680px; margin: auto; position: relative; isolation: isolate; overflow: hidden;
@@ -494,7 +494,7 @@ input::placeholder, textarea::placeholder { color: var(--text-subtle); opacity: 
 <div class="stageWrap">
 <div id="shell" class="chatOpen">
   <header>
-    <span class="brand"><svg><use href="#i-logo"/></svg>HomeCore</span>
+    <span class="brand"><svg><use href="#i-logo"/></svg>FinalCloud</span>
     <nav aria-label="Module">
       <button><svg><use href="#i-home"/></svg><span>Home</span></button>
       <button><svg><use href="#i-mail"/></svg><span>Mail</span></button>
@@ -900,7 +900,7 @@ Erinnerung: 3 Tage vorher.</textarea></label>
     });
     $('#schemeNote').hidden = hasLight;
     try { history.replaceState(null, '', '#skin=' + skinId + '&scheme=' + wanted); } catch (e) { /* file:// sandboxes */ }
-    document.dispatchEvent(new Event('homecore:skin'));
+    document.dispatchEvent(new Event('finalcloud:skin'));
   }
   $$('[data-skin-btn]').forEach((b) => b.addEventListener('click', () => { skinId = b.dataset.skinBtn; syncSkin(); }));
   $$('[data-scheme-btn]').forEach((b) => b.addEventListener('click', () => {
@@ -1143,7 +1143,7 @@ Erinnerung: 3 Tage vorher.</textarea></label>
     const areas = $$('textarea[data-field]', el);
     const fit = () => areas.forEach((t) => { t.style.height = 'auto'; t.style.height = Math.min(420, t.scrollHeight) + 'px'; });
     areas.forEach((t) => t.addEventListener('input', fit));
-    document.addEventListener('homecore:skin', fit);
+    document.addEventListener('finalcloud:skin', fit);
     fit();
     let debounce;
     inputs.forEach((i) => i.addEventListener('input', () => { markDirty(); clearTimeout(debounce); debounce = setTimeout(() => refresh(true), 220); }));
