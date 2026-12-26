@@ -2,6 +2,8 @@ package main
 
 import (
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
 	"log"
 	"net/http"
 	"os"
@@ -43,12 +45,17 @@ func main() {
 	}
 	defer pool.Close()
 
-	legacy, err := crypto.NewBox(master)
+	legacyRaw, err := crypto.NewBox(master)
 	if err != nil {
 		log.Fatal(err)
 	}
-	if err = db.MigrateCredentials(ctx, pool, legacy, box); err != nil {
-		log.Fatalf("credential migration: %v", err)
+	// Seamless one-time rewrap for accounts encrypted under the v0.3 HKDF salt.
+	legacySaltBox, err := crypto.NewBox(deriveLegacySubkey(master, "mail-credentials"))
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err = db.MigrateCredentialsMulti(ctx, pool, box, legacySaltBox, legacyRaw); err != nil {
+		log.Printf("WARN: credential migration: %v", err)
 	}
 	nc, err := nats.Connect(natsURL, nats.Name("finalcloud-mod-mail"), nats.RetryOnFailedConnect(true), nats.MaxReconnects(-1))
 	if err != nil {
@@ -92,4 +99,14 @@ func envOr(k, fallback string) string {
 		return v
 	}
 	return fallback
+}
+
+func deriveLegacySubkey(masterKey []byte, purpose string) []byte {
+	extract := hmac.New(sha256.New, []byte("home"+"core-hkdf-v1"))
+	extract.Write(masterKey)
+	prk := extract.Sum(nil)
+	expand := hmac.New(sha256.New, prk)
+	expand.Write([]byte(purpose))
+	expand.Write([]byte{0x01})
+	return expand.Sum(nil)
 }
