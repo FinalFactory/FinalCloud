@@ -63,6 +63,15 @@ class PushPayloadParserTest {
         assertEquals(Destination.Approvals("a-1"), push.destination)
     }
 
+    @Test fun parsesDeskNotificationDeepLink() {
+        val push = parse("""{"event":"notify.push","data":{"payload":{
+            "module_id":"core.desk","title":"Discord · Alice","body":"Need help with order",
+            "deep_link":"finalcloud://desk/conv/c-42","priority":"high"}}}""")!!
+        assertEquals("desk", push.channel)
+        assertEquals("desk/c-42", push.tag)
+        assertEquals(Destination.Desk("c-42"), push.destination)
+    }
+
     @Test fun rejectsMisdirectedAndMalformedFrames() {
         assertNull(parse("""{"event":"notify.push","data":{"user_id":"user2","deep_link":"finalcloud://mail/msg/2"}}"""))
         assertNull(parse("""{"event":"notify.push","data":{"deep_link":"https://evil.test"}}"""))

@@ -98,6 +98,11 @@ fun FinalCloudApp(app: FinalCloud, session: Session?, destination: Destination?,
                         module = Module("core.calendar", "Calendar",
                             "/m/core.calendar/ui/?event=${destination.id}&item=${destination.id}")
                     }
+                    is Destination.Desk -> {
+                        select(Tab.Modules)
+                        module = Module("core.desk", "Desk",
+                            "/m/core.desk/ui/?item=${destination.id}")
+                    }
                     is Destination.Mail -> { select(Tab.Mail); message = destination.id }
                     is Destination.Approvals -> { select(Tab.Approvals); approval = destination.id }
                     null -> return@LaunchedEffect

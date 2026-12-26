@@ -42,6 +42,7 @@ class FinalCloudPushService : Service() {
             NotificationChannel("mail_normal", "Mail", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel("mail_high_2fa", "Priority mail and codes", NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel("calendar", "Calendar", NotificationManager.IMPORTANCE_DEFAULT),
+            NotificationChannel("desk", "Support Desk", NotificationManager.IMPORTANCE_HIGH),
             NotificationChannel("session", "Session status", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel("approvals", "Approvals", NotificationManager.IMPORTANCE_HIGH),
         ))
@@ -194,6 +195,7 @@ class FinalCloudPushService : Service() {
         }
         when (val dest = push.destination) {
             is Destination.Calendar -> builder.setContentIntent(open("finalcloud://calendar/event/${dest.id}"))
+            is Destination.Desk -> builder.setContentIntent(open("finalcloud://desk/conv/${dest.id}"))
             is Destination.Mail -> {
                 builder.setContentIntent(open("finalcloud://mail/msg/${dest.id}"))
                 if (push.code != null) button("Copy code", "copy", dest.id)
