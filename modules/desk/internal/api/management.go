@@ -127,7 +127,7 @@ func (s Server) settings(w http.ResponseWriter, r *http.Request) (any, error) {
 		if e := s.Settings.Save(r.Context(), v); e != nil {
 			return nil, e
 		}
-		if old.Discord != v.Discord {
+		if old.Discord.Enabled != v.Discord.Enabled || old.Discord.AllowDMs != v.Discord.AllowDMs || old.Discord.Archive != v.Discord.Archive || v.Discord.Token != "" {
 			s.Discord.Reconnect()
 		}
 	}
@@ -186,6 +186,23 @@ func (s Server) rules(w http.ResponseWriter, r *http.Request) (any, error) {
 	if b.Value == "" || len(b.Value) > 512 {
 		return nil, db.ErrInvalid
 	}
+	if b.Tags == nil {
+		b.Tags = []string{}
+	}
+	cleaned := make([]string, 0, len(b.Tags))
+	seen := map[string]bool{}
+	for _, t := range b.Tags {
+		t = strings.TrimSpace(t)
+		if t == "" || len([]rune(t)) > 48 {
+			continue
+		}
+		k := strings.ToLower(t)
+		if !seen[k] {
+			seen[k] = true
+			cleaned = append(cleaned, t)
+		}
+	}
+	b.Tags = cleaned
 	e := store.Update(ctx, func(q db.Queries) error {
 		if e := q.SetRule(b); e != nil {
 			return e

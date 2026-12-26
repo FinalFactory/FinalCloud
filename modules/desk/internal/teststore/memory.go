@@ -254,6 +254,9 @@ func (s *state) Rules() ([]db.Rule, error) {
 	return out, nil
 }
 func (s *state) SetRule(r db.Rule) error {
+	if r.Tags == nil {
+		r.Tags = []string{}
+	}
 	for _, v := range s.Intake {
 		if r.Kind == v.Kind && r.Value == v.Value {
 			r.ID = v.ID

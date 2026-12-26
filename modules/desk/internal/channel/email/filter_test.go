@@ -104,3 +104,20 @@ func TestCleanAndThreadKeys(t *testing.T) {
 		t.Fatal("headers")
 	}
 }
+func TestAutoTagsAndMailLabels(t *testing.T) {
+	if got := AddressTags("legal@finalfactory.de"); !slices.Equal(got, []string{"finalfactory", "legal"}) {
+		t.Fatalf("AddressTags(finalfactory) = %v", got)
+	}
+	if got := AddressTags("support+vip@gmail.com"); !slices.Equal(got, []string{"support"}) {
+		t.Fatalf("AddressTags(gmail) = %v", got)
+	}
+	r := db.Rule{Kind: "email_mailbox", Value: "a", Enabled: true, Tags: []string{"Final Factory", "Legal"}}
+	d := Detail{Account: "a", Address: "legal@finalfactory.de", Labels: []string{"VIP", "spam", "inbox"}}
+	got := d.MatchTags([]db.Rule{r}, true, true)
+	if !slices.Equal(got, []string{"Final Factory", "Legal", "finalfactory", "VIP"}) {
+		t.Fatalf("MatchTags = %v", got)
+	}
+	if got := d.MatchTags([]db.Rule{r}, false, false); !slices.Equal(got, []string{"Final Factory", "Legal"}) {
+		t.Fatalf("MatchTags(rule only) = %v", got)
+	}
+}

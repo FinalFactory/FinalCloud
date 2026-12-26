@@ -99,6 +99,7 @@ type Rule struct {
 	Value   string    `json:"value"`
 	Enabled bool      `json:"enabled"`
 	Notes   string    `json:"notes"`
+	Tags    []string  `json:"tags"`
 	Created time.Time `json:"created_at"`
 }
 type Canned struct {

@@ -40,8 +40,9 @@ CREATE TABLE IF NOT EXISTS desk.attachments (
 CREATE INDEX IF NOT EXISTS message_files ON desk.attachments(message_id);
 CREATE TABLE IF NOT EXISTS desk.intake_rules (
  id text PRIMARY KEY, kind text NOT NULL CHECK(kind IN ('email_mailbox','email_alias','email_label','email_blocklist_sender','email_blocklist_domain','discord_channel')),
- value text NOT NULL, enabled boolean NOT NULL DEFAULT true, notes text NOT NULL DEFAULT '', created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(kind,value)
+ value text NOT NULL, enabled boolean NOT NULL DEFAULT true, notes text NOT NULL DEFAULT '', tags text[] NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(kind,value)
 );
+ALTER TABLE desk.intake_rules ADD COLUMN IF NOT EXISTS tags text[] NOT NULL DEFAULT '{}';
 CREATE TABLE IF NOT EXISTS desk.canned_responses (
  id text PRIMARY KEY, shortcut text NOT NULL UNIQUE, title text NOT NULL, body text NOT NULL,
  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()

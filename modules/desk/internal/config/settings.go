@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"net/url"
 	"os"
+	"slices"
+	"strings"
 	"sync"
 
 	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
@@ -15,15 +17,21 @@ import (
 
 type Settings struct {
 	Email struct {
-		FilterAutomated bool `json:"filter_automated"`
-		FilterSpam      bool `json:"filter_spam"`
+		FilterAutomated   bool `json:"filter_automated"`
+		FilterSpam        bool `json:"filter_spam"`
+		AutoTagAddress    bool `json:"auto_tag_address"`
+		InheritMailLabels bool `json:"inherit_mail_labels"`
+		SyncTagsToMail    bool `json:"sync_tags_to_mail"`
 	} `json:"email"`
 	Discord struct {
-		Enabled  bool   `json:"enabled"`
-		AllowDMs bool   `json:"allow_dms"`
-		Archive  bool   `json:"auto_archive_on_close"`
-		Token    string `json:"token,omitempty"`
-		Saved    bool   `json:"token_saved"`
+		Enabled      bool     `json:"enabled"`
+		AllowDMs     bool     `json:"allow_dms"`
+		Archive      bool     `json:"auto_archive_on_close"`
+		DMTags       []string `json:"dm_tags"`
+		TopicPrompt  string   `json:"topic_prompt"`
+		TopicOptions []string `json:"topic_options"`
+		Token        string   `json:"token,omitempty"`
+		Saved        bool     `json:"token_saved"`
 	} `json:"discord"`
 	AI struct {
 		Provider    string `json:"provider"`
@@ -62,7 +70,12 @@ func Open(ctx context.Context, s db.Store, key []byte) (*Manager, error) {
 	v := &m.settings
 	v.Email.FilterAutomated = true
 	v.Email.FilterSpam = true
+	v.Email.AutoTagAddress = true
+	v.Email.InheritMailLabels = true
 	v.Discord.AllowDMs = true
+	v.Discord.DMTags = []string{}
+	v.Discord.TopicPrompt = "What can we help you with? Pick a topic below:"
+	v.Discord.TopicOptions = []string{}
 	v.AI.Provider = "ollama"
 	v.AI.Language = "auto"
 	v.AI.OllamaURL = Env("OLLAMA_URL", "http://host.docker.internal:11434")
@@ -91,7 +104,36 @@ func (m *Manager) Get() Settings {
 	s := m.settings.Settings
 	s.Discord.Saved = len(m.settings.DiscordToken) > 0 || os.Getenv("DESK_DISCORD_TOKEN") != ""
 	s.AI.Saved = len(m.settings.APIKey) > 0 || envKey(s) != ""
+	s.Discord.DMTags = slices.Clone(s.Discord.DMTags)
+	if s.Discord.DMTags == nil {
+		s.Discord.DMTags = []string{}
+	}
+	s.Discord.TopicOptions = slices.Clone(s.Discord.TopicOptions)
+	if s.Discord.TopicOptions == nil {
+		s.Discord.TopicOptions = []string{}
+	}
 	return s
+}
+
+func cleanList(in []string, max int) []string {
+	out := make([]string, 0, len(in))
+	seen := map[string]bool{}
+	for _, raw := range in {
+		v := strings.TrimSpace(raw)
+		if v == "" || len([]rune(v)) > 48 {
+			continue
+		}
+		k := strings.ToLower(v)
+		if seen[k] {
+			continue
+		}
+		seen[k] = true
+		out = append(out, v)
+		if len(out) >= max {
+			break
+		}
+	}
+	return out
 }
 func envKey(s Settings) string {
 	if s.AI.OpenAIURL == Env("OPENAI_BASE_URL", "https://api.openai.com") {
@@ -137,6 +179,18 @@ func (m *Manager) Save(ctx context.Context, s Settings) error {
 		if e != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "http" && u.Scheme != "https") {
 			return db.ErrInvalid
 		}
+	}
+	if s.Discord.DMTags == nil {
+		s.Discord.DMTags = []string{}
+	}
+	if s.Discord.TopicOptions == nil {
+		s.Discord.TopicOptions = []string{}
+	}
+	s.Discord.DMTags = cleanList(s.Discord.DMTags, 16)
+	s.Discord.TopicOptions = cleanList(s.Discord.TopicOptions, 15)
+	s.Discord.TopicPrompt = strings.TrimSpace(s.Discord.TopicPrompt)
+	if len([]rune(s.Discord.TopicPrompt)) > 300 {
+		s.Discord.TopicPrompt = string([]rune(s.Discord.TopicPrompt)[:300])
 	}
 	v := m.settings
 	if s.Discord.Token != "" {

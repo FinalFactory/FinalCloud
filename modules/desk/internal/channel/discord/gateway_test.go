@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -221,5 +222,118 @@ func TestGatewayAndREST(t *testing.T) {
 	p, e := db.Read(ctx, store, func(q db.Queries) (db.Page, error) { return q.List(db.Filter{Limit: 10}) })
 	if e != nil || len(p.Conversations) != 3 || p.Counts["closed"] != 2 {
 		t.Fatal(p, e)
+	}
+}
+func TestDiscordAutoTagsAndDMTopicButtons(t *testing.T) {
+	t.Setenv("DESK_DISCORD_TOKEN", "")
+	store := teststore.New()
+	cfg, err := config.Open(t.Context(), store, []byte("secret"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := cfg.Get()
+	s.Discord.Enabled = true
+	s.Discord.AllowDMs = true
+	s.Discord.Token = "bot-token"
+	s.Discord.DMTags = []string{"Discord"}
+	s.Discord.TopicPrompt = "Pick a category:"
+	s.Discord.TopicOptions = []string{"Support", "Bug", "Legal"}
+	if err := cfg.Save(t.Context(), s); err != nil {
+		t.Fatal(err)
+	}
+	_ = store.Update(t.Context(), func(q db.Queries) error {
+		return q.SetRule(db.Rule{ID: "r1", Kind: "discord_channel", Value: "22", Enabled: true, Tags: []string{"ZeroAggro", "Forum"}})
+	})
+
+	var promptBody map[string]any
+	var callbackBody map[string]any
+	var customID string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == "POST" && r.URL.Path == "/channels/10/messages":
+			_ = json.NewDecoder(r.Body).Decode(&promptBody)
+			if rows, ok := promptBody["components"].([]any); ok && len(rows) > 0 {
+				if row, ok := rows[0].(map[string]any); ok {
+					if btns, ok := row["components"].([]any); ok && len(btns) >= 2 {
+						customID, _ = btns[1].(map[string]any)["custom_id"].(string)
+					}
+				}
+			}
+			io.WriteString(w, `{"id":"prompt-1"}`)
+		case r.Method == "POST" && r.URL.Path == "/interactions/900/tok123/callback":
+			_ = json.NewDecoder(r.Body).Decode(&callbackBody)
+			w.WriteHeader(204)
+		default:
+			t.Errorf("unexpected REST %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+
+	svc := &channel.IngestService{Store: store, Blobs: channel.Blobs(t.TempDir())}
+	a := New(svc, cfg)
+	a.base = srv.URL
+	sess := &session{token: "bot-token", bot: "99"}
+
+	// 1. New DM triggers default DM tags + topic button prompt.
+	dmPayload, _ := json.Marshal(obj{"id": "101", "channel_id": "10", "author": obj{"id": "77", "username": "alice"}, "content": "Hi!"})
+	if err := a.dispatch(t.Context(), sess, "MESSAGE_CREATE", dmPayload); err != nil {
+		t.Fatal(err)
+	}
+	if promptBody == nil || promptBody["content"] != "Pick a category:" || !strings.HasPrefix(customID, "desk_topic:") {
+		t.Fatalf("expected DM topic prompt with custom_id, got body=%+v customID=%q", promptBody, customID)
+	}
+
+	// 2. Unauthorized user clicking button is ignored.
+	badInter, _ := json.Marshal(obj{
+		"id": "901", "type": 3, "token": "tokbad",
+		"user": obj{"id": "88"},
+		"data": obj{"custom_id": customID, "component_type": 2},
+	})
+	if err := a.dispatch(t.Context(), sess, "INTERACTION_CREATE", badInter); err != nil {
+		t.Fatal(err)
+	}
+	if callbackBody != nil {
+		t.Fatalf("expected unauthorized interaction ignored, got %+v", callbackBody)
+	}
+
+	// 3. Owner clicking "Bug" button adds "Bug" tag and updates Discord message.
+	goodInter, _ := json.Marshal(obj{
+		"id": "900", "type": 3, "token": "tok123",
+		"user": obj{"id": "77"},
+		"data": obj{"custom_id": customID, "component_type": 2},
+		"message": obj{"components": []obj{{"components": []obj{{"custom_id": customID, "label": "Bug"}}}}},
+	})
+	if err := a.dispatch(t.Context(), sess, "INTERACTION_CREATE", goodInter); err != nil {
+		t.Fatal(err)
+	}
+	if callbackBody == nil || callbackBody["type"] != float64(7) {
+		t.Fatalf("expected UPDATE_MESSAGE callback, got %+v", callbackBody)
+	}
+	page, err := db.Read(t.Context(), store, func(q db.Queries) (db.Page, error) { return q.List(db.Filter{Channel: "discord", Limit: 10}) })
+	if err != nil || len(page.Conversations) != 1 {
+		t.Fatalf("list: %v %+v", err, page)
+	}
+	if got := page.Conversations[0].Tags; !slices.Equal(got, []string{"Discord", "Bug"}) {
+		t.Fatalf("DM tags = %v, want [Discord Bug]", got)
+	}
+
+	// 4. Watched channel thread gets rule auto-tags.
+	thPayload, _ := json.Marshal(obj{"id": "33", "guild_id": "44", "parent_id": "22", "owner_id": "78", "name": "Crash on login", "type": 11})
+	if err := a.dispatch(t.Context(), sess, "THREAD_CREATE", thPayload); err != nil {
+		t.Fatal(err)
+	}
+	page, _ = db.Read(t.Context(), store, func(q db.Queries) (db.Page, error) { return q.List(db.Filter{Channel: "discord", Limit: 10}) })
+	foundForum := false
+	for _, c := range page.Conversations {
+		if c.Thread == "33" {
+			foundForum = true
+			if !slices.Equal(c.Tags, []string{"ZeroAggro", "Forum"}) {
+				t.Fatalf("forum tags = %v", c.Tags)
+			}
+		}
+	}
+	if !foundForum {
+		t.Fatal("forum conversation missing")
 	}
 }

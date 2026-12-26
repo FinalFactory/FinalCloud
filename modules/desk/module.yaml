@@ -1,6 +1,6 @@
 id: core.desk
 name: Desk
-version: 0.4.0
+version: 0.4.1
 description: Lightweight chat-first omnichannel support and communication desk (Email via core.mail + Discord Gateway bot) with spam-proof intake and on-demand AI assist.
 runtime:
   type: container

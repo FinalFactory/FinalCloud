@@ -404,37 +404,52 @@ async function loadCanned() {
       `<div class="trw"><code>${esc(c.k)}</code><b>${esc(c.t)}</b><span class="ell">${esc(c.b)}</span><div class="acts"><button class="btn icon" data-act="cn-new" data-id="${esc(c.id)}" aria-label="Edit">${ic("edit")}</button><button class="btn icon" data-act="cn-delete" data-id="${esc(c.id)}" aria-label="Delete">${ic("trash")}</button></div></div>`,
   ).join("");
 }
-function ruleList(kind, placeholder) {
-  return `<div class="tbl" style="--cols:minmax(0,1fr) auto">${rules
+function parseTags(str) {
+  return String(str || "")
+    .split(",")
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+function suggestEmailTags(addr) {
+  const m = String(addr || "").toLowerCase().trim().match(/^([^+@]+)(?:\+[^@]*)?@([^@\s]+)$/);
+  if (!m) return [];
+  const generic = new Set(["gmail", "googlemail", "outlook", "hotmail", "live", "icloud", "me", "yahoo", "proton", "protonmail", "gmx", "web", "t-online", "posteo", "mailbox"]);
+  const out = [];
+  const parts = m[2].split(".");
+  if (parts.length >= 2 && parts[parts.length - 2].length >= 2 && !generic.has(parts[parts.length - 2]))
+    out.push(parts[parts.length - 2]);
+  if (m[1].length >= 2 && m[1].length <= 32) out.push(m[1]);
+  return out;
+}
+function ruleList(kind, placeholder, withTags = false) {
+  const cols = withTags ? "minmax(0,1fr) minmax(0,1fr) auto" : "minmax(0,1fr) auto";
+  return `<div class="tbl" style="--cols:${cols}">${rules
     .filter((r) => r.kind === kind)
     .map(
       (r) =>
-        `<div class="trw"><span>${esc(r.value)}${r.enabled ? "" : " (disabled)"}</span><button class="btn icon" data-act="rule-delete" data-id="${esc(r.id)}" aria-label="Remove">${ic("x")}</button></div>`,
+        `<div class="trw"><span>${esc(r.value)}${r.enabled ? "" : " (disabled)"}</span>${withTags ? `<input class="rtags" data-rule-kind="${kind}" data-rule-val="${esc(r.value)}" value="${esc((r.tags || []).join(", "))}" placeholder="Auto-tags (e.g. Final Factory, Legal)" aria-label="Auto-tags for ${esc(r.value)}">` : ""}<button class="btn icon" data-act="rule-delete" data-id="${esc(r.id)}" aria-label="Remove">${ic("x")}</button></div>`,
     )
     .join("")}
- <div class="trw add"><input aria-label="${placeholder}" placeholder="${placeholder}"><button class="btn sm" data-act="rule-add" data-v="${kind}">${ic("plus")}Add</button></div></div>`;
+ <div class="trw add"><input class="rval" aria-label="${placeholder}" placeholder="${placeholder}">${withTags ? `<input class="rtags-add" aria-label="Auto-tags" placeholder="Auto-tags (comma-separated)">` : ""}<button class="btn sm" data-act="rule-add" data-v="${kind}">${ic("plus")}Add</button></div></div>`;
 }
 function toggle(label, act, on, attr = "") {
   return `<div class="opt"><div><b>${esc(label)}</b></div><button class="sw" role="switch" aria-label="${esc(label)}" aria-checked="${on}" data-act="${act}" ${attr}></button></div>`;
 }
-function source(label, kind, value) {
+function source(label, kind, value, suggestAddr = "") {
   const rule = rules.find((r) => r.kind === kind && r.value === value);
-  return toggle(
-    label,
-    "source",
-    !!rule?.enabled,
-    `data-id="${esc(rule?.enabled ? rule.id : "")}" data-kind="${kind}" data-v="${esc(value)}"`,
-  );
+  const tagVal = (rule?.tags || []).join(", ");
+  const prefill = suggestAddr ? suggestEmailTags(suggestAddr).join(", ") : "";
+  return `<div class="opt"><div class="grow"><b>${esc(label)}</b>${rule?.enabled ? `<div style="margin-top:6px"><input class="rtags" data-rule-kind="${kind}" data-rule-val="${esc(value)}" value="${esc(tagVal)}" placeholder="Auto-tags: ${esc(prefill || "Final Factory, Legal")}" aria-label="Auto-tags for ${esc(label)}"></div>` : ""}</div><button class="sw" role="switch" aria-label="${esc(label)}" aria-checked="${!!rule?.enabled}" data-act="source" data-id="${esc(rule?.enabled ? rule.id : "")}" data-kind="${kind}" data-v="${esc(value)}" data-suggest="${esc(prefill)}"></button></div>`;
 }
 function heading(icon, title, sub) {
   return `<header><span class="tile">${ic(icon)}</span><div class="grow"><h2>${title}</h2><p>${sub}</p></div></header>`;
 }
 function renderRules() {
-  $("#mail-rules").innerHTML = `<span class="label">Watched mailboxes &amp; labels</span>
- ${sources ? (sources.accounts || []).map((a) => source(a.email_address, "email_mailbox", a.id)).join("") + (sources.labels || []).map((l) => source("Label · " + l.name, "email_label", l.name)).join("") : "<small>Mail Hub unavailable. You can still add a source manually.</small>"}
- ${ruleList("email_mailbox", "Mailbox ID or address") + ruleList("email_label", "Mail label") + ruleList("email_alias", "Watched alias · support@example.com")}
+  $("#mail-rules").innerHTML = `<span class="label">Watched mailboxes &amp; labels (with optional auto-tags)</span>
+ ${sources ? (sources.accounts || []).map((a) => source(a.email_address, "email_mailbox", a.id, a.email_address)).join("") + (sources.labels || []).map((l) => source("Label · " + l.name, "email_label", l.name)).join("") : "<small>Mail Hub unavailable. You can still add a source manually.</small>"}
+ ${ruleList("email_mailbox", "Mailbox ID or address", true) + ruleList("email_label", "Mail label", true) + ruleList("email_alias", "Watched alias · support@example.com", true)}
  <span class="label">Sender / domain blocklist</span>${ruleList("email_blocklist_sender", "Blocked address") + ruleList("email_blocklist_domain", "Blocked domain")}`;
-  $("#discord-rules").innerHTML = ruleList("discord_channel", "Support channel or forum ID");
+  $("#discord-rules").innerHTML = ruleList("discord_channel", "Support channel or forum ID", true);
 }
 function renderSettings() {
   const d = settings.discord,
@@ -445,7 +460,7 @@ function renderSettings() {
       "Email Intake &amp; Spam Protection",
       "Only new mail matching a watched account, alias or label enters Desk.",
     ) +
-    `<div class="sub" id="mail-rules"></div><div class="opts">${toggle("Skip automated and no-reply senders", "sw", settings.email.filter_automated, 'id="automated"')}${toggle("Also skip spam markers in subjects", "sw", settings.email.filter_spam, 'id="spam"')}</div>
+    `<div class="sub" id="mail-rules"></div><div class="opts">${toggle("Skip automated and no-reply senders", "sw", settings.email.filter_automated, 'id="automated"')}${toggle("Also skip spam markers in subjects", "sw", settings.email.filter_spam, 'id="spam"')}${toggle("Auto-tag from receiving address (domain + name)", "sw", !!settings.email.auto_tag_address, 'id="autotag"')}${toggle("Inherit Mail Hub labels as Desk tags", "sw", !!settings.email.inherit_mail_labels, 'id="inheritlabels"')}${toggle("Sync Desk tags back to Mail Hub labels", "sw", !!settings.email.sync_tags_to_mail, 'id="synclabels"')}</div>
  <div class="callout">${ic("shield")}Spam folders, deleted messages, automated headers, mailing lists and spam or newsletter classifications are always excluded.</div>
  <button class="btn primary" data-act="save" data-v="email">Save filters</button>
  <div class="row"><input class="grow" id="import-id" placeholder="Mail Hub message ID" aria-label="Mail Hub message ID"><button class="btn" data-act="import">Import one</button></div>`;
@@ -457,7 +472,9 @@ function renderSettings() {
     ) +
     `<span class="bd" id="gwbadge"></span><label class="field">Bot token<input type="password" id="token" autocomplete="new-password" placeholder="${d.token_saved ? "•••••••• stored · leave blank to keep" : "Bot token"}"></label>
  <div class="opts">${toggle("Enable Discord", "sw", d.enabled, 'id="bot"')}${toggle("ModMail DMs", "sw", d.allow_dms, 'id="dm"')}${toggle("Archive and lock threads on close", "sw", d.auto_archive_on_close, 'id="lock"')}</div>
- <span class="label">Watched #support forums &amp; channels</span><div id="discord-rules"></div>
+ <div class="fgrid"><label class="field"><span>Default DM tags</span><input id="dm-tags" value="${esc((d.dm_tags || []).join(", "))}" placeholder="Discord"></label><label class="field"><span>DM topic buttons (optional, comma-separated)</span><input id="dm-topics" value="${esc((d.topic_options || []).join(", "))}" placeholder="Support, Bug, Billing, Legal"></label></div>
+ <label class="field"><span>DM topic question (shown with buttons when topics are set)</span><input id="dm-prompt" value="${esc(d.topic_prompt || "")}" placeholder="What can we help you with? Pick a topic below:"></label>
+ <span class="label">Watched #support forums &amp; channels (with optional auto-tags)</span><div id="discord-rules"></div>
  <button class="btn primary" data-act="save" data-v="discord">Save &amp; reconnect</button>`;
   $("#s-ai").innerHTML =
     heading("sparkles", "AI Assist", "Summarize, translate or draft a reply on demand.") +
@@ -484,11 +501,20 @@ function renderSettings() {
 async function saveSettings(k) {
   const on = (id) => $("#" + id).getAttribute("aria-checked") === "true";
   const cfg = {
-    email: { filter_automated: on("automated"), filter_spam: on("spam") },
+    email: {
+      filter_automated: on("automated"),
+      filter_spam: on("spam"),
+      auto_tag_address: on("autotag"),
+      inherit_mail_labels: on("inheritlabels"),
+      sync_tags_to_mail: on("synclabels"),
+    },
     discord: {
       enabled: on("bot"),
       allow_dms: on("dm"),
       auto_archive_on_close: on("lock"),
+      dm_tags: parseTags($("#dm-tags").value),
+      topic_prompt: $("#dm-prompt").value.trim(),
+      topic_options: parseTags($("#dm-topics").value),
       token: $("#token").value,
     },
     ai: {
@@ -818,11 +844,18 @@ async function act(button) {
     case "rule-add":
     case "rule-delete":
       if (id) await api("intake-rules/" + id, "DELETE");
-      else
-        await api("intake-rules", "POST", {
-          kind: kind || v,
-          value: kind ? v : button.previousElementSibling.value,
-        });
+      else {
+        const rowEl = button.closest(".trw");
+        const val = kind ? v : rowEl.querySelector(".rval").value;
+        let tags = [];
+        if (kind) tags = parseTags(button.dataset.suggest);
+        else {
+          const ti = rowEl.querySelector(".rtags-add");
+          tags = ti ? parseTags(ti.value) : [];
+          if (!tags.length && v === "email_alias") tags = suggestEmailTags(val);
+        }
+        await api("intake-rules", "POST", { kind: kind || v, value: val, tags });
+      }
       await loadRules();
       renderRules();
       return;
@@ -874,6 +907,20 @@ document.addEventListener(
     } finally {
       b.removeAttribute("aria-busy");
     }
+  }),
+);
+document.addEventListener(
+  "change",
+  safe(async (e) => {
+    const input = e.target.closest("input.rtags");
+    if (!input) return;
+    await api("intake-rules", "POST", {
+      kind: input.dataset.ruleKind,
+      value: input.dataset.ruleVal,
+      tags: parseTags(input.value),
+    });
+    await loadRules();
+    notice("Auto-tags saved");
   }),
 );
 document.addEventListener(

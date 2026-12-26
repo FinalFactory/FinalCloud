@@ -243,7 +243,7 @@ func (a *Adapter) gateway(ctx context.Context, s *session) error {
 					a.set("connected", s.user)
 				} else if p.Type == "RESUMED" {
 					a.set("connected", s.user)
-				} else if p.Type == "MESSAGE_CREATE" || p.Type == "THREAD_CREATE" || p.Type == "THREAD_UPDATE" {
+				} else if p.Type == "MESSAGE_CREATE" || p.Type == "THREAD_CREATE" || p.Type == "THREAD_UPDATE" || p.Type == "INTERACTION_CREATE" {
 					select {
 					case events <- p:
 					default:

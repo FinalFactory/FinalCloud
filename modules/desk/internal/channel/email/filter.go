@@ -135,3 +135,109 @@ func (d Detail) Accept(rules []db.Rule, automated, extraSpam bool) bool {
 	}
 	return true
 }
+
+var genericMailProviders = map[string]bool{
+	"gmail": true, "googlemail": true, "outlook": true, "hotmail": true, "live": true,
+	"icloud": true, "me": true, "yahoo": true, "proton": true, "protonmail": true,
+	"gmx": true, "web": true, "t-online": true, "posteo": true, "mailbox": true,
+}
+
+var systemMailLabels = map[string]bool{
+	"spam": true, "newsletter": true, "inbox": true, "trash": true, "sent": true, "drafts": true, "junk": true,
+}
+
+// AddressTags extracts brand (domain) and role (local part) tags from a receiving address.
+func AddressTags(addr string) []string {
+	a := Address(addr)
+	local, domain, ok := strings.Cut(a, "@")
+	if !ok {
+		return nil
+	}
+	var out []string
+	if parts := strings.Split(domain, "."); len(parts) >= 2 {
+		brand := parts[len(parts)-2]
+		if len(brand) >= 2 && !genericMailProviders[brand] {
+			out = append(out, brand)
+		}
+	}
+	role, _, _ := strings.Cut(local, "+")
+	if len(role) >= 2 && len(role) <= 32 {
+		out = append(out, role)
+	}
+	return out
+}
+
+// MatchTags collects auto-tags from matched intake rules, optional receiving-address
+// derivation, and optional Mail Hub labels.
+func (d Detail) MatchTags(rules []db.Rule, autoFromAddr, inheritLabels bool) []string {
+	var out []string
+	seen := map[string]bool{}
+	add := func(tags ...string) {
+		for _, t := range tags {
+			t = strings.TrimSpace(t)
+			if t == "" || len([]rune(t)) > 48 {
+				continue
+			}
+			k := strings.ToLower(t)
+			if !seen[k] {
+				seen[k] = true
+				out = append(out, t)
+			}
+		}
+	}
+	matchedAddr := ""
+	for _, r := range rules {
+		if !r.Enabled {
+			continue
+		}
+		v := strings.ToLower(strings.TrimSpace(r.Value))
+		if v == "" {
+			continue
+		}
+		switch r.Kind {
+		case "email_mailbox":
+			if strings.EqualFold(v, d.Account) || strings.EqualFold(v, d.Address) {
+				add(r.Tags...)
+				if matchedAddr == "" && strings.Contains(d.Address, "@") {
+					matchedAddr = d.Address
+				}
+			}
+		case "email_alias":
+			hit := strings.EqualFold(v, d.Address)
+			for _, a := range slices.Concat(d.To, d.CC) {
+				if Address(a) == v {
+					hit = true
+					break
+				}
+			}
+			if hit {
+				add(r.Tags...)
+				if matchedAddr == "" {
+					matchedAddr = v
+				}
+			}
+		case "email_label":
+			for _, l := range d.Labels {
+				if strings.EqualFold(l, v) {
+					add(r.Tags...)
+					break
+				}
+			}
+		}
+	}
+	if autoFromAddr {
+		if matchedAddr == "" {
+			matchedAddr = d.Address
+		}
+		add(AddressTags(matchedAddr)...)
+	}
+	if inheritLabels {
+		for _, l := range d.Labels {
+			l = strings.TrimSpace(l)
+			if l != "" && !systemMailLabels[strings.ToLower(l)] {
+				add(l)
+			}
+		}
+	}
+	return out
+}

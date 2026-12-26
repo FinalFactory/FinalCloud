@@ -197,8 +197,12 @@ func (q postgresQueries) Rules() ([]Rule, error) {
 	return many[Rule](q, "SELECT to_jsonb(r) FROM desk.intake_rules r ORDER BY kind,value")
 }
 func (q postgresQueries) SetRule(r Rule) error {
-	return q.exec(`INSERT INTO desk.intake_rules(id,kind,value,enabled,notes) VALUES($1,$2,$3,$4,$5)
- ON CONFLICT(kind,value) DO UPDATE SET enabled=excluded.enabled,notes=excluded.notes`, r.ID, r.Kind, r.Value, r.Enabled, r.Notes)
+	tags := r.Tags
+	if tags == nil {
+		tags = []string{}
+	}
+	return q.exec(`INSERT INTO desk.intake_rules(id,kind,value,enabled,notes,tags) VALUES($1,$2,$3,$4,$5,$6)
+ ON CONFLICT(kind,value) DO UPDATE SET enabled=excluded.enabled,notes=excluded.notes,tags=excluded.tags`, r.ID, r.Kind, r.Value, r.Enabled, r.Notes, tags)
 }
 func (q postgresQueries) DeleteRule(id string) error {
 	return q.exec("DELETE FROM desk.intake_rules WHERE id=$1", id)

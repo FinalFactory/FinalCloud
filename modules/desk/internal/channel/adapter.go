@@ -33,12 +33,43 @@ type IngestService struct {
 type Incoming struct {
 	Channel, External, Name, Handle, Identity, Avatar string
 	Body, Raw, Subject, Thread                        string
-	MatchIDs                                          []string
+	MatchIDs, Tags                                    []string
 	Meta                                              db.Meta
 	Files                                             []File
 	Created                                           time.Time
 	// A thread creation can precede its starter message.
 	ThreadOnly bool
+}
+
+// MergeTags appends non-empty tags without case-insensitive duplicates.
+func MergeTags(existing, extra []string) ([]string, bool) {
+	out := make([]string, 0, len(existing)+len(extra))
+	seen := make(map[string]bool, len(existing)+len(extra))
+	for _, t := range existing {
+		t = strings.TrimSpace(t)
+		if t == "" {
+			continue
+		}
+		k := strings.ToLower(t)
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, t)
+		}
+	}
+	changed := false
+	for _, t := range extra {
+		t = strings.TrimSpace(t)
+		if t == "" || len([]rune(t)) > 48 {
+			continue
+		}
+		k := strings.ToLower(t)
+		if !seen[k] {
+			seen[k] = true
+			out = append(out, t)
+			changed = true
+		}
+	}
+	return out, changed
 }
 
 func (s *IngestService) emit(topic string, c db.Conversation, messageID string) {
@@ -61,8 +92,12 @@ func (s *IngestService) notify(c db.Conversation, reminder bool) {
 	s.Publish(sdk.SubjectNotifyPush, sdk.PushNotificationEvent{ModuleID: "core.desk", Title: title, Body: sdk.TruncateRunes(body, 160), DeepLink: "finalcloud://desk/conv/" + c.ID, Priority: "high"})
 }
 func (s *IngestService) Ingest(ctx context.Context, in Incoming) (string, error) {
+	id, _, err := s.IngestWithStatus(ctx, in)
+	return id, err
+}
+func (s *IngestService) IngestWithStatus(ctx context.Context, in Incoming) (string, bool, error) {
 	if in.Identity == "" || (!in.ThreadOnly && in.External == "") {
-		return "", db.ErrInvalid
+		return "", false, db.ErrInvalid
 	}
 	now := time.Now().UTC()
 	if in.Created.IsZero() || in.Created.After(now) {
@@ -73,7 +108,7 @@ func (s *IngestService) Ingest(ctx context.Context, in Incoming) (string, error)
 		m.Raw = m.Body
 	}
 	if err := s.Blobs.Save(&m, in.Files); err != nil {
-		return "", err
+		return "", false, err
 	}
 	var c db.Conversation
 	var created, added bool
@@ -140,6 +175,9 @@ func (s *IngestService) Ingest(ctx context.Context, in Incoming) (string, error)
 		c.Status = "open"
 		c.Until = nil
 		c.Updated = now
+		if len(in.Tags) > 0 {
+			c.Tags, _ = MergeTags(c.Tags, in.Tags)
+		}
 		if !in.ThreadOnly {
 			if !in.Created.Before(c.Last) || c.Preview == "" {
 				c.Meta = in.Meta
@@ -159,7 +197,7 @@ func (s *IngestService) Ingest(ctx context.Context, in Incoming) (string, error)
 		return nil
 	})
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if created {
 		s.emit(sdk.SubjectDeskConversationCreated, c, "")
@@ -172,7 +210,28 @@ func (s *IngestService) Ingest(ctx context.Context, in Incoming) (string, error)
 	if created || added {
 		s.notify(c, false)
 	}
-	return c.ID, nil
+	return c.ID, created, nil
+}
+func (s *IngestService) AddTags(ctx context.Context, id string, tags ...string) (db.Conversation, bool, error) {
+	var c db.Conversation
+	var changed bool
+	err := s.Store.Update(ctx, func(q db.Queries) error {
+		var e error
+		c, e = q.Conversation(id)
+		if e != nil {
+			return e
+		}
+		c.Tags, changed = MergeTags(c.Tags, tags)
+		if !changed {
+			return nil
+		}
+		c.Updated = time.Now()
+		return q.SaveConversation(c)
+	})
+	if err == nil && changed {
+		s.emit(sdk.SubjectDeskConversationUpdated, c, "")
+	}
+	return c, changed, err
 }
 func preview(m db.Message) string {
 	if m.Direction == "note" {

@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -193,6 +194,9 @@ func (a *Adapter) download(ctx context.Context, addr string, remaining int64) ([
 	return channel.ReadFile(resp.Body, remaining)
 }
 func (a *Adapter) dispatch(ctx context.Context, s *session, kind string, data json.RawMessage) error {
+	if kind == "INTERACTION_CREATE" {
+		return a.handleInteraction(ctx, s, data)
+	}
 	if kind != "THREAD_CREATE" && kind != "MESSAGE_CREATE" && kind != "THREAD_UPDATE" {
 		return nil
 	}
@@ -218,7 +222,8 @@ func (a *Adapter) dispatch(ctx context.Context, s *session, kind string, data js
 		return nil
 	}
 	dm := m.Guild == ""
-	if dm && !a.Config.Get().Discord.AllowDMs {
+	cfg := a.Config.Get().Discord
+	if dm && !cfg.AllowDMs {
 		return nil
 	}
 	name := m.Author.Name
@@ -231,7 +236,10 @@ func (a *Adapter) dispatch(ctx context.Context, s *session, kind string, data js
 	meta := db.Meta{DM: dm, Guild: m.Guild, DiscordChannel: m.Channel, DiscordUser: m.Author.ID}
 	subject := "Direct message"
 	guild := "@me"
-	if !dm {
+	var autoTags []string
+	if dm {
+		autoTags = append(autoTags, cfg.DMTags...)
+	} else {
 		if !ID.MatchString(m.Guild) {
 			return nil
 		}
@@ -241,9 +249,11 @@ func (a *Adapter) dispatch(ctx context.Context, s *session, kind string, data js
 			return e
 		}
 		watched := map[string]bool{}
+		ruleTags := map[string][]string{}
 		for _, r := range rules {
 			if r.Kind == "discord_channel" && r.Enabled {
 				watched[r.Value] = true
+				ruleTags[r.Value] = append(ruleTags[r.Value], r.Tags...)
 			}
 		}
 		if len(watched) == 0 {
@@ -263,6 +273,10 @@ func (a *Adapter) dispatch(ctx context.Context, s *session, kind string, data js
 		if !watched[m.Channel] && !watched[t.Parent] {
 			return nil
 		}
+		autoTags = append(autoTags, ruleTags[m.Channel]...)
+		if t.Parent != "" && t.Parent != m.Channel {
+			autoTags = append(autoTags, ruleTags[t.Parent]...)
+		}
 		meta.Parent = t.Parent
 		subject = t.Name
 		if subject == "" {
@@ -273,7 +287,7 @@ func (a *Adapter) dispatch(ctx context.Context, s *session, kind string, data js
 	if !only {
 		meta.Jump += "/" + m.ID
 	}
-	in := channel.Incoming{Channel: "discord", Name: name, Identity: m.Author.ID, Handle: "@" + m.Author.Username, Thread: m.Channel, MatchIDs: []string{m.Channel}, Subject: subject, Meta: meta, External: m.ID, Body: m.Content, ThreadOnly: only}
+	in := channel.Incoming{Channel: "discord", Name: name, Identity: m.Author.ID, Handle: "@" + m.Author.Username, Thread: m.Channel, MatchIDs: []string{m.Channel}, Tags: autoTags, Subject: subject, Meta: meta, External: m.ID, Body: m.Content, ThreadOnly: only}
 	left := int64(channel.MaxFilesSize)
 	for _, f := range m.Files {
 		if f.Size > left || left <= 0 || len(in.Files) >= 10 {
@@ -291,6 +305,127 @@ func (a *Adapter) dispatch(ctx context.Context, s *session, kind string, data js
 	if !only && in.Body == "" && len(in.Files) == 0 {
 		return nil
 	}
-	_, err := a.Service.Ingest(ctx, in)
+	convID, created, err := a.Service.IngestWithStatus(ctx, in)
+	if err == nil && dm && created && len(cfg.TopicOptions) > 0 {
+		_ = a.sendTopicPrompt(ctx, s.token, m.Channel, convID, cfg.TopicPrompt, cfg.TopicOptions)
+	}
 	return err
+}
+
+func (a *Adapter) sendTopicPrompt(ctx context.Context, token, channelID, convID, prompt string, options []string) error {
+	if !ID.MatchString(channelID) || convID == "" || len(options) == 0 {
+		return nil
+	}
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" {
+		prompt = "What can we help you with? Pick a topic below:"
+	}
+	var rows []map[string]any
+	for i := 0; i < len(options) && len(rows) < 3; i += 5 {
+		end := min(len(options), i+5)
+		buttons := make([]map[string]any, 0, end-i)
+		for j := i; j < end; j++ {
+			label := strings.TrimSpace(options[j])
+			if label == "" {
+				continue
+			}
+			if len([]rune(label)) > 80 {
+				label = string([]rune(label)[:80])
+			}
+			buttons = append(buttons, map[string]any{
+				"type":      2,
+				"style":     2,
+				"label":     label,
+				"custom_id": "desk_topic:" + convID + ":" + strconv.Itoa(j),
+			})
+		}
+		if len(buttons) > 0 {
+			rows = append(rows, map[string]any{"type": 1, "components": buttons})
+		}
+	}
+	if len(rows) == 0 {
+		return nil
+	}
+	payload := map[string]any{
+		"content":          prompt,
+		"components":       rows,
+		"allowed_mentions": map[string]any{"parse": []string{}},
+	}
+	return a.rest(ctx, token, "POST", "/channels/"+channelID+"/messages", payload, nil, nil)
+}
+
+func (a *Adapter) handleInteraction(ctx context.Context, s *session, data json.RawMessage) error {
+	var inter struct {
+		ID     string `json:"id"`
+		Type   int    `json:"type"`
+		Token  string `json:"token"`
+		User   *struct{ ID string `json:"id"` } `json:"user"`
+		Member *struct {
+			User struct{ ID string `json:"id"` } `json:"user"`
+		} `json:"member"`
+		Data struct {
+			CustomID      string `json:"custom_id"`
+			ComponentType int    `json:"component_type"`
+		} `json:"data"`
+		Message struct {
+			Components []struct {
+				Components []struct {
+					CustomID string `json:"custom_id"`
+					Label    string `json:"label"`
+				} `json:"components"`
+			} `json:"components"`
+		} `json:"message"`
+	}
+	if err := json.Unmarshal(data, &inter); err != nil {
+		return err
+	}
+	if inter.Type != 3 || !strings.HasPrefix(inter.Data.CustomID, "desk_topic:") || !ID.MatchString(inter.ID) || inter.Token == "" {
+		return nil
+	}
+	rest := strings.TrimPrefix(inter.Data.CustomID, "desk_topic:")
+	convID, idxStr, ok := strings.Cut(rest, ":")
+	if !ok || convID == "" {
+		return nil
+	}
+	userID := ""
+	if inter.User != nil {
+		userID = inter.User.ID
+	} else if inter.Member != nil {
+		userID = inter.Member.User.ID
+	}
+	conv, err := db.Read(ctx, a.Service.Store, func(q db.Queries) (db.Conversation, error) { return q.Conversation(convID) })
+	if err != nil || conv.Channel != "discord" || (userID != "" && conv.Meta.DiscordUser != "" && conv.Meta.DiscordUser != userID) {
+		return nil
+	}
+	chosen := ""
+	for _, row := range inter.Message.Components {
+		for _, btn := range row.Components {
+			if btn.CustomID == inter.Data.CustomID {
+				chosen = strings.TrimSpace(btn.Label)
+				break
+			}
+		}
+	}
+	if chosen == "" {
+		if idx, err := strconv.Atoi(idxStr); err == nil {
+			opts := a.Config.Get().Discord.TopicOptions
+			if idx >= 0 && idx < len(opts) {
+				chosen = strings.TrimSpace(opts[idx])
+			}
+		}
+	}
+	if chosen == "" {
+		return nil
+	}
+	if _, _, err := a.Service.AddTags(ctx, convID, chosen); err != nil {
+		return err
+	}
+	cb := map[string]any{
+		"type": 7,
+		"data": map[string]any{
+			"content":    "Topic selected: **" + chosen + "** — thanks! We'll get back to you shortly.",
+			"components": []any{},
+		},
+	}
+	return a.rest(ctx, s.token, "POST", "/interactions/"+inter.ID+"/"+url.PathEscape(inter.Token)+"/callback", cb, nil, nil)
 }

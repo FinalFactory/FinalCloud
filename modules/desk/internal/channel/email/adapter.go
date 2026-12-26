@@ -139,6 +139,13 @@ func (a *Adapter) Sources(ctx context.Context) (Sources, error) {
 func (a *Adapter) Flag(ctx context.Context, id string) error {
 	return a.json(ctx, "PATCH", "/messages/"+url.PathEscape(id), "update_flags", map[string]bool{"is_spam": true, "is_read": true}, nil)
 }
+func (a *Adapter) SyncLabels(ctx context.Context, id string, existing, extra []string) error {
+	merged, changed := channel.MergeTags(existing, extra)
+	if !changed || id == "" {
+		return nil
+	}
+	return a.json(ctx, "PATCH", "/messages/"+url.PathEscape(id), "update_flags", map[string]any{"labels": merged}, nil)
+}
 func (a *Adapter) SendOutbound(ctx context.Context, c db.Conversation, m db.Message, files []channel.File) (channel.OutboundResult, error) {
 	var result struct {
 		ID     string `json:"id"`
@@ -257,7 +264,7 @@ func (a *Adapter) Handle(ctx context.Context, topic string, raw json.RawMessage,
 			meta.CC = append(meta.CC, addr)
 		}
 	}
-	in := channel.Incoming{Channel: "email", External: id, Name: d.Name, Handle: sender, Identity: sender, Body: body, Raw: rawBody, Subject: d.Subject, Thread: root, MatchIDs: Headers(d.Reply, d.References), Meta: meta, Created: d.Received}
+	in := channel.Incoming{Channel: "email", External: id, Name: d.Name, Handle: sender, Identity: sender, Body: body, Raw: rawBody, Subject: d.Subject, Thread: root, MatchIDs: Headers(d.Reply, d.References), Tags: d.MatchTags(rules, settings.AutoTagAddress, settings.InheritMailLabels), Meta: meta, Created: d.Received}
 	remaining := int64(channel.MaxFilesSize)
 	for _, f := range d.Files {
 		if f.Size > remaining || remaining <= 0 || len(in.Files) >= 10 {
@@ -279,5 +286,8 @@ func (a *Adapter) Handle(ctx context.Context, topic string, raw json.RawMessage,
 		}
 	}
 	_, err = a.Service.Ingest(ctx, in)
+	if err == nil && settings.SyncTagsToMail && len(in.Tags) > 0 {
+		_ = a.SyncLabels(ctx, id, d.Labels, in.Tags)
+	}
 	return err
 }
