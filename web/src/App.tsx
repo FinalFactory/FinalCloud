@@ -622,9 +622,16 @@ function Workspace({ user }: { user: User }) {
       }
     };
     const msg = (e: MessageEvent) => {
-      if (e.origin === location.origin && e.data?.type === 'finalcloud:open-search') {
+      if (e.origin !== location.origin) return;
+      if (e.data?.type === 'finalcloud:open-search') {
         setSearchOpen(true);
         requestAnimationFrame(() => searchInputRef.current?.focus());
+      } else if (e.data?.type === 'finalcloud:navigate' && typeof e.data.path === 'string') {
+        const next = routeFor(e.data.path);
+        const href = hrefFor(next);
+        if (href !== currentLocation()) history.pushState(null, '', href);
+        setRoute(next);
+        setPopup(undefined);
       }
     };
     window.addEventListener('keydown', key);

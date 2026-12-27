@@ -6,6 +6,8 @@ interface Props {
   /** A validated `/m/<module-id>/…` URL. Core proxies it to the module. */
   src: string;
   title: string;
+  /** Optional settings sub-section ID synced to the module via postMessage without reloading. */
+  settingsSection?: string;
   /** Core's health check for the module. An unhealthy module is not framed. */
   healthy?: boolean;
   /** Re-checks the module (refreshes the manifest). */
@@ -22,8 +24,9 @@ interface Props {
  * `{ type: 'finalcloud:request-skin' }`. `vars` maps CSS custom property names
  * to resolved values, so a module can style itself with Core's tokens.
  */
-export function ModuleFrame({ src, title, healthy = true, retry, manage }: Props) {
+export function ModuleFrame({ src, title, settingsSection, healthy = true, retry, manage }: Props) {
   const frame = useRef<HTMLIFrameElement>(null);
+  const [frameSrc] = useState(src);
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState('');
   const [attempt, setAttempt] = useState(0);
@@ -31,6 +34,22 @@ export function ModuleFrame({ src, title, healthy = true, retry, manage }: Props
   const sendSkin = useCallback(() => {
     frame.current?.contentWindow?.postMessage(skinMessage(), window.location.origin);
   }, []);
+
+  const sendSection = useCallback(
+    (section?: string) => {
+      if (section) {
+        frame.current?.contentWindow?.postMessage(
+          { type: 'finalcloud:settings-section', section },
+          window.location.origin,
+        );
+      }
+    },
+    [],
+  );
+
+  useEffect(() => {
+    sendSection(settingsSection);
+  }, [settingsSection, sendSection]);
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -78,7 +97,10 @@ export function ModuleFrame({ src, title, healthy = true, retry, manage }: Props
     }
     setFailure(problem);
     setLoading(false);
-    if (!problem) sendSkin();
+    if (!problem) {
+      sendSkin();
+      sendSection(settingsSection);
+    }
   }
 
   if (!healthy || failure)
@@ -128,7 +150,7 @@ export function ModuleFrame({ src, title, healthy = true, retry, manage }: Props
           <i />
         </div>
       )}
-      <iframe key={attempt} ref={frame} className="moduleFrame" title={title} src={src} onLoad={loaded} />
+      <iframe key={attempt} ref={frame} className="moduleFrame" title={title} src={frameSrc} onLoad={loaded} />
     </div>
   );
 }

@@ -73,6 +73,7 @@ test('Core pages map to their routes and back to the same address', () => {
     '/settings/modules': { page: 'settings', section: 'modules' },
     '/settings/system': { page: 'settings', section: 'system' },
     '/settings/m/core.mail': { page: 'settings', section: 'module', moduleId: 'core.mail' },
+    '/settings/m/core.desk/discord': { page: 'settings', section: 'module', moduleId: 'core.desk', sub: 'discord' },
     '/app/core.mail/ui/': { page: 'module', moduleId: 'core.mail', path: '/m/core.mail/ui/' },
     '/app/core.mail/ui/?view=inbox#top': { page: 'module', moduleId: 'core.mail', path: '/m/core.mail/ui/?view=inbox#top' },
   };
@@ -84,7 +85,7 @@ test('Core pages map to their routes and back to the same address', () => {
 
 test('settings opens on the account section and legacy addresses still resolve', () => {
   const account = { page: 'settings', section: 'account' };
-  for (const href of ['/settings', '/settings/', '/settings/nope', '/settings/account/extra', '/settings/m/NotAnId', '/settings/m/core.mail/x'])
+  for (const href of ['/settings', '/settings/', '/settings/nope', '/settings/account/extra', '/settings/m/NotAnId', '/settings/m/core.mail/BadSub', '/settings/m/core.mail/x/y'])
     assert.deepEqual(routeFor(href), account, href);
   assert.deepEqual(routeFor('/modules'), { page: 'settings', section: 'modules' });
 });

@@ -97,7 +97,7 @@ func (m *Manager) applyEnrichment(ctx context.Context, subject string, data []by
 			llm_summary=$3,
 			llm_extracted=$4,
 			llm_labels=COALESCE($9::text[],'{}'),
-			possible_prompt_injection=possible_prompt_injection OR $5,
+			possible_prompt_injection=$5,
 			llm_provider=$6,
 			llm_model=$7,
 			enriched_at=NOW(),
@@ -171,6 +171,44 @@ func (m *Manager) applyEnrichment(ctx context.Context, subject string, data []by
 		}
 	}
 	return nil
+}
+
+// PublishReevaluate republishes mail.received events with fresh envelope IDs and
+// backfill=false so downstream AI enrichment (core.llm-sorter) re-evaluates them.
+func (m *Manager) PublishReevaluate(ctx context.Context, messageIDs []string) (int, error) {
+	if m.js == nil {
+		return 0, errors.New("event bus unavailable")
+	}
+	if len(messageIDs) == 0 {
+		return 0, nil
+	}
+	rows, err := m.db.Query(ctx, `
+		SELECT m.id, m.account_id, a.email_address, m.from_addr, m.to_addrs,
+		       m.subject, m.snippet, m.has_attachments, m.labels, FALSE AS backfill, m.received_at
+		FROM mail_messages m
+		JOIN mail_accounts a ON m.account_id = a.id
+		WHERE m.id = ANY($1::text[]) AND m.is_deleted = FALSE
+	`, messageIDs)
+	if err != nil {
+		return 0, err
+	}
+	events, err := pgx.CollectRows(rows, pgx.RowToStructByPos[sdk.MailReceivedEvent])
+	if err != nil {
+		return 0, err
+	}
+	queued := 0
+	for _, e := range events {
+		envID := uuid.NewString()
+		data, err := sdk.NewEnvelope(envID, sdk.SubjectMailReceived, "core.mail", e)
+		if err != nil {
+			return queued, err
+		}
+		if _, err := m.js.Publish(sdk.SubjectMailReceived, data, nats.MsgId("reeval-"+envID), nats.Context(ctx)); err != nil {
+			return queued, err
+		}
+		queued++
+	}
+	return queued, nil
 }
 
 func (m *Manager) consumeEnrichment(ctx context.Context) {

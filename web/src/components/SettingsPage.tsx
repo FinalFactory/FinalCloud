@@ -1,7 +1,7 @@
-import type { ReactNode } from 'react';
-import { Boxes, Sparkles, Palette, ServerCog, UserRound, Users } from 'lucide-react';
-import type { ActiveSkin, Manifest, User } from '../api';
-import { adminSections, frameable, hrefFor, routeFor, type CoreSection, type Route } from '../client';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Boxes, ChevronRight, Sparkles, Palette, ServerCog, UserRound, Users } from 'lucide-react';
+import type { ActiveSkin, Manifest, ModuleSettingsSubItem, User } from '../api';
+import { adminSections, frameable, hrefFor, modulePath, routeFor, type CoreSection, type Route } from '../client';
 import type { Scheme, SkinManifest } from '../skin';
 import { ModuleFrame } from './ModuleFrame';
 import { ModuleIcon, Notice } from './shared';
@@ -63,11 +63,37 @@ const core: Record<CoreSection, { label: string; icon: ReactNode; about: string 
   },
 };
 
+interface NavEntryItem {
+  route: SettingsRoute;
+  label: string;
+  icon: ReactNode;
+  warn?: boolean;
+  moduleId?: string;
+  subItems?: { route: SettingsRoute; item: ModuleSettingsSubItem }[];
+}
+
 export function SettingsPage(props: Props) {
   const { user, route, navigate, manifest } = props;
   const admin = user.role === 'admin';
   const moduleSections = frameable(manifest.settings_sections);
-  const groups: { label: string; items: { route: SettingsRoute; label: string; icon: ReactNode; warn?: boolean }[] }[] = [
+
+  const [expanded, setExpanded] = useState<Record<string, boolean>>(() =>
+    route.section === 'module' ? { [route.moduleId]: true } : {},
+  );
+
+  // Members who follow a link to an admin section land on their own account.
+  const shown: SettingsRoute =
+    route.section !== 'module' && adminSections.includes(route.section) && !admin
+      ? { page: 'settings', section: 'account' }
+      : route;
+
+  useEffect(() => {
+    if (shown.section === 'module') {
+      setExpanded((prev) => (prev[shown.moduleId] ? prev : { ...prev, [shown.moduleId]: true }));
+    }
+  }, [shown.section, shown.section === 'module' ? shown.moduleId : '']);
+
+  const groups: { label: string; items: NavEntryItem[] }[] = [
     {
       label: 'Personal',
       items: (['account', 'appearance'] as const).map((section) => ({
@@ -89,22 +115,40 @@ export function SettingsPage(props: Props) {
   if (moduleSections.length)
     groups.push({
       label: 'Modules',
-      items: moduleSections.map((section) => ({
-        route: { page: 'settings', section: 'module', moduleId: section.module_id },
-        label: section.label,
-        icon: <ModuleIcon name={section.icon} />,
-        warn: !section.healthy,
-      })),
+      items: moduleSections.map((section) => {
+        const validSubs = (section.items ?? []).filter((sub) => modulePath(sub.path, section.module_id));
+        return {
+          route: validSubs.length
+            ? { page: 'settings', section: 'module', moduleId: section.module_id, sub: validSubs[0].id }
+            : { page: 'settings', section: 'module', moduleId: section.module_id },
+          label: section.label,
+          icon: <ModuleIcon name={section.icon} />,
+          warn: !section.healthy,
+          moduleId: section.module_id,
+          subItems: validSubs.map((sub) => ({
+            route: { page: 'settings', section: 'module', moduleId: section.module_id, sub: sub.id },
+            item: sub,
+          })),
+        };
+      }),
     });
 
-  // Members who follow a link to an admin section land on their own account.
-  const shown: SettingsRoute =
-    route.section !== 'module' && adminSections.includes(route.section) && !admin
-      ? { page: 'settings', section: 'account' }
-      : route;
   const current = hrefFor(shown);
   const moduleSection =
     shown.section === 'module' ? moduleSections.find((s) => s.module_id === shown.moduleId) : undefined;
+  const validModuleSubs = moduleSection
+    ? (moduleSection.items ?? []).filter((sub) => modulePath(sub.path, moduleSection.module_id))
+    : [];
+  const activeSub =
+    shown.section === 'module' && validModuleSubs.length
+      ? validModuleSubs.find((sub) => sub.id === shown.sub) ?? validModuleSubs[0]
+      : undefined;
+  const activeFramePath = activeSub ? activeSub.path : moduleSection?.path ?? '';
+  const activeFramePathname = activeFramePath ? activeFramePath.split(/[?#]/)[0] : '';
+  const pickerValue =
+    shown.section === 'module' && activeSub
+      ? hrefFor({ page: 'settings', section: 'module', moduleId: shown.moduleId, sub: activeSub.id })
+      : current;
 
   return (
     <div className="settings">
@@ -114,6 +158,52 @@ export function SettingsPage(props: Props) {
           <div key={group.label} className="group">
             <div className="label">{group.label}</div>
             {group.items.map((item) => {
+              const subs = item.subItems ?? [];
+              if (subs.length > 0 && item.moduleId) {
+                const isModuleActive = shown.section === 'module' && shown.moduleId === item.moduleId;
+                const isOpen = !!expanded[item.moduleId];
+                return (
+                  <div key={item.moduleId} className="settingsExpandable">
+                    <button
+                      type="button"
+                      className={'settingsParent' + (isModuleActive && !isOpen ? ' active' : '')}
+                      aria-expanded={isOpen}
+                      onClick={() => {
+                        if (!isOpen) {
+                          setExpanded((prev) => ({ ...prev, [item.moduleId!]: true }));
+                          if (!isModuleActive) navigate(item.route);
+                        } else {
+                          setExpanded((prev) => ({ ...prev, [item.moduleId!]: false }));
+                        }
+                      }}
+                    >
+                      {item.icon}
+                      <span className="clip grow">{item.label}</span>
+                      {item.warn && <i className="dot amber" title="Not responding" />}
+                      <ChevronRight className={'settingsChevron' + (isOpen ? ' open' : '')} />
+                    </button>
+                    {isOpen && (
+                      <div className="settingsSubNav">
+                        {subs.map(({ route: subRoute, item: sub }) => {
+                          const isSubActive = isModuleActive && activeSub?.id === sub.id;
+                          return (
+                            <button
+                              key={sub.id}
+                              type="button"
+                              className={isSubActive ? 'active' : ''}
+                              aria-current={isSubActive ? 'page' : undefined}
+                              onClick={() => navigate(subRoute)}
+                            >
+                              {sub.icon && <ModuleIcon name={sub.icon} />}
+                              <span className="clip grow">{sub.label}</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                );
+              }
               const href = hrefFor(item.route);
               return (
                 <button
@@ -137,16 +227,24 @@ export function SettingsPage(props: Props) {
         <span className="label">Settings</span>
         <select
           aria-label="Settings section"
-          value={current}
+          value={pickerValue}
           onChange={(e) => navigate(routeFor(e.target.value))}
         >
           {groups.map((group) => (
             <optgroup key={group.label} label={group.label}>
-              {group.items.map((item) => (
-                <option key={hrefFor(item.route)} value={hrefFor(item.route)}>
-                  {item.label}
-                </option>
-              ))}
+              {group.items.flatMap((item) =>
+                item.subItems?.length
+                  ? item.subItems.map(({ route: subRoute, item: sub }) => (
+                      <option key={hrefFor(subRoute)} value={hrefFor(subRoute)}>
+                        {item.label} — {sub.label}
+                      </option>
+                    ))
+                  : [
+                      <option key={hrefFor(item.route)} value={hrefFor(item.route)}>
+                        {item.label}
+                      </option>,
+                    ],
+              )}
             </optgroup>
           ))}
         </select>
@@ -156,9 +254,10 @@ export function SettingsPage(props: Props) {
         moduleSection ? (
           <div className="settingsFrame">
             <ModuleFrame
-              key={moduleSection.path}
-              src={moduleSection.path}
-              title={moduleSection.label + ' settings'}
+              key={moduleSection.module_id + ':' + activeFramePathname}
+              src={activeFramePath}
+              settingsSection={activeSub?.id}
+              title={activeSub ? `${moduleSection.label} — ${activeSub.label}` : moduleSection.label + ' settings'}
               healthy={moduleSection.healthy}
               retry={props.refresh}
               manage={admin ? () => navigate({ page: 'settings', section: 'modules' }) : undefined}

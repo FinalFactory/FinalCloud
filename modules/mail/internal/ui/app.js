@@ -294,14 +294,14 @@ function paintIdentity() {
 }
 send.elements.account_id.onchange = paintIdentity;
 
-function compose(mode, m) {
+function compose(mode, m, defaultAccountId) {
   if (!accounts.length) return;
   send.reset();
   files = [];
   renderFiles();
   const f = send.elements;
   $("#subjectTitle").textContent = mode;
-  f.account_id.value = m?.account_id || filter || accounts[0].id;
+  f.account_id.value = m?.account_id || defaultAccountId || filter || accounts[0].id;
   replyTo = "";
   let quote = "";
   const forward = mode === "Forward";
@@ -1101,7 +1101,7 @@ async function loadRules() {
         <small>Match ${esc(r.match_mode)} · ${plural(r.conditions.length, "condition")} → ${esc(summary.join(", ") || "No actions")}</small>
       </div>
       <label class="switch"><input type="checkbox" role="switch" aria-label="Enable ${esc(r.name)}" ${r.enabled ? "checked" : ""}>${r.enabled ? "Enabled" : "Disabled"}</label>
-      <div class="actions"><button type="button" class="sm ghost" data-edit>Edit</button><button type="button" class="sm ghost danger" data-delete>Delete</button></div>
+      <div class="actions"><button type="button" class="sm ghost" data-run>Run now</button><button type="button" class="sm ghost" data-edit>Edit</button><button type="button" class="sm ghost danger" data-delete>Delete</button></div>
     </div>`;
       })
       .join("") ||
@@ -1130,6 +1130,18 @@ $("#rules").onclick = async (e) => {
   const r = rules.find(
     (rule) => rule.id === btn.closest("[data-rule]").dataset.rule,
   );
+  if (!r) return;
+  if (btn.hasAttribute("data-run")) {
+    return run(async () => {
+      btn.disabled = true;
+      try {
+        const res = await api("rules/run", "POST", { rule_id: r.id, view: "all" });
+        notice(`"${r.name}" scanned ${res.scanned} · ${res.matched} matched · ${res.updated} updated`);
+      } finally {
+        btn.disabled = false;
+      }
+    })();
+  }
   if (btn.hasAttribute("data-edit")) return editRule(r);
   if (confirm('Delete rule "' + r.name + '"?'))
     await run(async () => {
@@ -1137,6 +1149,18 @@ $("#rules").onclick = async (e) => {
       await loadRules();
     })();
 };
+if ($("#runAllRules")) {
+  $("#runAllRules").onclick = run(async () => {
+    const btn = $("#runAllRules");
+    btn.disabled = true;
+    try {
+      const res = await api("rules/run", "POST", { view: "all" });
+      notice(`Rules scanned ${res.scanned} · ${res.matched} matched · ${res.updated} updated`);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
 
 function addCondition(
   c = { field: "subject", operator: "contains", value: "" },
@@ -1281,8 +1305,91 @@ function listHead() {
   $("#listHead").innerHTML =
     `<strong>${esc(where)}</strong><span>· ${esc(who)}</span><small>${unread ? unread + " unread" : accounts.length ? total + (one ? "message" : "messages") : ""}</small>`;
 }
+const selectedIds = new Set();
+let lastPickedId = "";
+
+function pruneSelection() {
+  const visible = new Set(messages.map((m) => m.id));
+  for (const id of [...selectedIds]) {
+    if (!visible.has(id)) selectedIds.delete(id);
+  }
+}
+
+function renderBulkBar() {
+  const bar = $("#bulkBar");
+  const listEl = $("#list");
+  if (!bar || !listEl) return;
+  pruneSelection();
+  const n = selectedIds.size;
+  listEl.classList.toggle("selecting", n > 0);
+  if (!n) {
+    bar.hidden = true;
+    bar.innerHTML = "";
+    return;
+  }
+  const allPicked = messages.length > 0 && n === messages.length;
+  bar.hidden = false;
+  bar.innerHTML = `
+    <strong>${n} selected</strong>
+    <button type="button" class="tool" data-bulk="toggle-all">${allPicked ? "None" : "Select all"}</button>
+    <button type="button" class="tool" data-bulk="mark_read" title="Mark selected as read">${icon("mail-open")}<span>Read</span></button>
+    <button type="button" class="tool" data-bulk="mark_unread" title="Mark selected as unread">${icon("mail")}<span>Unread</span></button>
+    <button type="button" class="tool" data-bulk="archive" title="Archive selected">${icon("archive")}<span>Archive</span></button>
+    <button type="button" class="tool" data-bulk="run-rules" title="Run automation rules on selected">${icon("zap")}<span>Run rules</span></button>
+    <button type="button" class="tool" data-bulk="reevaluate" title="Re-evaluate selected with AI">${icon("spark")}<span>AI</span></button>
+    ${view === "trash"
+      ? `<button type="button" class="tool" data-bulk="restore">${icon("restore")}<span>Restore</span></button><button type="button" class="tool danger" data-bulk="delete_permanent">${icon("trash")}<span>Delete</span></button>`
+      : `<button type="button" class="tool danger" data-bulk="trash" title="Move selected to Trash">${icon("trash")}<span>Trash</span></button>`}
+    <span class="grow"></span>
+    <button type="button" class="tool" data-bulk="clear" aria-label="Clear selection" title="Clear selection">${icon("close")}</button>
+  `;
+}
+
+async function runBulkAction(action, scope, confirmText) {
+  if (confirmText && !confirm(confirmText)) return;
+  const res = await api("messages/bulk", "POST", { action, ...scope });
+  selectedIds.clear();
+  if (selected && (action === "trash" || action === "archive" || action === "spam" || action === "delete_permanent" || action === "empty_trash" || action === "empty_spam")) {
+    closeReader();
+  }
+  await refresh();
+  const labels = {
+    mark_read: "Marked read",
+    mark_unread: "Marked unread",
+    star: "Starred",
+    unstar: "Removed star",
+    archive: "Archived",
+    unarchive: "Moved to Inbox",
+    spam: "Marked as spam",
+    not_spam: "Moved out of spam",
+    trash: "Moved to Trash",
+    restore: "Restored",
+    delete_permanent: "Deleted permanently",
+    empty_trash: "Emptied Trash",
+    empty_spam: "Emptied Spam",
+  };
+  const countTxt = typeof res?.affected === "number" ? ` (${plural(res.affected, "message")})` : "";
+  notice((labels[action] || "Updated") + countTxt);
+}
+
+async function runRulesScope(scope) {
+  const res = await api("rules/run", "POST", scope);
+  await refresh();
+  notice(`Rules scanned ${res.scanned} · ${res.matched} matched · ${res.updated} updated`);
+}
+
+async function reevaluateScope(scope) {
+  const res = await api("messages/reevaluate", "POST", scope);
+  if (!res?.queued) {
+    notice("No messages matched for AI re-evaluation");
+  } else {
+    notice(`Queued ${plural(res.queued, "message")} for AI re-evaluation`);
+  }
+}
+
 function rows() {
   listHead();
+  pruneSelection();
   $("#list").innerHTML =
     messages
       .map((m) => {
@@ -1291,10 +1398,12 @@ function rows() {
         const sender = who || "(Unknown sender)";
         const subject = m.subject || "(No subject)";
         const current = m.id === selected?.id;
+        const picked = selectedIds.has(m.id);
         const labels = m.labels || [];
         const star = m.is_starred ? "Remove star" : "Add star";
-        return `<div class="message${m.is_read ? "" : " unread"}${current ? " current" : ""}" data-id="${esc(m.id)}">
+        return `<div class="message${m.is_read ? "" : " unread"}${current ? " current" : ""}${picked ? " picked" : ""}" data-id="${esc(m.id)}">
       <button type="button" class="open" ${current ? 'aria-current="true"' : ""} aria-label="${esc((m.is_read ? "" : "Unread. ") + sender + ". " + subject)}"></button>
+      <input type="checkbox" class="pick" data-pick ${picked ? "checked" : ""} aria-label="Select ${esc(subject)}" />
       <span class="dot"></span>
       <div class="line who"><span class="sender">${sent ? "<i>To </i>" : ""}${highlight(sender)}</span>${m.possible_prompt_injection ? icon("alert", "warn") : ""}${m.has_attachments ? icon("clip") : ""}<time datetime="${esc(m.received_at)}">${esc(shortDate(m.received_at))}</time></div>
       <div class="line"><span class="subject">${highlight(subject)}</span>${filter ? "" : accountPill(m)}</div>
@@ -1311,6 +1420,7 @@ function rows() {
       "beforeend",
       '<button type="button" id="more">Load more</button>',
     );
+  renderBulkBar();
 }
 
 let hasMore = false;
@@ -1942,6 +2052,9 @@ function renderDetail(m, html = !!m.body_html?.trim()) {
       ${tool(`data-flag="is_read" ${pendingRead.has(m.id) ? "disabled" : ""}`, m.is_read ? "mail" : "mail-open", m.is_read ? "Mark unread" : "Mark read", "aux")}
       ${tool('data-flag="is_deleted"', m.is_deleted ? "restore" : "trash", m.is_deleted ? "Restore from Trash" : "Move to Trash", "aux", m.is_deleted ? "Restore" : "Trash")}
       ${m.is_deleted ? tool('id="purge"', "trash", "Delete permanently", "aux danger", "Delete forever") : ""}
+      <span class="sep"></span>
+      ${tool('id="runRulesMsg"', "zap", "Run automation rules on this message", "aux", "Run rules")}
+      ${tool('id="reevalMsg"', "spark", "Re-evaluate this message with AI", "aux", "Re-evaluate AI")}
       <span class="grow"></span>
       ${m.body_html?.trim() ? '<div class="seg" role="group" aria-label="Message format"><button type="button" id="htmlButton">HTML</button><button type="button" id="plainButton">Plain</button></div>' : ""}
     </div>
@@ -2018,6 +2131,13 @@ function renderDetail(m, html = !!m.body_html?.trim()) {
     const key = b.dataset.flag;
     b.onclick = run(() => updateMessage(m, { [key]: !m[key] }));
   }
+  if ($("#runRulesMsg"))
+    $("#runRulesMsg").onclick = run(async () => {
+      await runRulesScope({ message_ids: [m.id] });
+      if (selected?.id === m.id) await openMessage(m.id);
+    });
+  if ($("#reevalMsg"))
+    $("#reevalMsg").onclick = run(() => reevaluateScope({ message_ids: [m.id] }));
   if ($("#purge"))
     $("#purge").onclick = run(async () => {
       if (
@@ -2111,13 +2231,290 @@ async function openMessage(id) {
 }
 $("#list").onclick = run(async (e) => {
   if (e.target.id === "more") return loadMessages(true);
-  const id = e.target.closest("[data-id]")?.dataset.id;
+  const rowEl = e.target.closest("[data-id]");
+  const id = rowEl?.dataset.id;
   if (!id) return;
+  if (e.target.closest("[data-pick]")) {
+    const checked = e.target.checked;
+    if (e.shiftKey && lastPickedId) {
+      const a = messages.findIndex((m) => m.id === lastPickedId);
+      const b = messages.findIndex((m) => m.id === id);
+      if (a >= 0 && b >= 0) {
+        const [lo, hi] = a < b ? [a, b] : [b, a];
+        for (let i = lo; i <= hi; i++) {
+          if (checked) selectedIds.add(messages[i].id);
+          else selectedIds.delete(messages[i].id);
+        }
+      }
+    } else {
+      if (checked) selectedIds.add(id);
+      else selectedIds.delete(id);
+    }
+    lastPickedId = id;
+    rows();
+    return;
+  }
   if (e.target.closest("[data-star]")) {
     const row = messages.find((m) => m.id === id);
     return updateMessage(row, { is_starred: !row.is_starred });
   }
   await openMessage(id);
+});
+if ($("#bulkBar")) {
+  $("#bulkBar").onclick = run(async (e) => {
+    const btn = e.target.closest("[data-bulk]");
+    if (!btn) return;
+    const act = btn.dataset.bulk;
+    if (act === "clear") {
+      selectedIds.clear();
+      rows();
+      return;
+    }
+    if (act === "toggle-all") {
+      if (selectedIds.size === messages.length) selectedIds.clear();
+      else messages.forEach((m) => selectedIds.add(m.id));
+      rows();
+      return;
+    }
+    const ids = [...selectedIds];
+    if (!ids.length) return;
+    if (act === "run-rules") return runRulesScope({ message_ids: ids });
+    if (act === "reevaluate") return reevaluateScope({ message_ids: ids });
+    const confirmMsg =
+      act === "delete_permanent"
+        ? `Permanently delete ${plural(ids.length, "message")}? This cannot be undone.`
+        : "";
+    await runBulkAction(act, { message_ids: ids }, confirmMsg);
+  });
+}
+
+// Context menu (right-click on accounts, folders, labels, and messages)
+const ctxMenu = $("#ctxMenu");
+let ctxActions = [];
+function closeCtxMenu() {
+  if (!ctxMenu || ctxMenu.hidden) return;
+  ctxMenu.hidden = true;
+  ctxMenu.innerHTML = "";
+  ctxActions = [];
+}
+function openCtxMenu(x, y, title, items) {
+  if (!ctxMenu) return;
+  const visible = items.filter(Boolean);
+  if (!visible.length) return;
+  ctxActions = [];
+  ctxMenu.innerHTML =
+    (title ? `<div class="ctxHead">${esc(title)}</div>` : "") +
+    visible
+      .map((item) => {
+        if (item === "---") return "<hr>";
+        const idx = ctxActions.push(item) - 1;
+        return `<button type="button" role="menuitem" data-ctx-idx="${idx}" class="${item.danger ? "danger" : ""}">${item.icon ? icon(item.icon) : ""}<span>${esc(item.label)}</span></button>`;
+      })
+      .join("");
+  ctxMenu.hidden = false;
+  const rect = ctxMenu.getBoundingClientRect();
+  const left = Math.max(8, Math.min(x, window.innerWidth - rect.width - 8));
+  const top = Math.max(8, Math.min(y, window.innerHeight - rect.height - 8));
+  ctxMenu.style.left = left + "px";
+  ctxMenu.style.top = top + "px";
+}
+if (ctxMenu) {
+  ctxMenu.onclick = run(async (e) => {
+    const btn = e.target.closest("[data-ctx-idx]");
+    if (!btn) return;
+    const item = ctxActions[Number(btn.dataset.ctxIdx)];
+    closeCtxMenu();
+    if (item?.onClick) await item.onClick();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!ctxMenu.hidden && !ctxMenu.contains(e.target)) closeCtxMenu();
+  });
+  document.addEventListener("scroll", closeCtxMenu, true);
+  window.addEventListener("blur", closeCtxMenu);
+}
+
+function currentAccountScope() {
+  if (filter) return { account_id: filter };
+  if (filterGroup?.ids?.length) return { account_ids: filterGroup.ids };
+  return {};
+}
+
+async function copyText(text, label) {
+  if (!navigator.clipboard) throw Error("Clipboard unavailable");
+  await navigator.clipboard.writeText(text);
+  notice(label + " copied");
+}
+
+function openMailSettings() {
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: "finalcloud:navigate", path: "/settings/m/core.mail" }, location.origin);
+  } else {
+    location.search = "?view=settings";
+  }
+}
+
+document.addEventListener("contextmenu", (e) => {
+  if (settings) return;
+  // 1. Message row context menu
+  const msgEl = e.target.closest("#list .message[data-id]");
+  if (msgEl) {
+    e.preventDefault();
+    const id = msgEl.dataset.id;
+    const m = messages.find((item) => item.id === id);
+    if (!m) return;
+    if (selectedIds.size > 1 && selectedIds.has(id)) {
+      const ids = [...selectedIds];
+      openCtxMenu(e.clientX, e.clientY, `${ids.length} messages selected`, [
+        { icon: "mail-open", label: "Mark all as read", onClick: () => runBulkAction("mark_read", { message_ids: ids }) },
+        { icon: "mail", label: "Mark all as unread", onClick: () => runBulkAction("mark_unread", { message_ids: ids }) },
+        { icon: "star", label: "Star all", onClick: () => runBulkAction("star", { message_ids: ids }) },
+        { icon: "archive", label: "Archive all", onClick: () => runBulkAction("archive", { message_ids: ids }) },
+        "---",
+        { icon: "zap", label: "Run rules on selected", onClick: () => runRulesScope({ message_ids: ids }) },
+        { icon: "spark", label: "Re-evaluate selected with AI", onClick: () => reevaluateScope({ message_ids: ids }) },
+        "---",
+        view === "trash"
+          ? { icon: "restore", label: "Restore selected", onClick: () => runBulkAction("restore", { message_ids: ids }) }
+          : { icon: "trash", label: "Move selected to Trash", danger: true, onClick: () => runBulkAction("trash", { message_ids: ids }) },
+        view === "trash"
+          ? { icon: "trash", label: "Delete permanently", danger: true, onClick: () => runBulkAction("delete_permanent", { message_ids: ids }, `Permanently delete ${plural(ids.length, "message")}? This cannot be undone.`) }
+          : null,
+        { icon: "close", label: "Clear selection", onClick: () => { selectedIds.clear(); rows(); } },
+      ]);
+      return;
+    }
+    const openAndCompose = async (mode) => {
+      const full = selected?.id === m.id ? selected : await api(path(m.id));
+      compose(mode, full);
+    };
+    openCtxMenu(e.clientX, e.clientY, m.subject || "(No subject)", [
+      { icon: "reply", label: "Reply", onClick: () => openAndCompose("Reply") },
+      { icon: "reply-all", label: "Reply all", onClick: () => openAndCompose("Reply all") },
+      { icon: "forward", label: "Forward", onClick: () => openAndCompose("Forward") },
+      "---",
+      { icon: m.is_read ? "mail" : "mail-open", label: m.is_read ? "Mark as unread" : "Mark as read", onClick: () => updateMessage(m, { is_read: !m.is_read }) },
+      { icon: "star", label: m.is_starred ? "Remove star" : "Add star", onClick: () => updateMessage(m, { is_starred: !m.is_starred }) },
+      { icon: m.is_archived ? "inbox" : "archive", label: m.is_archived ? "Move to Inbox" : "Archive", onClick: () => updateMessage(m, { is_archived: !m.is_archived }) },
+      { icon: m.is_spam ? "inbox" : "spam", label: m.is_spam ? "Not spam" : "Mark as spam", onClick: () => updateMessage(m, { is_spam: !m.is_spam }) },
+      "---",
+      { icon: "zap", label: "Run rules on this message", onClick: () => runRulesScope({ message_ids: [m.id] }) },
+      { icon: "spark", label: "Re-evaluate with AI", onClick: () => reevaluateScope({ message_ids: [m.id] }) },
+      m.from_addr ? { icon: "copy", label: "Copy sender address", onClick: () => copyText(m.from_addr, "Sender address") } : null,
+      "---",
+      m.is_deleted
+        ? { icon: "restore", label: "Restore from Trash", onClick: () => updateMessage(m, { is_deleted: false }) }
+        : { icon: "trash", label: "Move to Trash", danger: true, onClick: () => updateMessage(m, { is_deleted: true }) },
+      m.is_deleted
+        ? {
+            icon: "trash",
+            label: "Delete permanently",
+            danger: true,
+            onClick: async () => {
+              if (!confirm("Permanently delete this message? This cannot be undone.")) return;
+              await api(path(m.id), "DELETE");
+              if (selected?.id === m.id) closeReader();
+              await refresh();
+            },
+          }
+        : null,
+    ]);
+    return;
+  }
+
+  // 2. Account / group / All accounts context menu
+  const acctBtn = e.target.closest("#filters button");
+  if (acctBtn) {
+    e.preventDefault();
+    if (acctBtn.dataset.group) {
+      const mode = effectiveAccountSort();
+      const { buckets } = buildAccountBuckets(mode, duplicateLabelSet());
+      const grp = buckets.find((g) => g.key === acctBtn.dataset.group);
+      if (!grp) return;
+      openCtxMenu(e.clientX, e.clientY, grp.label, [
+        { icon: "mail-open", label: "Mark all as read", onClick: () => runBulkAction("mark_read", { view: "inbox", account_ids: grp.ids }) },
+        { icon: "sync", label: "Sync all accounts", onClick: async () => { await api("sync-all", "POST"); notice("Sync triggered"); } },
+        "---",
+        { icon: "zap", label: "Run rules on group", onClick: () => runRulesScope({ view: "all", account_ids: grp.ids }) },
+        { icon: "spark", label: "Re-evaluate recent with AI", onClick: () => reevaluateScope({ view: "inbox", account_ids: grp.ids }) },
+      ]);
+      return;
+    }
+    if ("id" in acctBtn.dataset) {
+      const acctId = acctBtn.dataset.id;
+      if (!acctId) {
+        openCtxMenu(e.clientX, e.clientY, "All accounts", [
+          { icon: "mail-open", label: "Mark all Inbox as read", onClick: () => runBulkAction("mark_read", { view: "inbox" }) },
+          { icon: "sync", label: "Sync all accounts", onClick: async () => { await api("sync-all", "POST"); notice("Sync triggered"); } },
+          "---",
+          { icon: "zap", label: "Run all rules", onClick: () => runRulesScope({ view: "all" }) },
+          { icon: "spark", label: "Re-evaluate recent with AI", onClick: () => reevaluateScope({ view: "inbox" }) },
+          "---",
+          { icon: "mail", label: "Account settings…", onClick: openMailSettings },
+        ]);
+        return;
+      }
+      const acct = accounts.find((a) => a.id === acctId);
+      if (!acct) return;
+      openCtxMenu(e.clientX, e.clientY, acct.email_address, [
+        { icon: "mail-open", label: "Mark all as read", onClick: () => runBulkAction("mark_read", { view: "inbox", account_id: acct.id }) },
+        { icon: "sync", label: "Sync account", onClick: async () => { await api(`accounts/${encodeURIComponent(acct.id)}/sync`, "POST"); notice("Sync triggered for " + acct.email_address); } },
+        { icon: "edit", label: "New email from this account", onClick: () => compose("New email", null, acct.id) },
+        "---",
+        { icon: "zap", label: "Run rules on account", onClick: () => runRulesScope({ view: "all", account_id: acct.id }) },
+        { icon: "spark", label: "Re-evaluate recent with AI", onClick: () => reevaluateScope({ view: "inbox", account_id: acct.id }) },
+        "---",
+        { icon: "copy", label: "Copy email address", onClick: () => copyText(acct.email_address, "Email address") },
+        { icon: "mail", label: "Account settings…", onClick: openMailSettings },
+      ]);
+      return;
+    }
+  }
+
+  // 3. Folder context menu
+  const folderBtn = e.target.closest("#folders button[data-view]");
+  if (folderBtn) {
+    e.preventDefault();
+    const fView = folderBtn.dataset.view;
+    const fName = FOLDERS.find(([id]) => id === fView)?.[1] || fView;
+    const acctScope = currentAccountScope();
+    openCtxMenu(e.clientX, e.clientY, fName, [
+      fView !== "sent" && fView !== "trash"
+        ? { icon: "mail-open", label: "Mark all as read", onClick: () => runBulkAction("mark_read", { view: fView, ...acctScope }) }
+        : null,
+      fView === "inbox" || fView === "all" || fView === "archived" || fView === "starred"
+        ? { icon: "zap", label: "Run rules on " + fName, onClick: () => runRulesScope({ view: fView, ...acctScope }) }
+        : null,
+      fView === "inbox" || fView === "all" || fView === "spam"
+        ? { icon: "spark", label: "Re-evaluate recent with AI", onClick: () => reevaluateScope({ view: fView, ...acctScope }) }
+        : null,
+      fView === "trash"
+        ? { icon: "trash", label: "Empty Trash", danger: true, onClick: () => runBulkAction("empty_trash", acctScope, "Permanently delete all messages in Trash? This cannot be undone.") }
+        : null,
+      fView === "spam"
+        ? { icon: "trash", label: "Empty Spam", danger: true, onClick: () => runBulkAction("empty_spam", acctScope, "Permanently delete all messages in Spam? This cannot be undone.") }
+        : null,
+      "---",
+      { icon: "sync", label: "Sync all accounts", onClick: async () => { await api("sync-all", "POST"); notice("Sync triggered"); } },
+    ]);
+    return;
+  }
+
+  // 4. Label context menu
+  const labelBtn = e.target.closest("#labelsNav button[data-label-view]");
+  if (labelBtn) {
+    e.preventDefault();
+    const rawLbl = labelBtn.dataset.labelView;
+    const acctScope = currentAccountScope();
+    openCtxMenu(e.clientX, e.clientY, "Label · " + formatLabel(rawLbl), [
+      { icon: "mail-open", label: "Mark all as read", onClick: () => runBulkAction("mark_read", { label: rawLbl, ...acctScope }) },
+      { icon: "archive", label: "Archive all", onClick: () => runBulkAction("archive", { label: rawLbl, ...acctScope }) },
+      "---",
+      { icon: "zap", label: "Run rules on label", onClick: () => runRulesScope({ label: rawLbl, ...acctScope }) },
+      { icon: "spark", label: "Re-evaluate with AI", onClick: () => reevaluateScope({ label: rawLbl, ...acctScope }) },
+      "---",
+      { icon: "trash", label: "Move all to Trash", danger: true, onClick: () => runBulkAction("trash", { label: rawLbl, ...acctScope }, `Move all messages labeled "${formatLabel(rawLbl)}" to Trash?`) },
+    ]);
+  }
 });
 document.addEventListener("keydown", (event) => {
   if (
@@ -2131,6 +2528,15 @@ document.addEventListener("keydown", (event) => {
   )
     return;
   if (event.key === "Escape") {
+    if (ctxMenu && !ctxMenu.hidden) {
+      closeCtxMenu();
+      return;
+    }
+    if (selectedIds.size > 0) {
+      selectedIds.clear();
+      rows();
+      return;
+    }
     if (selected || opening) closeReader();
     return;
   }

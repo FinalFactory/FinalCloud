@@ -11,11 +11,12 @@ export type Route =
   | { page: 'home' }
   | { page: 'approvals' }
   | { page: 'settings'; section: CoreSection }
-  | { page: 'settings'; section: 'module'; moduleId: string }
+  | { page: 'settings'; section: 'module'; moduleId: string; sub?: string }
   | { page: 'module'; moduleId: string; path: string };
 
 const origin = 'http://core.invalid';
 const moduleIdPattern = /^[a-z0-9]+\.[a-z0-9-]+$/; // same shape the SDK enforces for module.yaml ids
+const subIdPattern = /^[a-z0-9][a-z0-9-]*$/;
 const isCoreSection = (value: string): value is CoreSection => (coreSections as readonly string[]).includes(value);
 
 /**
@@ -49,8 +50,11 @@ export function routeFor(location: string): Route {
   if (parts[0] === 'approvals' && parts.length === 1) return { page: 'approvals' };
   if (parts[0] === 'modules' && parts.length === 1) return { page: 'settings', section: 'modules' };
   if (parts[0] === 'settings') {
-    if (parts[1] === 'm' && moduleIdPattern.test(parts[2] ?? '') && parts.length === 3)
-      return { page: 'settings', section: 'module', moduleId: parts[2] };
+    if (parts[1] === 'm' && moduleIdPattern.test(parts[2] ?? '')) {
+      if (parts.length === 3) return { page: 'settings', section: 'module', moduleId: parts[2] };
+      if (parts.length === 4 && subIdPattern.test(parts[3] ?? ''))
+        return { page: 'settings', section: 'module', moduleId: parts[2], sub: parts[3] };
+    }
     return { page: 'settings', section: parts.length === 2 && isCoreSection(parts[1]) ? parts[1] : 'account' };
   }
   // `/app/<id>/…` is the shell's address for a module page. `/m/<id>/…` is the
@@ -70,7 +74,9 @@ export function hrefFor(route: Route): string {
     case 'approvals':
       return '/approvals';
     case 'settings':
-      return route.section === 'module' ? '/settings/m/' + route.moduleId : '/settings/' + route.section;
+      return route.section === 'module'
+        ? '/settings/m/' + route.moduleId + (route.sub ? '/' + route.sub : '')
+        : '/settings/' + route.section;
     case 'module':
       return '/app' + route.path.slice(2);
   }

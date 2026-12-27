@@ -265,6 +265,7 @@
               <svg class="i" aria-hidden="true"><use href="#i-help" /></svg>
             </button>
           </div>
+          <div id="bulkBar" class="bulkBar" hidden></div>
           <div id="acctErrorBanner" class="acctBanner" role="alert" hidden></div>
           <div id="list"></div>
         </div>
@@ -417,15 +418,23 @@
                 first. All matching rules apply.</small
               >
             </div>
-            <button type="button" class="primary sm" id="newRule">
-              <svg class="i" aria-hidden="true"><use href="#i-plus" /></svg>Add
-              rule
-            </button>
+            <div class="actions">
+              <button type="button" class="ghost sm" id="runAllRules">
+                <svg class="i" aria-hidden="true"><use href="#i-zap" /></svg>Run
+                all rules
+              </button>
+              <button type="button" class="primary sm" id="newRule">
+                <svg class="i" aria-hidden="true"><use href="#i-plus" /></svg>Add
+                rule
+              </button>
+            </div>
           </div>
           <div class="rows" id="rules"></div>
         </section>
       </section>
     </main>
+
+    <div id="ctxMenu" class="ctxMenu" role="menu" hidden></div>
 
     <dialog id="shortcuts" aria-labelledby="shortcutsTitle">
       <form method="dialog">

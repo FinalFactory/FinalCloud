@@ -234,12 +234,19 @@ func (s *Server) handleUIManifest(w http.ResponseWriter, r *http.Request) {
 		MobileMode string `json:"mobile_mode"`
 		Healthy    bool   `json:"healthy"`
 	}
+	type settingsSubItem struct {
+		ID    string `json:"id"`
+		Label string `json:"label"`
+		Icon  string `json:"icon,omitempty"`
+		Path  string `json:"path"`
+	}
 	type settingsSection struct {
-		ModuleID string `json:"module_id"`
-		Label    string `json:"label"`
-		Icon     string `json:"icon"`
-		Path     string `json:"path"`
-		Healthy  bool   `json:"healthy"`
+		ModuleID string            `json:"module_id"`
+		Label    string            `json:"label"`
+		Icon     string            `json:"icon"`
+		Path     string            `json:"path"`
+		Healthy  bool              `json:"healthy"`
+		Items    []settingsSubItem `json:"items,omitempty"`
 	}
 	sections := make([]settingsSection, 0)
 	nav := make([]navEntry, 0)
@@ -252,7 +259,27 @@ func (s *Server) handleUIManifest(w http.ResponseWriter, r *http.Request) {
 			if items := m.Manifest.UI.NavItems; len(items) > 0 {
 				icon = items[0].Icon
 			}
-			sections = append(sections, settingsSection{ModuleID: m.ID, Label: m.Name, Icon: icon, Path: "/m/" + m.ID + "/" + strings.TrimLeft(path, "/"), Healthy: m.Healthy})
+			var subItems []settingsSubItem
+			for _, sub := range m.Manifest.UI.SettingsItems {
+				subPath := sub.Path
+				if !strings.HasPrefix(subPath, "/m/") {
+					subPath = "/m/" + m.ID + "/" + strings.TrimLeft(subPath, "/")
+				}
+				subItems = append(subItems, settingsSubItem{
+					ID:    sub.ID,
+					Label: sub.Label,
+					Icon:  sub.Icon,
+					Path:  subPath,
+				})
+			}
+			sections = append(sections, settingsSection{
+				ModuleID: m.ID,
+				Label:    m.Name,
+				Icon:     icon,
+				Path:     "/m/" + m.ID + "/" + strings.TrimLeft(path, "/"),
+				Healthy:  m.Healthy,
+				Items:    subItems,
+			})
 		}
 		for _, item := range m.Manifest.UI.NavItems {
 			mode := item.MobileMode

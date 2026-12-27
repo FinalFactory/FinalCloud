@@ -547,12 +547,39 @@ async function saveSettings(k) {
   notice("Settings saved");
   await loadSettings();
 }
-async function view(v) {
+const SETTINGS_SECTIONS = {
+  email: "s-email",
+  discord: "s-discord",
+  ai: "s-ai",
+  canned: "s-canned",
+};
+function showSettingsSection(sec) {
+  const key = SETTINGS_SECTIONS[sec] ? sec : "email";
+  desk.dataset.section = key;
+  for (const [k, id] of Object.entries(SETTINGS_SECTIONS)) {
+    const el = $("#" + id);
+    if (el) el.hidden = k !== key;
+  }
+  const body = $("#sbody");
+  if (body) body.scrollTop = 0;
+}
+function openSettings(sec = "email") {
+  const key = SETTINGS_SECTIONS[sec] ? sec : "email";
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage(
+      { type: "finalcloud:navigate", path: "/settings/m/core.desk/" + key },
+      location.origin,
+    );
+    return;
+  }
+  return view("settings", key);
+}
+async function view(v, sec) {
   closePop();
   desk.dataset.view = v;
-  $$("[data-act=view][role=tab]").forEach((b) => b.setAttribute("aria-selected", b.dataset.v === v));
   if (v === "settings") {
     sources = null;
+    showSettingsSection(sec || desk.dataset.section || "email");
     renderSettings();
     await Promise.all([
       loadSettings(),
@@ -689,7 +716,7 @@ async function act(button) {
   if (S.pop && !["canned", "closepop", "cn-save"].includes(act)) closePop();
   switch (act) {
     case "view":
-      return view(v);
+      return v === "settings" ? openSettings("email") : view(v);
     case "status":
       S.status = v;
       return loadList();
@@ -873,9 +900,7 @@ async function act(button) {
       return;
     }
     case "cn-manage":
-      await view("settings");
-      $("#s-canned").scrollIntoView();
-      return;
+      return openSettings("canned");
     case "cn-new":
       return editCanned(id);
     case "cn-delete":
@@ -994,8 +1019,12 @@ function event(name) {
 }
 window.addEventListener("finalcloud:event", (e) => event(e.detail?.type || e.detail?.event || e.detail));
 window.addEventListener("message", (e) => {
-  if (e.origin === location.origin && e.source === window.parent && e.data?.type === "finalcloud:event")
-    event(e.data.event);
+  if (e.origin !== location.origin || e.source !== window.parent) return;
+  if (e.data?.type === "finalcloud:event") event(e.data.event);
+  if (e.data?.type === "finalcloud:settings-section") {
+    if (desk.dataset.view !== "settings") safe(view)("settings", e.data.section);
+    else showSettingsSection(e.data.section);
+  }
 });
 setInterval(
   safe(async () => {
@@ -1007,7 +1036,7 @@ safe(async () => {
   await Promise.all([loadSettings(), loadRules(), loadCanned()]);
   await loadList();
   const params = new URLSearchParams(location.search);
-  if (params.get("view") === "settings") return view("settings");
+  if (params.get("view") === "settings") return view("settings", params.get("section") || "email");
   const link = params.get("deep_link") || "";
   let id = params.get("item") || link.split("/").pop();
   if (id && link.includes("/contact/"))

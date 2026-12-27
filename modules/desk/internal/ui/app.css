@@ -741,7 +741,8 @@ body {
   border-bottom-color: var(--accent);
 }
 .desk[data-view="inbox"] .settings,
-.desk[data-view="settings"] .inbox {
+.desk[data-view="settings"] .inbox,
+.desk[data-view="settings"] .mh {
   display: none;
 }
 
@@ -1830,7 +1831,7 @@ details.sum footer {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
 }
 .snav {
   display: flex;

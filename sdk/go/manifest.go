@@ -11,8 +11,9 @@ import (
 )
 
 var (
-	moduleIDPattern = regexp.MustCompile(`^[a-z0-9]+\.[a-z0-9-]+$`)
-	semverPattern   = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$`)
+	moduleIDPattern     = regexp.MustCompile(`^[a-z0-9]+\.[a-z0-9-]+$`)
+	settingsItemPattern = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
+	semverPattern       = regexp.MustCompile(`^[0-9]+\.[0-9]+\.[0-9]+(-[a-zA-Z0-9.-]+)?$`)
 )
 
 // Manifest defines the FinalCloud module contract loaded from module.yaml.
@@ -88,9 +89,17 @@ type WidgetConfig struct {
 }
 
 type UIConfig struct {
-	SettingsPath string        `yaml:"settings_path,omitempty" json:"settings_path,omitempty"`
-	Widget       *WidgetConfig `yaml:"widget,omitempty" json:"widget,omitempty"`
-	NavItems     []NavItem     `yaml:"nav_items,omitempty" json:"nav_items,omitempty"`
+	SettingsPath  string         `yaml:"settings_path,omitempty" json:"settings_path,omitempty"`
+	SettingsItems []SettingsItem `yaml:"settings_items,omitempty" json:"settings_items,omitempty"`
+	Widget        *WidgetConfig  `yaml:"widget,omitempty" json:"widget,omitempty"`
+	NavItems      []NavItem      `yaml:"nav_items,omitempty" json:"nav_items,omitempty"`
+}
+
+type SettingsItem struct {
+	ID    string `yaml:"id" json:"id"`
+	Label string `yaml:"label" json:"label"`
+	Icon  string `yaml:"icon,omitempty" json:"icon,omitempty"`
+	Path  string `yaml:"path" json:"path"`
 }
 
 type NavItem struct {
@@ -182,6 +191,16 @@ func (m *Manifest) Validate() error {
 		if nav.MobileMode != "" && nav.MobileMode != "native" && nav.MobileMode != "webview" {
 			return fmt.Errorf("invalid mobile_mode %q", nav.MobileMode)
 		}
+	}
+	seenSettings := make(map[string]struct{}, len(m.UI.SettingsItems))
+	for _, item := range m.UI.SettingsItems {
+		if !settingsItemPattern.MatchString(item.ID) || item.Label == "" || item.Path == "" {
+			return errors.New("ui settings_items must define a valid id, label, and path")
+		}
+		if _, dup := seenSettings[item.ID]; dup {
+			return fmt.Errorf("duplicate ui settings_items id %q", item.ID)
+		}
+		seenSettings[item.ID] = struct{}{}
 	}
 	return nil
 }

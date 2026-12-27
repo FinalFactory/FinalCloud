@@ -55,6 +55,8 @@ func (s *Server) Routes(keys *sdk.PublicKeyProvider) http.Handler {
 	mux.HandleFunc("POST /assistant/preview/read_message", s.previewMessage)
 	mux.HandleFunc("GET /labels", s.handleListLabels)
 	mux.HandleFunc("GET /messages", s.handleListMessages)
+	mux.HandleFunc("POST /messages/bulk", s.handleBulkMessages)
+	mux.HandleFunc("POST /messages/reevaluate", s.handleReevaluateMessages)
 	mux.HandleFunc("GET /messages/{id}", s.handleGetMessage)
 	mux.HandleFunc("GET /messages/{id}/attachments/{attID}", s.handleAttachment)
 	mux.HandleFunc("DELETE /messages/{id}", s.handleDeleteMessage)
@@ -64,6 +66,7 @@ func (s *Server) Routes(keys *sdk.PublicKeyProvider) http.Handler {
 
 	mux.HandleFunc("GET /rules", s.handleListRules)
 	mux.HandleFunc("POST /rules", s.handleSaveRule)
+	mux.HandleFunc("POST /rules/run", s.handleRunRules)
 	mux.HandleFunc("PUT /rules/{id}", s.handleSaveRule)
 	mux.HandleFunc("DELETE /rules/{id}", s.handleDeleteRule)
 

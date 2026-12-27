@@ -131,7 +131,11 @@ func (s *service) process(ctx context.Context, data []byte) error {
 			enrichment.AccountID = mail.AccountID
 			event.Payload = enrichment
 		}
-		id := uuid.NewSHA1(uuid.NameSpaceURL, []byte(event.Subject+"/"+mail.MessageID)).String()
+		dedupKey := env.ID
+		if dedupKey == "" {
+			dedupKey = mail.MessageID
+		}
+		id := uuid.NewSHA1(uuid.NameSpaceURL, []byte(event.Subject+"/"+dedupKey)).String()
 		raw, err := sdk.NewEnvelope(id, event.Subject, "core.llm-sorter", event.Payload)
 		if err != nil {
 			return err

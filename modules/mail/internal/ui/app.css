@@ -881,15 +881,123 @@ main {
   position: relative;
   isolation: isolate;
   display: grid;
-  grid-template-columns: 24px minmax(0, 1fr);
+  grid-template-columns: 28px minmax(0, 1fr);
   row-gap: 1px;
-  padding: 8px 10px 9px 0;
+  padding: 8px 10px 9px 2px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-bar);
   color: var(--text-body);
   scroll-margin: 4px 0;
   user-select: none;
   transition: background var(--fast);
+}
+.message.picked,
+.message.picked:hover {
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface-panel));
+}
+.message .pick {
+  position: relative;
+  z-index: 2;
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  justify-self: center;
+  align-self: center;
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: var(--accent);
+  opacity: 0;
+  transition: opacity var(--fast);
+}
+.message:hover .pick,
+.message .pick:focus-visible,
+.message .pick:checked,
+#list.selecting .message .pick {
+  opacity: 1;
+}
+.message:hover .dot,
+.message.picked .dot,
+#list.selecting .message .dot {
+  visibility: hidden;
+}
+.bulkBar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px var(--space-3);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-selected);
+  font-size: var(--type-meta);
+}
+.bulkBar strong {
+  color: var(--text-strong);
+  margin-right: 4px;
+}
+.bulkBar .tool {
+  min-height: 26px;
+  padding: 0 7px;
+  font-size: var(--type-caption);
+}
+.ctxMenu {
+  position: fixed;
+  z-index: 120;
+  min-width: 210px;
+  max-width: min(300px, calc(100vw - 16px));
+  padding: 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  box-shadow: 0 12px 32px var(--shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ctxMenu .ctxHead {
+  padding: 5px 9px 4px;
+  font-size: var(--type-caption);
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ctxMenu hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 4px 2px;
+}
+.ctxMenu button {
+  --bg: transparent;
+  --bd: transparent;
+  --fg: var(--text);
+  --bg-hover: var(--surface-hover);
+  width: 100%;
+  min-height: 32px;
+  padding: 0 9px;
+  justify-content: flex-start;
+  gap: 9px;
+  border-radius: var(--radius-xs);
+  font-size: var(--type-meta);
+  font-weight: 500;
+  text-align: left;
+}
+.ctxMenu button svg.i {
+  width: 15px;
+  height: 15px;
+  color: var(--text-muted);
+}
+.ctxMenu button:enabled:hover svg.i {
+  color: var(--text-strong);
+}
+.ctxMenu button.danger {
+  --fg: var(--danger);
+  --bg-hover: color-mix(in srgb, var(--danger) 14%, transparent);
+}
+.ctxMenu button.danger svg.i {
+  color: var(--danger);
 }
 .message .open {
   position: absolute;

@@ -1511,6 +1511,38 @@ button.pill:enabled:hover {
 .settingsNav .active svg {
   color: var(--accent);
 }
+.settingsExpandable {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.settingsChevron {
+  width: 15px;
+  height: 15px;
+  flex: none;
+  transition: transform var(--fast);
+}
+.settingsChevron.open {
+  transform: rotate(90deg);
+}
+.settingsSubNav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-left: 18px;
+  padding-left: 10px;
+  border-left: 1px solid var(--border);
+}
+.settingsSubNav button {
+  min-height: 34px;
+  font-size: var(--type-meta);
+  padding: 0 var(--space-2);
+  gap: 8px;
+}
+.settingsSubNav button svg {
+  width: 15px;
+  height: 15px;
+}
 .settingsPicker {
   display: none;
 }

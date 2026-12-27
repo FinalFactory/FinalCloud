@@ -198,12 +198,20 @@ export interface NavEntry {
   healthy: boolean;
 }
 
+export interface ModuleSettingsSubItem {
+  id: string;
+  label: string;
+  icon?: string;
+  path: string;
+}
+
 export interface ModuleSettingsSection {
   module_id: string;
   label: string;
   icon?: string;
   path: string;
   healthy: boolean;
+  items?: ModuleSettingsSubItem[];
 }
 
 export type WidgetTone = 'default' | 'accent' | 'positive' | 'warning' | 'danger' | 'info';
