@@ -260,7 +260,7 @@ func (s *IngestService) IngestWithStatus(ctx context.Context, in Incoming) (stri
 		}
 		wasClosed := !created && c.Status == "closed"
 		wasAutoReplied := c.Meta.AutoReplied
-		isSelfClose = isCloseCmd && !created && !in.ThreadOnly
+		isSelfClose = isCloseCmd && !created && !in.ThreadOnly && identity.ContactID == c.ContactID
 		channelAutoOn := (in.Channel == "email" && emailAuto) || (in.Channel == "discord" && discordAuto)
 		if !in.ThreadOnly && !isSelfClose && !wasAutoReplied && channelAutoOn && strings.TrimSpace(welcomeTmpl) != "" && (created || c.Preview == "") {
 			shouldAutoReply = true

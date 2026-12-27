@@ -250,7 +250,7 @@ func TestDiscordAutoTagsAndDMTopicButtons(t *testing.T) {
 	var customID string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == "POST" && r.URL.Path == "/channels/10/messages":
+		case r.Method == "POST" && (r.URL.Path == "/channels/10/messages" || r.URL.Path == "/channels/33/messages"):
 			_ = json.NewDecoder(r.Body).Decode(&promptBody)
 			if rows, ok := promptBody["components"].([]any); ok && len(rows) > 0 {
 				if row, ok := rows[0].(map[string]any); ok {
@@ -361,7 +361,7 @@ func TestDiscordAutoReplyAndCloseButton(t *testing.T) {
 	var closeCustomID string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
-		case r.Method == "POST" && r.URL.Path == "/channels/10/messages":
+		case r.Method == "POST" && (r.URL.Path == "/channels/10/messages" || r.URL.Path == "/channels/33/messages"):
 			_ = json.NewDecoder(r.Body).Decode(&autoBody)
 			if rows, ok := autoBody["components"].([]any); ok && len(rows) > 0 {
 				if row, ok := rows[0].(map[string]any); ok {
@@ -411,5 +411,50 @@ func TestDiscordAutoReplyAndCloseButton(t *testing.T) {
 	conv, err := db.Read(t.Context(), store, func(q db.Queries) (db.Conversation, error) { return q.Conversation(convID) })
 	if err != nil || conv.Status != "closed" {
 		t.Fatalf("expected closed conversation, got %+v err=%v", conv, err)
+	}
+
+	// Bystander in a public forum thread cannot close the thread owner's ticket via text or Close button.
+	_ = store.Update(t.Context(), func(q db.Queries) error {
+		return q.SetRule(db.Rule{ID: "f1", Kind: "discord_channel", Value: "22", Enabled: true})
+	})
+	closeCustomID = ""
+	closeCallback = nil
+	thPayload, _ := json.Marshal(obj{"id": "33", "guild_id": "44", "parent_id": "22", "owner_id": "78", "name": "Bug report", "type": 11})
+	if err := a.dispatch(t.Context(), sess, "THREAD_CREATE", thPayload); err != nil {
+		t.Fatal(err)
+	}
+	// Route forum auto-reply REST calls through our test server too.
+	ownerMsg, _ := json.Marshal(obj{"id": "301", "channel_id": "33", "guild_id": "44", "author": obj{"id": "78", "username": "owner"}, "content": "Help!"})
+	_ = a.dispatch(t.Context(), sess, "MESSAGE_CREATE", ownerMsg)
+	bystanderMsg, _ := json.Marshal(obj{"id": "302", "channel_id": "33", "guild_id": "44", "author": obj{"id": "88", "username": "bystander"}, "content": "me too"})
+	if err := a.dispatch(t.Context(), sess, "MESSAGE_CREATE", bystanderMsg); err != nil {
+		t.Fatal(err)
+	}
+	bystanderClose, _ := json.Marshal(obj{"id": "303", "channel_id": "33", "guild_id": "44", "author": obj{"id": "88", "username": "bystander"}, "content": "close"})
+	if err := a.dispatch(t.Context(), sess, "MESSAGE_CREATE", bystanderClose); err != nil {
+		t.Fatal(err)
+	}
+	page, _ := db.Read(t.Context(), store, func(q db.Queries) (db.Page, error) { return q.List(db.Filter{Channel: "discord", Limit: 10}) })
+	var forumConv db.Conversation
+	for _, c := range page.Conversations {
+		if c.Thread == "33" {
+			forumConv = c
+		}
+	}
+	if forumConv.ID == "" || forumConv.Status != "open" {
+		t.Fatalf("bystander closed forum thread via text: %+v", forumConv)
+	}
+	// Bystander clicking Close button (even after commenting) must be ignored.
+	badBtn, _ := json.Marshal(obj{
+		"id": "951", "type": 3, "token": "tokbad",
+		"member": obj{"user": obj{"id": "88"}},
+		"data":   obj{"custom_id": "desk_close:" + forumConv.ID, "component_type": 2},
+	})
+	if err := a.dispatch(t.Context(), sess, "INTERACTION_CREATE", badBtn); err != nil {
+		t.Fatal(err)
+	}
+	forumConv, _ = db.Read(t.Context(), store, func(q db.Queries) (db.Conversation, error) { return q.Conversation(forumConv.ID) })
+	if forumConv.Status != "open" {
+		t.Fatalf("bystander closed forum thread via button: %+v", forumConv)
 	}
 }

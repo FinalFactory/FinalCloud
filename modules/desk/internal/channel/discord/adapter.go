@@ -405,11 +405,10 @@ func (a *Adapter) handleInteraction(ctx context.Context, s *session, data json.R
 	}
 	if strings.HasPrefix(inter.Data.CustomID, "desk_close:") {
 		convID := strings.TrimPrefix(inter.Data.CustomID, "desk_close:")
-		if convID == "" {
+		if convID == "" || userID == "" {
 			return nil
 		}
-		conv, err := db.Read(ctx, a.Service.Store, func(q db.Queries) (db.Conversation, error) { return q.Conversation(convID) })
-		if err != nil || conv.Channel != "discord" || (userID != "" && conv.Meta.DiscordUser != "" && conv.Meta.DiscordUser != userID) {
+		if !a.isTicketOwner(ctx, convID, userID) {
 			return nil
 		}
 		ar := a.Config.Get().AutoReply
@@ -438,11 +437,10 @@ func (a *Adapter) handleInteraction(ctx context.Context, s *session, data json.R
 	}
 	rest := strings.TrimPrefix(inter.Data.CustomID, "desk_topic:")
 	convID, idxStr, ok := strings.Cut(rest, ":")
-	if !ok || convID == "" {
+	if !ok || convID == "" || userID == "" {
 		return nil
 	}
-	conv, err := db.Read(ctx, a.Service.Store, func(q db.Queries) (db.Conversation, error) { return q.Conversation(convID) })
-	if err != nil || conv.Channel != "discord" || (userID != "" && conv.Meta.DiscordUser != "" && conv.Meta.DiscordUser != userID) {
+	if !a.isTicketOwner(ctx, convID, userID) {
 		return nil
 	}
 	chosen := ""
@@ -476,4 +474,22 @@ func (a *Adapter) handleInteraction(ctx context.Context, s *session, data json.R
 		},
 	}
 	return a.rest(ctx, s.token, "POST", "/interactions/"+inter.ID+"/"+url.PathEscape(inter.Token)+"/callback", cb, nil, nil)
+}
+
+func (a *Adapter) isTicketOwner(ctx context.Context, convID, userID string) bool {
+	if convID == "" || userID == "" {
+		return false
+	}
+	ok, err := db.Read(ctx, a.Service.Store, func(q db.Queries) (bool, error) {
+		conv, err := q.Conversation(convID)
+		if err != nil || conv.Channel != "discord" {
+			return false, nil
+		}
+		ident, err := q.Identity("discord", userID)
+		if err != nil {
+			return false, nil
+		}
+		return ident.ContactID == conv.ContactID, nil
+	})
+	return err == nil && ok
 }
