@@ -43,6 +43,15 @@ type Settings struct {
 		APIKey      string `json:"api_key,omitempty"`
 		Saved       bool   `json:"key_saved"`
 	} `json:"ai"`
+	AutoReply struct {
+		TicketPrefix      string `json:"ticket_prefix"`
+		EmailEnabled      bool   `json:"email_enabled"`
+		DiscordEnabled    bool   `json:"discord_enabled"`
+		Message           string `json:"message"`
+		SelfCloseEnabled  bool   `json:"self_close_enabled"`
+		CloseConfirmation string `json:"close_confirmation"`
+		DiscordCloseBtn   bool   `json:"discord_close_button"`
+	} `json:"auto_reply"`
 }
 type persisted struct {
 	Settings
@@ -82,6 +91,11 @@ func Open(ctx context.Context, s db.Store, key []byte) (*Manager, error) {
 	v.AI.OllamaModel = Env("OLLAMA_MODEL", "qwen3.5:4b")
 	v.AI.OpenAIURL = Env("OPENAI_BASE_URL", "https://api.openai.com")
 	v.AI.OpenAIModel = Env("OPENAI_MODEL", "gpt-4o-mini")
+	v.AutoReply.TicketPrefix = "#"
+	v.AutoReply.Message = "Hi {{first_name}},\n\nThanks for reaching out! We've received your message and opened ticket {{ticket_id}}.\n\nReply directly to this message anytime if you have more details to add.\nIf your issue is already resolved, reply with CLOSE (or {{ticket_id}} CLOSE) to close this ticket."
+	v.AutoReply.SelfCloseEnabled = true
+	v.AutoReply.CloseConfirmation = "Ticket {{ticket_id}} has been closed. Reply anytime if you need help again."
+	v.AutoReply.DiscordCloseBtn = true
 	raw, e := db.Read(ctx, s, db.Queries.Config)
 	if e != nil {
 		return nil, e
@@ -134,6 +148,30 @@ func cleanList(in []string, max int) []string {
 		}
 	}
 	return out
+}
+
+func cleanPrefix(raw string) string {
+	var b strings.Builder
+	for _, r := range strings.TrimSpace(raw) {
+		if (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '#' || r == '-' || r == '_' {
+			b.WriteRune(r)
+			if b.Len() >= 12 {
+				break
+			}
+		}
+	}
+	if b.Len() == 0 {
+		return "#"
+	}
+	return b.String()
+}
+
+func trimLimit(raw string, max int) string {
+	s := strings.TrimSpace(raw)
+	if r := []rune(s); len(r) > max {
+		return string(r[:max])
+	}
+	return s
 }
 func envKey(s Settings) string {
 	if s.AI.OpenAIURL == Env("OPENAI_BASE_URL", "https://api.openai.com") {
@@ -192,6 +230,9 @@ func (m *Manager) Save(ctx context.Context, s Settings) error {
 	if len([]rune(s.Discord.TopicPrompt)) > 300 {
 		s.Discord.TopicPrompt = string([]rune(s.Discord.TopicPrompt)[:300])
 	}
+	s.AutoReply.TicketPrefix = cleanPrefix(s.AutoReply.TicketPrefix)
+	s.AutoReply.Message = trimLimit(s.AutoReply.Message, 2000)
+	s.AutoReply.CloseConfirmation = trimLimit(s.AutoReply.CloseConfirmation, 1000)
 	v := m.settings
 	if s.Discord.Token != "" {
 		v.DiscordToken = m.box("desk-discord-token").Seal(nil, nil, []byte(s.Discord.Token), nil)

@@ -151,10 +151,11 @@ func (a *Adapter) SendOutbound(ctx context.Context, c db.Conversation, m db.Mess
 		ID     string `json:"id"`
 		Header string `json:"message_id"`
 	}
-	subject := strings.TrimSpace(c.Subject)
-	if !strings.HasPrefix(strings.ToLower(subject), "re:") {
-		subject = "Re: " + subject
+	prefix := "#"
+	if a.Config != nil {
+		prefix = a.Config.Get().AutoReply.TicketPrefix
 	}
+	subject := FormatOutboundSubject(c.Subject, channel.FormatTicket(prefix, c.TicketNumber))
 	var attachments []map[string]any
 	size := 0
 	for _, f := range files {
@@ -178,7 +179,7 @@ func (a *Adapter) SendOutbound(ctx context.Context, c db.Conversation, m db.Mess
 	if reply != "" && !slices.Contains(refs, reply) {
 		refs = append(refs, reply)
 	}
-	payload := map[string]any{"account_id": c.Meta.Account, "to": []string{c.Meta.ReplyTo}, "cc": c.Meta.CC, "subject": subject, "body_plain": m.Body, "in_reply_to": reply, "references": refs, "attachments": attachments}
+	payload := map[string]any{"account_id": c.Meta.Account, "to": []string{c.Meta.ReplyTo}, "cc": c.Meta.CC, "subject": subject, "body_plain": m.Body, "in_reply_to": reply, "references": refs, "attachments": attachments, "auto_reply": m.Meta.AutoReply}
 	err := a.json(ctx, "POST", "/send", "send", payload, &result)
 	return channel.OutboundResult{ExternalID: result.ID, Header: strings.Trim(result.Header, "<>")}, err
 }

@@ -130,6 +130,21 @@ func (a *Adapter) SendOutbound(ctx context.Context, c db.Conversation, m db.Mess
 	}
 	var reply struct{ ID string }
 	payload := map[string]any{"content": m.Body, "allowed_mentions": map[string]any{"parse": []string{}}}
+	if m.Meta.AutoReply && cfg.AutoReply.DiscordCloseBtn && cfg.AutoReply.SelfCloseEnabled && c.Status != "closed" {
+		payload["components"] = []map[string]any{
+			{
+				"type": 1,
+				"components": []map[string]any{
+					{
+						"type":      2,
+						"style":     4,
+						"label":     "Close ticket",
+						"custom_id": "desk_close:" + c.ID,
+					},
+				},
+			},
+		}
+	}
 	e = a.rest(ctx, token, "POST", "/channels/"+id+"/messages", payload, files, &reply)
 	res.ExternalID = reply.ID
 	return res, e
@@ -379,12 +394,7 @@ func (a *Adapter) handleInteraction(ctx context.Context, s *session, data json.R
 	if err := json.Unmarshal(data, &inter); err != nil {
 		return err
 	}
-	if inter.Type != 3 || !strings.HasPrefix(inter.Data.CustomID, "desk_topic:") || !ID.MatchString(inter.ID) || inter.Token == "" {
-		return nil
-	}
-	rest := strings.TrimPrefix(inter.Data.CustomID, "desk_topic:")
-	convID, idxStr, ok := strings.Cut(rest, ":")
-	if !ok || convID == "" {
+	if inter.Type != 3 || !ID.MatchString(inter.ID) || inter.Token == "" {
 		return nil
 	}
 	userID := ""
@@ -392,6 +402,44 @@ func (a *Adapter) handleInteraction(ctx context.Context, s *session, data json.R
 		userID = inter.User.ID
 	} else if inter.Member != nil {
 		userID = inter.Member.User.ID
+	}
+	if strings.HasPrefix(inter.Data.CustomID, "desk_close:") {
+		convID := strings.TrimPrefix(inter.Data.CustomID, "desk_close:")
+		if convID == "" {
+			return nil
+		}
+		conv, err := db.Read(ctx, a.Service.Store, func(q db.Queries) (db.Conversation, error) { return q.Conversation(convID) })
+		if err != nil || conv.Channel != "discord" || (userID != "" && conv.Meta.DiscordUser != "" && conv.Meta.DiscordUser != userID) {
+			return nil
+		}
+		ar := a.Config.Get().AutoReply
+		if !ar.SelfCloseEnabled {
+			return nil
+		}
+		updated, _, err := a.Service.CloseByCustomer(ctx, convID, false)
+		if err != nil {
+			return err
+		}
+		msg := channel.RenderTemplate(ar.CloseConfirmation, ar.TicketPrefix, updated)
+		if msg == "" {
+			msg = "Ticket " + channel.FormatTicket(ar.TicketPrefix, updated.TicketNumber) + " has been closed."
+		}
+		cb := map[string]any{
+			"type": 7,
+			"data": map[string]any{
+				"content":    msg,
+				"components": []any{},
+			},
+		}
+		return a.rest(ctx, s.token, "POST", "/interactions/"+inter.ID+"/"+url.PathEscape(inter.Token)+"/callback", cb, nil, nil)
+	}
+	if !strings.HasPrefix(inter.Data.CustomID, "desk_topic:") {
+		return nil
+	}
+	rest := strings.TrimPrefix(inter.Data.CustomID, "desk_topic:")
+	convID, idxStr, ok := strings.Cut(rest, ":")
+	if !ok || convID == "" {
+		return nil
 	}
 	conv, err := db.Read(ctx, a.Service.Store, func(q db.Queries) (db.Conversation, error) { return q.Conversation(convID) })
 	if err != nil || conv.Channel != "discord" || (userID != "" && conv.Meta.DiscordUser != "" && conv.Meta.DiscordUser != userID) {

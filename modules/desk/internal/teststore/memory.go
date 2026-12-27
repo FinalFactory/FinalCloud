@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -18,17 +19,18 @@ type Memory struct {
 	data state
 }
 type state struct {
-	People   map[string]db.Contact
-	Links    map[string]db.Identity
-	Threads  map[string]db.Conversation
-	Timeline []db.Message
-	Intake   map[string]db.Rule
-	Replies  map[string]db.Canned
-	Settings json.RawMessage
+	People     map[string]db.Contact
+	Links      map[string]db.Identity
+	Threads    map[string]db.Conversation
+	Timeline   []db.Message
+	Intake     map[string]db.Rule
+	Replies    map[string]db.Canned
+	Settings   json.RawMessage
+	NextTicket int64
 }
 
 func New() *Memory {
-	return &Memory{data: state{People: map[string]db.Contact{}, Links: map[string]db.Identity{}, Threads: map[string]db.Conversation{}, Intake: map[string]db.Rule{}, Replies: map[string]db.Canned{}, Settings: json.RawMessage("{}")}}
+	return &Memory{data: state{People: map[string]db.Contact{}, Links: map[string]db.Identity{}, Threads: map[string]db.Conversation{}, Intake: map[string]db.Rule{}, Replies: map[string]db.Canned{}, Settings: json.RawMessage("{}"), NextTicket: 1001}}
 }
 func (m *Memory) View(ctx context.Context, f func(db.Queries) error) error {
 	m.mu.Lock()
@@ -150,6 +152,14 @@ func (s *state) Conversation(id string) (db.Conversation, error) {
 	c.Name = s.People[c.ContactID].Name
 	return c, e
 }
+func (s *state) NextTicketNumber() (int64, error) {
+	if s.NextTicket < 1001 {
+		s.NextTicket = 1001
+	}
+	n := s.NextTicket
+	s.NextTicket++
+	return n, nil
+}
 func (s *state) List(f db.Filter) (db.Page, error) {
 	page := db.Page{Counts: db.Counts(), Conversations: []db.Conversation{}}
 	for id := range s.Threads {
@@ -157,7 +167,8 @@ func (s *state) List(f db.Filter) (db.Page, error) {
 		if f.Channel != "" && c.Channel != f.Channel || f.Tag != "" && !slices.Contains(c.Tags, f.Tag) || f.Contact != "" && c.ContactID != f.Contact {
 			continue
 		}
-		if !contains(c.Subject, f.Query) && !s.matches(s.People[c.ContactID], f.Query) && !slices.ContainsFunc(s.Timeline, func(m db.Message) bool { return m.ConversationID == id && contains(m.Body, f.Query) }) {
+		ticketHit := (f.TicketNumber > 0 && c.TicketNumber == f.TicketNumber) || contains("#"+strconv.FormatInt(c.TicketNumber, 10), f.Query)
+		if !ticketHit && !contains(c.Subject, f.Query) && !s.matches(s.People[c.ContactID], f.Query) && !slices.ContainsFunc(s.Timeline, func(m db.Message) bool { return m.ConversationID == id && contains(m.Body, f.Query) }) {
 			continue
 		}
 		page.Counts[c.Status]++
@@ -170,8 +181,18 @@ func (s *state) List(f db.Filter) (db.Page, error) {
 	page.Conversations = rows[min(len(rows), f.Offset):min(len(rows), f.Offset+f.Limit)]
 	return page, nil
 }
-func (s *state) Match(ch, contact, account string, ids []string, dm bool, subject string) (db.Conversation, error) {
+func (s *state) Match(ch, contact, account string, ids []string, dm bool, subject string, ticketNum int64) (db.Conversation, error) {
 	list, _ := s.List(db.Filter{Channel: ch, Limit: len(s.Threads)})
+	if ticketNum > 0 {
+		for _, c := range list.Conversations {
+			if c.TicketNumber != ticketNum || c.ContactID != contact {
+				continue
+			}
+			if ch == "discord" || c.Meta.Account == account {
+				return c, nil
+			}
+		}
+	}
 	for _, id := range ids {
 		for _, c := range list.Conversations {
 			if ch == "discord" {

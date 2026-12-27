@@ -128,12 +128,16 @@ const selectConversation = `SELECT to_jsonb(c)||jsonb_build_object('display_name
 func (q postgresQueries) Conversation(id string) (Conversation, error) {
 	return one[Conversation](q, selectConversation+"WHERE c.id=$1", id)
 }
+func (q postgresQueries) NextTicketNumber() (int64, error) {
+	return one[int64](q, "SELECT nextval('desk.ticket_seq')")
+}
 func (q postgresQueries) List(f Filter) (Page, error) {
 	const where = ` WHERE ($1='' OR c.channel=$1) AND ($2='' OR $2=ANY(c.tags)) AND ($3='' OR c.contact_id=$3)
- AND ($4='%%' OR c.subject ILIKE $4 OR c.contact_id IN (SELECT id FROM desk.contacts WHERE display_name ILIKE $4
+ AND ($4='%%' OR c.subject ILIKE $4 OR ($5::bigint>0 AND c.ticket_number=$5) OR ('#'||c.ticket_number::text) ILIKE $4
+ OR c.contact_id IN (SELECT id FROM desk.contacts WHERE display_name ILIKE $4
  UNION SELECT contact_id FROM desk.contact_identities WHERE external_id ILIKE $4)
  OR c.id IN (SELECT conversation_id FROM desk.messages WHERE body_text ILIKE $4)) `
-	args := []any{f.Channel, f.Tag, f.Contact, sdk.LikePattern(f.Query)}
+	args := []any{f.Channel, f.Tag, f.Contact, sdk.LikePattern(f.Query), f.TicketNumber}
 	page := Page{Counts: Counts()}
 	rows, e := q.tx.Query(q.ctx, "SELECT status,count(*) FROM desk.conversations c"+where+" GROUP BY status", args...)
 	if e != nil {
@@ -144,22 +148,23 @@ func (q postgresQueries) List(f Filter) (Page, error) {
 	if _, e = pgx.ForEachRow(rows, []any{&status, &count}, func() error { page.Counts[status] = count; return nil }); e != nil {
 		return page, e
 	}
-	page.Conversations, e = many[Conversation](q, selectConversation+where+" AND ($5='' OR c.status=$5) ORDER BY c.last_message_at DESC,c.id LIMIT $6 OFFSET $7", append(args, f.Status, f.Limit, f.Offset)...)
+	page.Conversations, e = many[Conversation](q, selectConversation+where+" AND ($6='' OR c.status=$6) ORDER BY c.last_message_at DESC,c.id LIMIT $7 OFFSET $8", append(args, f.Status, f.Limit, f.Offset)...)
 	return page, e
 }
-func (q postgresQueries) Match(ch, contact, account string, ids []string, dm bool, subject string) (Conversation, error) {
+func (q postgresQueries) Match(ch, contact, account string, ids []string, dm bool, subject string, ticketNum int64) (Conversation, error) {
 	if ch == "discord" {
 		return one[Conversation](q, selectConversation+`WHERE c.channel='discord' AND
-  ((NOT $1 AND c.channel_thread_id=ANY($2)) OR ($1 AND c.contact_id=$3 AND c.channel_meta->>'discord_user_id'=$4 AND c.channel_meta->>'discord_is_dm'='true' AND c.status<>'closed'))
-  ORDER BY c.last_message_at DESC LIMIT 1`, dm, ids, contact, account)
+  (($5::bigint>0 AND c.contact_id=$3 AND c.ticket_number=$5) OR (NOT $1 AND c.channel_thread_id=ANY($2)) OR ($1 AND c.contact_id=$3 AND c.channel_meta->>'discord_user_id'=$4 AND c.channel_meta->>'discord_is_dm'='true' AND c.status<>'closed'))
+  ORDER BY (CASE WHEN $5::bigint>0 AND c.ticket_number=$5 THEN 0 ELSE 1 END), c.last_message_at DESC LIMIT 1`, dm, ids, contact, account, ticketNum)
 	}
 	// Only match within the same customer and mailbox. A forged References
-	// header must never redirect replies or expose an unrelated conversation.
+	// header or guessed ticket number must never redirect replies or expose an unrelated conversation.
 	return one[Conversation](q, selectConversation+`WHERE c.channel='email' AND c.contact_id=$1 AND c.channel_meta->>'mail_account_id'=$2
- AND (c.channel_thread_id=ANY($3) OR c.id IN (SELECT conversation_id FROM desk.messages WHERE channel_meta->>'message_id_hdr'=ANY($3))
+ AND (($5::bigint>0 AND c.ticket_number=$5) OR c.channel_thread_id=ANY($3) OR c.id IN (SELECT conversation_id FROM desk.messages WHERE channel_meta->>'message_id_hdr'=ANY($3))
  OR ($4<>'' AND c.last_message_at>=now()-interval '30 days' AND c.channel_meta->>'normalized_subject'=$4))
- ORDER BY coalesce((SELECT min(array_position($3,m.channel_meta->>'message_id_hdr')) FROM desk.messages m WHERE m.conversation_id=c.id),
- array_position($3,c.channel_thread_id)) NULLS LAST,c.last_message_at DESC LIMIT 1`, contact, account, ids, subject)
+ ORDER BY (CASE WHEN $5::bigint>0 AND c.ticket_number=$5 THEN 0 ELSE 1 END),
+ coalesce((SELECT min(array_position($3,m.channel_meta->>'message_id_hdr')) FROM desk.messages m WHERE m.conversation_id=c.id),
+ array_position($3,c.channel_thread_id)) NULLS LAST,c.last_message_at DESC LIMIT 1`, contact, account, ids, subject, ticketNum)
 }
 func (q postgresQueries) Due(t time.Time) ([]Conversation, error) {
 	return many[Conversation](q, selectConversation+"WHERE c.status='snoozed' AND c.snoozed_until<=$1", t)

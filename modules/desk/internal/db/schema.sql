@@ -9,8 +9,10 @@ CREATE TABLE IF NOT EXISTS desk.contact_identities (
  metadata jsonb NOT NULL DEFAULT '{}', created_at timestamptz NOT NULL DEFAULT now(), UNIQUE(channel,external_id)
 );
 CREATE INDEX IF NOT EXISTS identities_owner ON desk.contact_identities(contact_id);
+CREATE SEQUENCE IF NOT EXISTS desk.ticket_seq START WITH 1001;
 CREATE TABLE IF NOT EXISTS desk.conversations (
- id text PRIMARY KEY, contact_id text NOT NULL REFERENCES desk.contacts, channel text NOT NULL CHECK(channel IN ('email','discord')),
+ id text PRIMARY KEY, ticket_number bigint NOT NULL DEFAULT nextval('desk.ticket_seq'),
+ contact_id text NOT NULL REFERENCES desk.contacts, channel text NOT NULL CHECK(channel IN ('email','discord')),
  status text NOT NULL CHECK(status IN ('open','waiting','snoozed','closed')), snoozed_until timestamptz,
  subject text NOT NULL, channel_thread_id text NOT NULL, channel_meta jsonb NOT NULL DEFAULT '{}', assignee_user_id text,
  tags text[] NOT NULL DEFAULT '{}', unread_count integer NOT NULL DEFAULT 0 CHECK(unread_count>=0),
@@ -18,6 +20,11 @@ CREATE TABLE IF NOT EXISTS desk.conversations (
  created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now(),
  CHECK((status='snoozed') = (snoozed_until IS NOT NULL))
 );
+ALTER TABLE desk.conversations ADD COLUMN IF NOT EXISTS ticket_number bigint;
+ALTER TABLE desk.conversations ALTER COLUMN ticket_number SET DEFAULT nextval('desk.ticket_seq');
+UPDATE desk.conversations SET ticket_number = nextval('desk.ticket_seq') WHERE ticket_number IS NULL OR ticket_number <= 0;
+ALTER TABLE desk.conversations ALTER COLUMN ticket_number SET NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS conversations_ticket_number ON desk.conversations(ticket_number);
 CREATE INDEX IF NOT EXISTS thread_lookup ON desk.conversations(channel,channel_thread_id);
 CREATE INDEX IF NOT EXISTS recent_contact ON desk.conversations(contact_id,last_message_at DESC);
 CREATE INDEX IF NOT EXISTS inbox ON desk.conversations(status,last_message_at DESC);

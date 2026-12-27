@@ -337,3 +337,79 @@ func TestDiscordAutoTagsAndDMTopicButtons(t *testing.T) {
 		t.Fatal("forum conversation missing")
 	}
 }
+
+func TestDiscordAutoReplyAndCloseButton(t *testing.T) {
+	t.Setenv("DESK_DISCORD_TOKEN", "")
+	store := teststore.New()
+	cfg, err := config.Open(t.Context(), store, []byte("secret"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := cfg.Get()
+	s.Discord.Enabled = true
+	s.Discord.AllowDMs = true
+	s.Discord.Token = "bot-token"
+	s.AutoReply.DiscordEnabled = true
+	s.AutoReply.DiscordCloseBtn = true
+	s.AutoReply.SelfCloseEnabled = true
+	if err := cfg.Save(t.Context(), s); err != nil {
+		t.Fatal(err)
+	}
+
+	var autoBody map[string]any
+	var closeCallback map[string]any
+	var closeCustomID string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == "POST" && r.URL.Path == "/channels/10/messages":
+			_ = json.NewDecoder(r.Body).Decode(&autoBody)
+			if rows, ok := autoBody["components"].([]any); ok && len(rows) > 0 {
+				if row, ok := rows[0].(map[string]any); ok {
+					if btns, ok := row["components"].([]any); ok && len(btns) > 0 {
+						closeCustomID, _ = btns[0].(map[string]any)["custom_id"].(string)
+					}
+				}
+			}
+			io.WriteString(w, `{"id":"auto-1"}`)
+		case r.Method == "POST" && r.URL.Path == "/interactions/950/tokclose/callback":
+			_ = json.NewDecoder(r.Body).Decode(&closeCallback)
+			w.WriteHeader(204)
+		default:
+			t.Errorf("unexpected REST %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(404)
+		}
+	}))
+	defer srv.Close()
+
+	svc := &channel.IngestService{Store: store, Blobs: channel.Blobs(t.TempDir()), Config: cfg}
+	a := New(svc, cfg)
+	a.base = srv.URL
+	svc.Adapters = map[string]channel.ChannelAdapter{"discord": a}
+	sess := &session{token: "bot-token", bot: "99"}
+
+	dmPayload, _ := json.Marshal(obj{"id": "201", "channel_id": "10", "author": obj{"id": "77", "username": "alice"}, "content": "Help me!"})
+	if err := a.dispatch(t.Context(), sess, "MESSAGE_CREATE", dmPayload); err != nil {
+		t.Fatal(err)
+	}
+	content, _ := autoBody["content"].(string)
+	if !strings.Contains(content, "#1001") || !strings.HasPrefix(closeCustomID, "desk_close:") {
+		t.Fatalf("expected Discord auto-reply with #1001 and Close button, got content=%q customID=%q", content, closeCustomID)
+	}
+
+	closeInter, _ := json.Marshal(obj{
+		"id": "950", "type": 3, "token": "tokclose",
+		"user": obj{"id": "77"},
+		"data": obj{"custom_id": closeCustomID, "component_type": 2},
+	})
+	if err := a.dispatch(t.Context(), sess, "INTERACTION_CREATE", closeInter); err != nil {
+		t.Fatal(err)
+	}
+	if closeCallback == nil || closeCallback["type"] != float64(7) {
+		t.Fatalf("expected UPDATE_MESSAGE callback on close, got %+v", closeCallback)
+	}
+	convID := strings.TrimPrefix(closeCustomID, "desk_close:")
+	conv, err := db.Read(t.Context(), store, func(q db.Queries) (db.Conversation, error) { return q.Conversation(convID) })
+	if err != nil || conv.Status != "closed" {
+		t.Fatalf("expected closed conversation, got %+v err=%v", conv, err)
+	}
+}

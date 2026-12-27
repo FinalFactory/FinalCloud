@@ -49,10 +49,13 @@ type Meta struct {
 	Parent         string   `json:"discord_parent_channel_id,omitempty"`
 	DM             bool     `json:"discord_is_dm,omitempty"`
 	Jump           string   `json:"discord_jump_url,omitempty"`
+	AutoReply      bool     `json:"auto_reply,omitempty"`
+	AutoReplied    bool     `json:"auto_replied,omitempty"`
 }
 type Conversation struct {
-	ID        string     `json:"id"`
-	ContactID string     `json:"contact_id"`
+	ID           string     `json:"id"`
+	TicketNumber int64      `json:"ticket_number"`
+	ContactID    string     `json:"contact_id"`
 	Channel   string     `json:"channel"`
 	Status    string     `json:"status"`
 	Until     *time.Time `json:"snoozed_until"`
@@ -112,6 +115,7 @@ type Canned struct {
 }
 type Filter struct {
 	Status, Channel, Tag, Query, Contact string
+	TicketNumber                         int64
 	Limit, Offset                        int
 }
 type Page struct {
@@ -138,8 +142,9 @@ type Queries interface {
 	UpdateIdentity(Identity) error
 	Merge(target, source string) error
 	Conversation(string) (Conversation, error)
+	NextTicketNumber() (int64, error)
 	List(Filter) (Page, error)
-	Match(channel, contact, account string, ids []string, dm bool, subject string) (Conversation, error)
+	Match(channel, contact, account string, ids []string, dm bool, subject string, ticketNum int64) (Conversation, error)
 	Due(time.Time) ([]Conversation, error)
 	SaveConversation(Conversation) error
 	Messages(string) ([]Message, error)

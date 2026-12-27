@@ -8,9 +8,41 @@ import (
 )
 
 var prefix = regexp.MustCompile(`(?i)^(?:(?:re|fw|fwd|aw|wg|sv|antwort|tr)(?:\[\d+\])?\s*:\s*)+`)
+var subjectTicketTag = regexp.MustCompile(`(?i)\[[A-Z0-9#_-]{0,12}\d{4,10}\]\s*`)
 
 func Normalize(s string) string {
-	return strings.ToLower(strings.Join(strings.Fields(prefix.ReplaceAllString(strings.TrimSpace(s), "")), " "))
+	s = strings.TrimSpace(s)
+	for {
+		next := prefix.ReplaceAllString(s, "")
+		next = subjectTicketTag.ReplaceAllString(next, "")
+		next = strings.TrimSpace(next)
+		if next == s {
+			break
+		}
+		s = next
+	}
+	return strings.ToLower(strings.Join(strings.Fields(s), " "))
+}
+
+// FormatOutboundSubject ensures outbound Desk emails carry Re: and [ticketID] without duplicating either.
+func FormatOutboundSubject(subject, ticketID string) string {
+	s := strings.TrimSpace(subject)
+	hasRe := strings.HasPrefix(strings.ToLower(s), "re:")
+	body := strings.TrimSpace(s)
+	if hasRe {
+		body = strings.TrimSpace(s[3:])
+	}
+	if ticketID != "" && !strings.Contains(strings.ToLower(body), strings.ToLower(ticketID)) {
+		if body == "" {
+			body = "[" + ticketID + "]"
+		} else {
+			body = "[" + ticketID + "] " + body
+		}
+	}
+	if body == "" {
+		return "Re:"
+	}
+	return "Re: " + body
 }
 
 var boundary = regexp.MustCompile(`(?i)^(?:on .+ wrote:|am .+ schrieb.*:|[- ]{3,}(?:original message|ursprüngliche nachricht|original-nachricht|forwarded message)[ -]*|--|sent from my (?:iphone|ipad|android).*|von meinem .* gesendet|get outlook for .*)$`)

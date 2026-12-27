@@ -504,6 +504,7 @@ func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 		InReplyTo   string                `json:"in_reply_to"`
 		References  []string              `json:"references"`
 		Attachments []mailsmtp.Attachment `json:"attachments"`
+		AutoReply   bool                  `json:"auto_reply"`
 	}
 	if err := sdk.DecodeJSON(w, r, 16<<20, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid json")
@@ -553,6 +554,7 @@ func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {
 		BodyPlain:   req.BodyPlain,
 		InReplyTo:   req.InReplyTo,
 		References:  req.References,
+		AutoReply:   req.AutoReply,
 	})
 	if err != nil {
 		if errors.Is(err, mailsmtp.ErrInvalid) {

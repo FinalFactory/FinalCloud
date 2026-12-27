@@ -456,6 +456,21 @@ input[readonly] {
 .bd.plain {
   background: none;
 }
+.tk {
+  display: inline-block;
+  margin-right: 6px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.tkbtn {
+  cursor: pointer;
+}
+.tkbtn:hover {
+  color: var(--text-strong);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
 .pulse {
   width: 7px;
   height: 7px;

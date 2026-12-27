@@ -100,6 +100,15 @@ func TestCleanAndThreadKeys(t *testing.T) {
 	if Normalize("  AW: Re: WG: Fwd:  Broken   App ") != "broken app" {
 		t.Fatal("subject")
 	}
+	if Normalize("Re: [#1001] Broken App") != "broken app" || Normalize("AW: [FF-1042] Re: Broken App") != "broken app" {
+		t.Fatal("ticket subject normalization")
+	}
+	if got := FormatOutboundSubject("Login", "#1001"); got != "Re: [#1001] Login" {
+		t.Fatalf("FormatOutboundSubject = %q", got)
+	}
+	if got := FormatOutboundSubject("Re: [#1001] Login", "#1001"); got != "Re: [#1001] Login" {
+		t.Fatalf("FormatOutboundSubject dedup = %q", got)
+	}
 	if !slices.Equal(Headers("<reply>", "<root> second"), []string{"reply", "root", "second"}) {
 		t.Fatal("headers")
 	}

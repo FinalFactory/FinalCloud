@@ -1,6 +1,6 @@
 id: core.desk
 name: Desk
-version: 0.4.3
+version: 0.4.4
 description: Lightweight chat-first omnichannel support and communication desk (Email via core.mail + Discord Gateway bot) with spam-proof intake and on-demand AI assist.
 runtime:
   type: container
@@ -32,6 +32,7 @@ ui:
   settings_items:
     - { id: email, label: "Email intake & spam", icon: mail, path: "/ui/?view=settings&section=email" }
     - { id: discord, label: "Discord bot", icon: bot, path: "/ui/?view=settings&section=discord" }
+    - { id: autoreply, label: "Auto-reply & tickets", icon: message, path: "/ui/?view=settings&section=autoreply" }
     - { id: ai, label: "AI Assist", icon: sparkles, path: "/ui/?view=settings&section=ai" }
     - { id: canned, label: "Canned responses", icon: zap, path: "/ui/?view=settings&section=canned" }
   widget: { enabled: true, endpoint: /widget, title: Desk }

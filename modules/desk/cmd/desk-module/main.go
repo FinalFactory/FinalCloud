@@ -60,7 +60,7 @@ func main() {
 	if e != nil {
 		log.Fatal(e)
 	}
-	svc := &channel.IngestService{Store: store, Blobs: channel.Blobs(filepath.Join(config.Env("DESK_DATA_DIR", "/data/desk"), "blobs"))}
+	svc := &channel.IngestService{Store: store, Blobs: channel.Blobs(filepath.Join(config.Env("DESK_DATA_DIR", "/data/desk"), "blobs")), Config: settings}
 	svc.Publish = func(subject string, payload any) {
 		id := uuid.NewString()
 		raw, err := sdk.NewEnvelope(id, subject, "core.desk", payload)

@@ -39,6 +39,7 @@ type OutgoingMessage struct {
 	InReplyTo   string
 	References  []string
 	Attachments []Attachment
+	AutoReply   bool
 }
 
 // Send submits mail directly through the account's real SMTP server to preserve SPF/DKIM/DMARC.
@@ -184,6 +185,11 @@ func prepare(acc AccountConfig, msg OutgoingMessage, msgID string) (string, []st
 	}
 	if len(refs) > 0 {
 		b.WriteString("References: " + strings.Join(refs, " ") + "\r\n")
+	}
+	if msg.AutoReply {
+		b.WriteString("Auto-Submitted: auto-replied\r\n")
+		b.WriteString("X-Auto-Response-Suppress: All\r\n")
+		b.WriteString("Precedence: auto_reply\r\n")
 	}
 	b.WriteString("MIME-Version: 1.0\r\n")
 	if len(msg.Attachments) > 0 {

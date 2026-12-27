@@ -49,7 +49,7 @@ func setup(t *testing.T, store db.Store) *fixture {
 		t.Fatal(e)
 	}
 	f.Settings = cfg
-	f.Service = &channel.IngestService{Store: store, Blobs: channel.Blobs(t.TempDir()), Publish: func(k string, v any) {
+	f.Service = &channel.IngestService{Store: store, Blobs: channel.Blobs(t.TempDir()), Config: cfg, Publish: func(k string, v any) {
 		if k == sdk.SubjectNotifyPush {
 			f.pushes = append(f.pushes, v.(sdk.PushNotificationEvent))
 		}
@@ -106,7 +106,7 @@ func setup(t *testing.T, store db.Store) *fixture {
 				}
 			}
 			// Mail's SMTP validation requires the angle brackets that its IMAP parser removes.
-			if r.Method != "POST" || json.NewDecoder(r.Body).Decode(&req) != nil || req.Account != "a" || req.Subject != "Re: Login" || req.Reply != "<hdr-m4>" || !slices.Contains(req.References, "<hdr-m4>") || !slices.Contains(req.To, "alice@example.org") || !slices.Contains(req.CC, "cc@example.org") || len(req.Attachments) != 1 || string(req.Attachments[0].Data) != "hello" {
+			if r.Method != "POST" || json.NewDecoder(r.Body).Decode(&req) != nil || req.Account != "a" || req.Subject != "Re: [#1001] Login" || req.Reply != "<hdr-m4>" || !slices.Contains(req.References, "<hdr-m4>") || !slices.Contains(req.To, "alice@example.org") || !slices.Contains(req.CC, "cc@example.org") || len(req.Attachments) != 1 || string(req.Attachments[0].Data) != "hello" {
 				t.Errorf("bad submission %+v", req)
 			}
 			io.WriteString(w, `{"id":"sent","message_id":"response-hdr"}`)
@@ -433,5 +433,153 @@ func exercise(t *testing.T, store db.Store) {
 	different, e := f.Service.Ingest(ctx, old)
 	if e != nil || different == fresh {
 		t.Fatal("cross-account match", e)
+	}
+}
+
+func TestAutoReplyTicketThreadingAndSelfClose(t *testing.T) {
+	store := teststore.New()
+	pub, priv := sdk.DeriveTokenKeyPair([]byte("test signing key"))
+	cfg, err := config.Open(t.Context(), store, []byte("internal test"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	type sentMail struct {
+		Subject   string   `json:"subject"`
+		BodyPlain string   `json:"body_plain"`
+		To        []string `json:"to"`
+		AutoReply bool     `json:"auto_reply"`
+	}
+	var sent []sentMail
+	var pushes []sdk.PushNotificationEvent
+	svc := &channel.IngestService{Store: store, Blobs: channel.Blobs(t.TempDir()), Config: cfg, Publish: func(k string, v any) {
+		if k == sdk.SubjectNotifyPush {
+			pushes = append(pushes, v.(sdk.PushNotificationEvent))
+		}
+	}}
+	mailBox := map[string]email.Detail{
+		"t1": {ID: "t1", Account: "a", Address: "support@finalfactory.de", From: "Alice <alice@example.org>", Name: "Alice", Subject: "App crash", Header: "<t1>", Plain: "It crashed on launch"},
+		"t2": {ID: "t2", Account: "a", Address: "support@finalfactory.de", From: "Alice <alice@example.org>", Name: "Alice", Subject: "Extra logs for #1001", Header: "<t2>", Plain: "Here is more info"},
+		"t3": {ID: "t3", Account: "a", Address: "support@finalfactory.de", From: "Evil <evil@example.org>", Name: "Evil", Subject: "Trying to hijack", Header: "<t3>", Plain: "#1001 close"},
+		"t4": {ID: "t4", Account: "a", Address: "support@finalfactory.de", From: "Alice <alice@example.org>", Name: "Alice", Subject: "Re: [#1001] App crash", Header: "<t4>", Plain: "#1001 close"},
+		"t5": {ID: "t5", Account: "a", Address: "support@finalfactory.de", From: "Alice <alice@example.org>", Name: "Alice", Subject: "Re: [#1001] App crash", Header: "<t5>", Plain: "Actually it happened again"},
+		"t6": {ID: "t6", Account: "a", Address: "support@finalfactory.de", From: "Spammer <promo@bad.test>", Name: "Promo", Subject: "Buy now", Header: "<t6>", Plain: "Special offer"},
+	}
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.URL.Path == "/api/internal/service-token":
+			tok, _ := sdk.IssueModuleTokenEd25519(priv, sdk.ModuleClaims{ModuleID: "core.desk", Audience: "core.mail", API: []string{"mail:read_body", "mail:send"}})
+			json.NewEncoder(w).Encode(object{"token": tok})
+		case r.URL.Path == "/send":
+			var req sentMail
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Error(err)
+			}
+			sent = append(sent, req)
+			json.NewEncoder(w).Encode(object{"id": fmt.Sprintf("auto-%d", len(sent)), "message_id": fmt.Sprintf("<auto-%d@local>", len(sent))})
+		case strings.HasPrefix(r.URL.Path, "/messages/"):
+			id := strings.TrimPrefix(r.URL.Path, "/messages/")
+			json.NewEncoder(w).Encode(mailBox[id])
+		default:
+			w.WriteHeader(404)
+		}
+	}))
+	defer upstream.Close()
+	mailAdapter := &email.Adapter{Core: upstream.URL, Mail: upstream.URL, Secret: "mock", Service: svc, Config: cfg}
+	discordAdapter := discord.New(svc, cfg)
+	svc.Adapters = map[string]channel.ChannelAdapter{"email": mailAdapter, "discord": discordAdapter}
+	srv := Server{Service: svc, Mail: mailAdapter, Discord: discordAdapter, Settings: cfg}
+	h := srv.Routes(sdk.NewStaticKeyProvider(pub))
+	tok, _ := sdk.IssueModuleTokenEd25519(priv, sdk.ModuleClaims{ModuleID: "core", Subject: "op", Audience: "core.desk", Role: "admin"})
+	call := func(method, path string, body any) string {
+		t.Helper()
+		var raw []byte
+		if body != nil {
+			raw, _ = json.Marshal(body)
+		}
+		req := httptest.NewRequest(method, path, bytes.NewReader(raw))
+		req.Header.Set(sdk.HeaderModuleToken, tok)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != 200 {
+			t.Fatalf("%s %s -> %d %s", method, path, w.Code, w.Body.String())
+		}
+		return w.Body.String()
+	}
+
+	call("POST", "/intake-rules", object{"kind": "email_mailbox", "value": "a"})
+	s := cfg.Get()
+	s.AutoReply.EmailEnabled = true
+	call("PUT", "/settings", object{"auto_reply": s.AutoReply})
+
+	recv := func(id string) {
+		t.Helper()
+		if err := mailAdapter.Handle(t.Context(), sdk.SubjectMailReceived, []byte(`{"message_id":"`+id+`"}`), false); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// 1. New ticket triggers single auto-reply with #1001 and AutoReply flag.
+	recv("t1")
+	if len(sent) != 1 || !sent[0].AutoReply || sent[0].Subject != "Re: [#1001] App crash" || !strings.Contains(sent[0].BodyPlain, "#1001") || !strings.Contains(sent[0].BodyPlain, "Alice") {
+		t.Fatalf("unexpected auto-reply: %+v", sent)
+	}
+	// Search by ticket number finds it.
+	if res := call("GET", "/search?q=%231001", nil); !strings.Contains(res, "#1001 · App crash") {
+		t.Fatalf("ticket search failed: %s", res)
+	}
+	// 2. Follow-up referencing #1001 without headers threads into #1001 and does NOT auto-reply again.
+	recv("t2")
+	if len(sent) != 1 {
+		t.Fatalf("expected no second auto-reply, got %d", len(sent))
+	}
+	convID := strings.TrimPrefix(pushes[0].DeepLink, "finalcloud://desk/conv/")
+	var detail struct {
+		Conversation db.Conversation
+		Messages     []db.Message
+	}
+	json.Unmarshal([]byte(call("GET", "/conversations/"+convID, nil)), &detail)
+	if detail.Conversation.TicketNumber != 1001 || len(detail.Messages) != 3 || !detail.Messages[1].Meta.AutoReply {
+		t.Fatalf("unexpected thread state: conv=%+v msgs=%d", detail.Conversation, len(detail.Messages))
+	}
+
+	// 3. Another sender cannot close Alice's #1001 ticket.
+	recv("t3")
+	json.Unmarshal([]byte(call("GET", "/conversations/"+convID, nil)), &detail)
+	if detail.Conversation.Status != "open" {
+		t.Fatalf("stranger closed Alice's ticket: %+v", detail.Conversation)
+	}
+
+	// 4. Alice sends "#1001 close" -> closes ticket, sends close confirmation, no push alert.
+	pushesBefore := len(pushes)
+	sendsBefore := len(sent)
+	recv("t4")
+	json.Unmarshal([]byte(call("GET", "/conversations/"+convID, nil)), &detail)
+	if detail.Conversation.Status != "closed" || detail.Conversation.Unread != 0 {
+		t.Fatalf("ticket not self-closed: %+v", detail.Conversation)
+	}
+	if len(pushes) != pushesBefore {
+		t.Fatalf("self-close should not send push notification")
+	}
+	if len(sent) != sendsBefore+1 || !sent[len(sent)-1].AutoReply || !strings.Contains(sent[len(sent)-1].BodyPlain, "#1001") {
+		t.Fatalf("missing close confirmation: %+v", sent)
+	}
+
+	// 5. Alice replies again -> reopens the closed ticket without sending another welcome auto-reply.
+	sendsBefore = len(sent)
+	recv("t5")
+	json.Unmarshal([]byte(call("GET", "/conversations/"+convID, nil)), &detail)
+	if detail.Conversation.Status != "open" || len(sent) != sendsBefore {
+		t.Fatalf("reopen failed: status=%s sends=%d", detail.Conversation.Status, len(sent)-sendsBefore)
+	}
+
+	// 6. Delayed Ollama spam filter still auto-closes an unworked ticket even if auto-reply was sent.
+	recv("t6")
+	spamConvID := strings.TrimPrefix(pushes[len(pushes)-1].DeepLink, "finalcloud://desk/conv/")
+	if err := mailAdapter.Handle(t.Context(), sdk.SubjectMailEnriched, []byte(`{"message_id":"t6","category":"spam"}`), false); err != nil {
+		t.Fatal(err)
+	}
+	json.Unmarshal([]byte(call("GET", "/conversations/"+spamConvID, nil)), &detail)
+	if detail.Conversation.Status != "closed" || !slices.Contains(detail.Conversation.Tags, "auto-filtered") {
+		t.Fatalf("spam filter blocked by auto-reply: %+v", detail.Conversation)
 	}
 }

@@ -56,3 +56,23 @@ func TestEnvelope(t *testing.T) {
 		t.Fatal("accepted >100 recipients")
 	}
 }
+
+func TestAutoReplyHeaders(t *testing.T) {
+	acc := AccountConfig{FromAddress: "support@example.org", FromName: "Support"}
+	normal, _, err := prepare(acc, OutgoingMessage{To: []string{"user@example.org"}, Subject: "Hi", BodyPlain: "Hello"}, "<id>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(normal, "Auto-Submitted:") {
+		t.Fatal("unexpected auto-reply header on normal message")
+	}
+	auto, _, err := prepare(acc, OutgoingMessage{To: []string{"user@example.org"}, Subject: "Re: [#1001] Hi", BodyPlain: "Received", AutoReply: true}, "<id>")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Auto-Submitted: auto-replied\r\n", "X-Auto-Response-Suppress: All\r\n", "Precedence: auto_reply\r\n"} {
+		if !strings.Contains(auto, want) {
+			t.Fatalf("missing %q in:\n%s", want, auto)
+		}
+	}
+}

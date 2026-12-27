@@ -105,7 +105,9 @@ func (s Server) list(_ http.ResponseWriter, r *http.Request) (any, error) {
 		n = 60
 	}
 	off, _ := strconv.Atoi(v.Get("offset"))
-	return s.page(r.Context(), db.Filter{Status: v.Get("status"), Channel: v.Get("channel"), Tag: v.Get("tag"), Query: v.Get("q"), Limit: min(n, 200), Offset: max(0, off)})
+	q := v.Get("q")
+	ticketNum := channel.ExtractSearchTicketNumber(s.Settings.Get().AutoReply.TicketPrefix, q)
+	return s.page(r.Context(), db.Filter{Status: v.Get("status"), Channel: v.Get("channel"), Tag: v.Get("tag"), Query: q, TicketNumber: ticketNum, Limit: min(n, 200), Offset: max(0, off)})
 }
 func (s Server) search(_ http.ResponseWriter, r *http.Request) (any, error) {
 	term := strings.TrimSpace(r.URL.Query().Get("q"))
@@ -113,12 +115,18 @@ func (s Server) search(_ http.ResponseWriter, r *http.Request) (any, error) {
 	if term == "" {
 		return out, nil
 	}
-	page, e := s.page(r.Context(), db.Filter{Query: term, Limit: 30})
+	prefix := s.Settings.Get().AutoReply.TicketPrefix
+	ticketNum := channel.ExtractSearchTicketNumber(prefix, term)
+	page, e := s.page(r.Context(), db.Filter{Query: term, TicketNumber: ticketNum, Limit: 30})
 	if e != nil {
 		return nil, e
 	}
 	for _, c := range page.Conversations {
-		out.Results = append(out.Results, sdk.SearchResult{ModuleID: "core.desk", ItemID: c.ID, Title: c.Subject, Subtitle: c.Name, Snippet: c.Preview, DeepLink: "finalcloud://desk/conv/" + c.ID, Timestamp: c.Last, Score: 1})
+		title := c.Subject
+		if tid := channel.FormatTicket(prefix, c.TicketNumber); tid != "" {
+			title = tid + " · " + title
+		}
+		out.Results = append(out.Results, sdk.SearchResult{ModuleID: "core.desk", ItemID: c.ID, Title: title, Subtitle: c.Name, Snippet: c.Preview, DeepLink: "finalcloud://desk/conv/" + c.ID, Timestamp: c.Last, Score: 1})
 	}
 	contacts, e := db.Read(r.Context(), s.Service.Store, func(q db.Queries) ([]db.Contact, error) { return q.Contacts(term) })
 	if e != nil {

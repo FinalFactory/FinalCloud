@@ -4,11 +4,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/finalfactory/finalcloud/modules/desk/internal/config"
 	"github.com/finalfactory/finalcloud/modules/desk/internal/db"
 	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
@@ -27,6 +29,7 @@ type ChannelAdapter interface {
 type IngestService struct {
 	Store    db.Store
 	Blobs    Blobs
+	Config   *config.Manager
 	Adapters map[string]ChannelAdapter
 	Publish  func(string, any)
 }
@@ -34,6 +37,7 @@ type Incoming struct {
 	Channel, External, Name, Handle, Identity, Avatar string
 	Body, Raw, Subject, Thread                        string
 	MatchIDs, Tags                                    []string
+	TicketNumber                                      int64
 	Meta                                              db.Meta
 	Files                                             []File
 	Created                                           time.Time
@@ -91,6 +95,71 @@ func (s *IngestService) notify(c db.Conversation, reminder bool) {
 	}
 	s.Publish(sdk.SubjectNotifyPush, sdk.PushNotificationEvent{ModuleID: "core.desk", Title: title, Body: sdk.TruncateRunes(body, 160), DeepLink: "finalcloud://desk/conv/" + c.ID, Priority: "high"})
 }
+func (s *IngestService) autoReplyConfig() (prefix string, emailOn, discordOn, selfCloseOn bool, welcome, closeConfirm string) {
+	if s.Config == nil {
+		return "#", false, false, true, "", ""
+	}
+	ar := s.Config.Get().AutoReply
+	if ar.TicketPrefix == "" {
+		ar.TicketPrefix = "#"
+	}
+	return ar.TicketPrefix, ar.EmailEnabled, ar.DiscordEnabled, ar.SelfCloseEnabled, ar.Message, ar.CloseConfirmation
+}
+
+func (s *IngestService) sendAutoMessage(ctx context.Context, c db.Conversation, body string) {
+	body = strings.TrimSpace(body)
+	if body == "" {
+		return
+	}
+	a := s.Adapters[c.Channel]
+	if a == nil {
+		return
+	}
+	m := db.Message{
+		ID:             uuid.NewString(),
+		ConversationID: c.ID,
+		Direction:      "outbound",
+		Channel:        c.Channel,
+		Name:           "Auto-reply",
+		Handle:         "auto-reply",
+		Body:           body,
+		Raw:            body,
+		Meta:           db.Meta{AutoReply: true},
+		Created:        time.Now().UTC(),
+	}
+	res, err := a.SendOutbound(ctx, c, m, nil)
+	if err != nil {
+		log.Printf("Desk auto-reply %s (%s): %v", c.ID, c.Channel, err)
+		return
+	}
+	m.External = res.ExternalID
+	m.Meta.Header = res.Header
+	save, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	err = s.Store.Update(save, func(q db.Queries) error {
+		var e error
+		c, e = q.Conversation(c.ID)
+		if e != nil {
+			return e
+		}
+		if e = q.AddMessage(m); e != nil {
+			return e
+		}
+		if !m.Created.Before(c.Last) {
+			c.Preview = preview(m)
+			c.Last = m.Created
+		}
+		c.Updated = time.Now()
+		return q.SaveConversation(c)
+	})
+	if err != nil {
+		log.Printf("Desk auto-reply record %s: %v", c.ID, err)
+		return
+	}
+	s.emit(sdk.SubjectDeskMessageAdded, c, m.ID)
+	s.emit(sdk.SubjectDeskConversationUpdated, c, m.ID)
+}
+
 func (s *IngestService) Ingest(ctx context.Context, in Incoming) (string, error) {
 	id, _, err := s.IngestWithStatus(ctx, in)
 	return id, err
@@ -103,6 +172,19 @@ func (s *IngestService) IngestWithStatus(ctx context.Context, in Incoming) (stri
 	if in.Created.IsZero() || in.Created.After(now) {
 		in.Created = now
 	}
+	prefix, emailAuto, discordAuto, selfCloseOn, welcomeTmpl, closeTmpl := s.autoReplyConfig()
+	isCloseCmd := false
+	var closeTicket int64
+	if !in.ThreadOnly && selfCloseOn {
+		isCloseCmd, closeTicket = ParseSelfClose(prefix, in.Subject, in.Body)
+	}
+	ticketNum := in.TicketNumber
+	if ticketNum == 0 && closeTicket > 0 {
+		ticketNum = closeTicket
+	}
+	if ticketNum == 0 {
+		ticketNum = ExtractTicketNumber(prefix, in.Subject, in.Body)
+	}
 	m := db.Message{ID: uuid.NewString(), Direction: "inbound", Channel: in.Channel, Name: in.Name, Handle: in.Handle, Body: sdk.CleanUTF8(in.Body), Raw: sdk.CleanUTF8(in.Raw), External: in.External, Meta: in.Meta, Created: in.Created}
 	if m.Raw == "" {
 		m.Raw = m.Body
@@ -111,7 +193,7 @@ func (s *IngestService) IngestWithStatus(ctx context.Context, in Incoming) (stri
 		return "", false, err
 	}
 	var c db.Conversation
-	var created, added bool
+	var created, added, isSelfClose, selfClosed, shouldAutoReply bool
 	err := s.Store.Update(ctx, func(q db.Queries) error {
 		if !in.ThreadOnly {
 			old, e := q.External(in.Channel, in.External)
@@ -159,21 +241,40 @@ func (s *IngestService) IngestWithStatus(ctx context.Context, in Incoming) (stri
 		if in.Meta.DM {
 			account = in.Meta.DiscordUser
 		}
-		c, e = q.Match(in.Channel, identity.ContactID, account, in.MatchIDs, in.Meta.DM, in.Meta.Normalized)
+		c, e = q.Match(in.Channel, identity.ContactID, account, in.MatchIDs, in.Meta.DM, in.Meta.Normalized, ticketNum)
 		if errors.Is(e, db.ErrMissing) {
 			p, err := q.Contact(identity.ContactID)
 			if err != nil {
 				return err
 			}
+			num, err := q.NextTicketNumber()
+			if err != nil {
+				return err
+			}
 			created = true
-			c = db.Conversation{ID: uuid.NewString(), ContactID: p.ID, Name: p.Name, Channel: in.Channel, Thread: in.Thread, Meta: in.Meta, Subject: in.Subject, Tags: []string{}, Created: now, Last: in.Created}
+			c = db.Conversation{ID: uuid.NewString(), TicketNumber: num, ContactID: p.ID, Name: p.Name, Channel: in.Channel, Thread: in.Thread, Meta: in.Meta, Subject: in.Subject, Tags: []string{}, Created: now, Last: in.Created}
 		} else if e != nil {
 			return e
 		} else if in.ThreadOnly {
 			return nil
 		}
-		c.Status = "open"
-		c.Until = nil
+		wasClosed := !created && c.Status == "closed"
+		wasAutoReplied := c.Meta.AutoReplied
+		isSelfClose = isCloseCmd && !created && !in.ThreadOnly
+		channelAutoOn := (in.Channel == "email" && emailAuto) || (in.Channel == "discord" && discordAuto)
+		if !in.ThreadOnly && !isSelfClose && !wasAutoReplied && channelAutoOn && strings.TrimSpace(welcomeTmpl) != "" && (created || c.Preview == "") {
+			shouldAutoReply = true
+			wasAutoReplied = true
+		}
+		if isSelfClose {
+			c.Status = "closed"
+			c.Until = nil
+			c.Unread = 0
+			selfClosed = !wasClosed
+		} else {
+			c.Status = "open"
+			c.Until = nil
+		}
 		c.Updated = now
 		if len(in.Tags) > 0 {
 			c.Tags, _ = MergeTags(c.Tags, in.Tags)
@@ -184,10 +285,13 @@ func (s *IngestService) IngestWithStatus(ctx context.Context, in Incoming) (stri
 				c.Last = in.Created
 				c.Preview = preview(m)
 			}
-			c.Unread++
+			if !isSelfClose {
+				c.Unread++
+			}
 			m.ConversationID = c.ID
 			added = true
 		}
+		c.Meta.AutoReplied = wasAutoReplied
 		if e = q.SaveConversation(c); e != nil {
 			return e
 		}
@@ -207,10 +311,79 @@ func (s *IngestService) IngestWithStatus(ctx context.Context, in Incoming) (stri
 	if added {
 		s.emit(sdk.SubjectDeskMessageAdded, c, m.ID)
 	}
-	if created || added {
+	if (created || added) && !isSelfClose {
 		s.notify(c, false)
 	}
+	if selfClosed {
+		if a := s.Adapters[c.Channel]; a != nil {
+			if err := a.OnConversationClosed(ctx, c); err != nil {
+				log.Printf("Desk self-close hook %s: %v", c.ID, err)
+			}
+		}
+		if body := RenderTemplate(closeTmpl, prefix, c); body != "" {
+			s.sendAutoMessage(ctx, c, body)
+		}
+	} else if shouldAutoReply {
+		if body := RenderTemplate(welcomeTmpl, prefix, c); body != "" {
+			s.sendAutoMessage(ctx, c, body)
+		}
+	}
 	return c.ID, created, nil
+}
+
+// CloseByCustomer closes a conversation triggered directly by the customer (e.g. Discord Close button).
+func (s *IngestService) CloseByCustomer(ctx context.Context, id string, sendConfirm bool) (db.Conversation, bool, error) {
+	var c db.Conversation
+	var note db.Message
+	var changed bool
+	err := s.Store.Update(ctx, func(q db.Queries) error {
+		var e error
+		c, e = q.Conversation(id)
+		if e != nil {
+			return e
+		}
+		if c.Status == "closed" {
+			return nil
+		}
+		now := time.Now().UTC()
+		c.Status = "closed"
+		c.Until = nil
+		c.Unread = 0
+		c.Updated = now
+		note = db.Message{
+			ID:             uuid.NewString(),
+			ConversationID: c.ID,
+			Direction:      "note",
+			Channel:        "internal",
+			Name:           c.Name,
+			Handle:         "customer",
+			Body:           "Ticket closed by customer.",
+			Raw:            "Ticket closed by customer.",
+			Created:        now,
+		}
+		if e = q.AddMessage(note); e != nil {
+			return e
+		}
+		changed = true
+		return q.SaveConversation(c)
+	})
+	if err != nil || !changed {
+		return c, changed, err
+	}
+	s.emit(sdk.SubjectDeskMessageAdded, c, note.ID)
+	s.emit(sdk.SubjectDeskConversationUpdated, c, note.ID)
+	if a := s.Adapters[c.Channel]; a != nil {
+		if e := a.OnConversationClosed(ctx, c); e != nil {
+			log.Printf("Desk customer-close hook %s: %v", c.ID, e)
+		}
+	}
+	if sendConfirm {
+		prefix, _, _, _, _, closeTmpl := s.autoReplyConfig()
+		if body := RenderTemplate(closeTmpl, prefix, c); body != "" {
+			s.sendAutoMessage(ctx, c, body)
+		}
+	}
+	return c, true, nil
 }
 func (s *IngestService) AddTags(ctx context.Context, id string, tags ...string) (db.Conversation, bool, error) {
 	var c db.Conversation
@@ -427,7 +600,7 @@ func (s *IngestService) FilterMail(ctx context.Context, external string) error {
 			return e
 		}
 		for _, x := range msgs {
-			if x.Direction == "outbound" {
+			if x.Direction == "outbound" && !x.Meta.AutoReply {
 				return nil
 			}
 		}

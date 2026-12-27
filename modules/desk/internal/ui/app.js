@@ -43,6 +43,7 @@ let rules = [],
 const channel = (c) => (c.channel === "email" ? "email" : c.channel_meta.discord_is_dm ? "dm" : "forum");
 const path = () => "conversations/" + encodeURIComponent(S.sel);
 const first = (s) => s.split(/[ .@]/)[0];
+const ticketId = (c) => (c?.ticket_number ? (settings?.auto_reply?.ticket_prefix || "#") + c.ticket_number : "");
 
 function relative(value) {
   const minutes = Math.floor((Date.now() - Date.parse(value)) / 60000);
@@ -58,6 +59,7 @@ function row(c) {
   return {
     ...c,
     ch: channel(c),
+    tid: ticketId(c),
     title: c.subject || "(No subject)",
     contact: c.contact_id,
     via: c.channel_meta.mail_account_addr || "Mail",
@@ -197,7 +199,7 @@ function renderList() {
       ${av(ct.name, c.ch)}
       <div class="cb">
         <div class="r1"><span class="nm">${esc(ct.name)}</span><time>${c.time}</time></div>
-        <div class="r2">${esc(c.title)}</div>
+        <div class="r2">${c.tid ? `<span class="tk">${esc(c.tid)}</span>` : ""}${esc(c.title)}</div>
         <div class="r3"><span class="sn">${esc(c.snippet)}</span>${c.unread ? `<span class="cnt" aria-label="${c.unread} unread">${c.unread}</span>` : ""}</div>
         <div class="r4"><span class="bd ${ch.cls}" title="${ch.label}">${ic(ch.icon)}${chShort(c)}</span>${c.status === "snoozed" ? `<span class="bd wn">${ic("alarm")}${esc(c.until)}</span>` : ""}${c.tags.map((t) => tagChip(t)).join("")}</div>
       </div></div>`;
@@ -244,13 +246,14 @@ function bubble(m) {
   if (m.direction === "note")
     return `<article class="msg note"><div class="col"><div class="bub"><header>${ic("lock")}<span class="bd wn">Internal note · never sent to customer</span><span class="grow"></span>${when}</header>${body}</div></div></article>`;
   const inbound = m.direction === "inbound",
+    auto = !inbound && !!m.channel_meta?.auto_reply,
     tr = translations.get(m.id);
   const quoted = inbound && m.channel === "email" && m.body_raw !== m.body_text;
-  return `<article class="msg ${inbound ? "in" : "out"}">${inbound ? av(m.sender_name, null, "sm") : ""}<div class="col"><div class="meta"><b>${name}</b><span>${when}</span></div>
+  return `<article class="msg ${inbound ? "in" : "out"}">${inbound ? av(m.sender_name, null, "sm") : ""}<div class="col"><div class="meta"><b>${name}</b>${auto ? `<span class="bd in">${ic("bot")}Auto-reply</span>` : ""}<span>${when}</span></div>
  <div class="bub">${body}
  ${tr ? `<div class="trn"><header>${ic("lang")}${esc(tr.detected_lang)} → ${esc(tr.target_lang)} · AI</header><pre>${esc(tr.translated_text)}</pre></div>` : ""}
  ${quoted ? `<details class="quoted"><summary>${ic("right")}Show quoted / original</summary><pre class="orig">${esc(m.body_raw)}</pre></details>` : ""}</div>
- <div class="foot">${inbound ? `<button class="lnk ai" data-act="translate" data-id="${esc(m.id)}">${ic("lang")}${tr ? "Hide translation" : "Translate EN ↔ DE"}</button>` : `<span class="dlv">${ic("checks")} Sent via ${esc(m.channel)}</span>`}</div></div></article>`;
+ <div class="foot">${inbound ? `<button class="lnk ai" data-act="translate" data-id="${esc(m.id)}">${ic("lang")}${tr ? "Hide translation" : "Translate EN ↔ DE"}</button>` : `<span class="dlv">${ic("checks")} ${auto ? "Auto-sent" : "Sent"} via ${esc(m.channel)}</span>`}</div></div></article>`;
 }
 function timeline(scroll) {
   const pos = tl.scrollTop,
@@ -295,7 +298,7 @@ function renderDetail(scroll) {
     `<button class="btn icon back" data-act="back" aria-label="Back to conversations">${ic("left")}</button>
     <span class="chtile ${ch.cls}" title="${ch.label}">${ic(ch.icon)}</span>
     <div class="ht"><h1 title="${esc(c.title)}">${esc(c.title)}</h1>
-      <div class="hs">${statusBd(c)}<span class="bd chbd ${ch.cls}">${ic(ch.icon)}${ch.label}</span><span class="who">${esc(ct.display_name)} · ${who}</span><a class="jl" href="${esc(url)}" target="_blank" rel="noopener">${ic("ext")}${ch.jump}</a></div></div>
+      <div class="hs">${c.tid ? `<button class="bd mono tkbtn" data-act="copy-ticket" data-v="${esc(c.tid)}" title="Copy ticket ID">${esc(c.tid)}</button>` : ""}${statusBd(c)}<span class="bd chbd ${ch.cls}">${ic(ch.icon)}${ch.label}</span><span class="who">${esc(ct.display_name)} · ${who}</span><a class="jl" href="${esc(url)}" target="_blank" rel="noopener">${ic("ext")}${ch.jump}</a></div></div>
     <div class="hact">${actions(c)}<button class="btn icon" data-act="side" aria-label="Contact and context" title="Contact &amp; context">${ic("user")}</button><button class="btn icon moreb" data-act="more" aria-label="Conversation actions" aria-haspopup="menu">${ic("more")}</button></div>`;
   timeline(scroll);
   renderSide();
@@ -317,7 +320,7 @@ function renderSide() {
  <dl class="facts"><dt>First contact</dt><dd>${new Date(p.created_at).toLocaleDateString()}</dd><dt>Conversations</dt><dd>${past.length + 1} · all channels</dd></dl></section>
  <section class="sec"><span class="label">Contact notes · private</span><textarea id="cnotes" aria-label="Private notes">${esc(notes)}</textarea><button class="btn sm" data-act="save-contact">Save profile</button></section>
  <section class="sec"><span class="label">Conversation tags</span><div class="tags">${c.tags.map((t) => tagChip(t, true)).join("")}<input class="taginp" id="taginp" placeholder="+ Tag" aria-label="Add tag with Enter"></div></section>
- <section class="sec"><span class="label">Past conversations</span><div class="past">${past.map((p) => `<button class="pr" data-act="open" data-id="${esc(p.id)}"><span class="pi ${CH[channel(p)].cls}">${ic(CH[channel(p)].icon)}</span><span class="pt">${esc(p.subject)}</span><span class="bd">${ST[p.status]}</span><small>${CH[channel(p)].label} · ${relative(p.last_message_at)}</small></button>`).join("") || "<small>No earlier conversations</small>"}</div></section>`;
+ <section class="sec"><span class="label">Past conversations</span><div class="past">${past.map((p) => `<button class="pr" data-act="open" data-id="${esc(p.id)}"><span class="pi ${CH[channel(p)].cls}">${ic(CH[channel(p)].icon)}</span><span class="pt">${ticketId(p) ? `<span class="tk">${esc(ticketId(p))}</span>` : ""}${esc(p.subject)}</span><span class="bd">${ST[p.status]}</span><small>${CH[channel(p)].label} · ${relative(p.last_message_at)}</small></button>`).join("") || "<small>No earlier conversations</small>"}</div></section>`;
 }
 function draft() {
   const k = S.sel + ":" + S.mode;
@@ -453,7 +456,16 @@ function renderRules() {
 }
 function renderSettings() {
   const d = settings.discord,
-    a = settings.ai;
+    a = settings.ai,
+    ar = settings.auto_reply || {
+      ticket_prefix: "#",
+      email_enabled: false,
+      discord_enabled: false,
+      message: "",
+      self_close_enabled: true,
+      close_confirmation: "",
+      discord_close_button: true,
+    };
   $("#s-email").innerHTML =
     heading(
       "mail",
@@ -476,6 +488,23 @@ function renderSettings() {
  <label class="field"><span>DM topic question (shown with buttons when topics are set)</span><input id="dm-prompt" value="${esc(d.topic_prompt || "")}" placeholder="What can we help you with? Pick a topic below:"></label>
  <span class="label">Watched #support forums &amp; channels (with optional auto-tags)</span><div id="discord-rules"></div>
  <button class="btn primary" data-act="save" data-v="discord">Save &amp; reconnect</button>`;
+  $("#s-autoreply").innerHTML =
+    heading(
+      "reply",
+      "Auto-reply &amp; Tickets",
+      "Automatically acknowledge new tickets with a Ticket ID and let customers reply directly or self-close.",
+    ) +
+    `<div class="fgrid"><label class="field"><span>Ticket ID prefix</span><input id="ar-prefix" class="mono" maxlength="12" value="${esc(ar.ticket_prefix || "#")}" placeholder="# or FF-"></label><label class="field"><span>Preview</span><input id="ar-preview" class="mono" readonly value="${esc((ar.ticket_prefix || "#") + "1001")}"></label></div>
+ <div class="opts">${toggle("Send automatic reply on new email tickets", "sw", !!ar.email_enabled, 'id="ar-email"')}${toggle("Send automatic reply on new Discord tickets", "sw", !!ar.discord_enabled, 'id="ar-discord"')}</div>
+ <label class="field"><span>Auto-reply message</span><textarea id="ar-msg" rows="6">${esc(ar.message || "")}</textarea><small>Placeholders: <code class="mono">{{ticket_id}}</code>, <code class="mono">{{ticket_number}}</code>, <code class="mono">{{first_name}}</code>, <code class="mono">{{subject}}</code></small></label>
+ <div class="opts">${toggle("Allow customers to close tickets by replying (CLOSE, #1001 CLOSE, Erledigt)", "sw", !!ar.self_close_enabled, 'id="ar-selfclose"')}${toggle('Include "Close ticket" button on Discord auto-replies', "sw", !!ar.discord_close_button, 'id="ar-dcclosebtn"')}</div>
+ <label class="field"><span>Close confirmation message (leave blank to close silently)</span><textarea id="ar-closemsg" rows="3">${esc(ar.close_confirmation || "")}</textarea></label>
+ <div class="callout">${ic("shield")}Email auto-replies include RFC <code>Auto-Submitted: auto-replied</code> headers to prevent auto-responder loops, and never trigger on spam, newsletters, or automated senders.</div>
+ <button class="btn primary" data-act="save" data-v="auto_reply">Save auto-reply settings</button>`;
+  $("#ar-prefix").oninput = (e) => {
+    const p = e.target.value.replace(/[^A-Za-z0-9#_-]/g, "").slice(0, 12) || "#";
+    $("#ar-preview").value = p + "1001";
+  };
   $("#s-ai").innerHTML =
     heading("sparkles", "AI Assist", "Summarize, translate or draft a reply on demand.") +
     `<div class="callout ai">${ic("lock")}AI never auto-replies. Review and send each draft yourself.</div>
@@ -526,6 +555,15 @@ async function saveSettings(k) {
       api_key: $("#key").value,
       default_translate_lang: $("#lang").value,
     },
+    auto_reply: {
+      ticket_prefix: $("#ar-prefix").value.trim() || "#",
+      email_enabled: on("ar-email"),
+      discord_enabled: on("ar-discord"),
+      message: $("#ar-msg").value.trim(),
+      self_close_enabled: on("ar-selfclose"),
+      close_confirmation: $("#ar-closemsg").value.trim(),
+      discord_close_button: on("ar-dcclosebtn"),
+    },
   };
   const changed =
     k === "discord" &&
@@ -550,6 +588,7 @@ async function saveSettings(k) {
 const SETTINGS_SECTIONS = {
   email: "s-email",
   discord: "s-discord",
+  autoreply: "s-autoreply",
   ai: "s-ai",
   canned: "s-canned",
 };
@@ -886,6 +925,9 @@ async function act(button) {
       await loadRules();
       renderRules();
       return;
+    case "copy-ticket":
+      await navigator.clipboard?.writeText(v);
+      return notice("Copied " + v);
     case "save":
       return saveSettings(v);
     case "import":
