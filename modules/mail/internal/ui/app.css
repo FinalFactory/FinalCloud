@@ -568,13 +568,26 @@ main {
 #rail {
   display: flex;
   flex-direction: column;
-  gap: 1px;
   min-width: 0;
-  padding: var(--space-3) var(--space-2);
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  min-height: 0;
+  overflow: hidden;
   background: var(--surface-bar);
   border-right: 1px solid var(--border);
+}
+.railTop {
+  flex: none;
+  padding: var(--space-3) var(--space-2) var(--space-2);
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+}
+.railScroll {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: var(--space-1) var(--space-2) var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 #compose {
   width: 100%;
@@ -582,17 +595,80 @@ main {
 }
 #rail .label {
   margin: 0;
-  padding: 16px var(--space-2) 6px;
+  padding: 14px var(--space-2) 6px;
+}
+#rail button.secToggle {
+  --bd: transparent;
+  --bg: transparent;
+  --fg: var(--text-muted);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  width: 100%;
+  min-height: 26px;
+  padding: 12px var(--space-2) 5px;
+  text-align: left;
+}
+#rail button.secToggle:hover {
+  --fg: var(--text);
+  background: transparent;
+}
+#rail button.secToggle svg.i {
+  width: 13px;
+  height: 13px;
+  transition: transform 0.14s ease;
+}
+#rail button.secToggle[aria-expanded="false"] svg.i {
+  transform: rotate(-90deg);
+}
+#rail nav[hidden] {
+  display: none;
 }
 .railHead {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  padding: 16px var(--space-2) 6px;
+  padding: 12px var(--space-2) 5px;
 }
-.railHead .label {
+.railHead .label,
+#rail .railHead button.secToggle {
   padding: 0;
+  width: auto;
+}
+.acctErr {
+  display: inline-flex;
+  align-items: center;
+  color: var(--danger);
+  flex: none;
+}
+.acctErr svg.i {
+  width: 14px;
+  height: 14px;
+  color: var(--danger);
+}
+.acctBanner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
+  background: color-mix(in srgb, var(--danger) 10%, var(--surface-panel));
+  color: var(--danger);
+  font-size: var(--type-caption);
+  line-height: 1.35;
+}
+.acctBanner[hidden] {
+  display: none;
+}
+.acctBanner svg.i {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.acctBanner .grow {
+  overflow-wrap: anywhere;
 }
 #accountSort {
   width: auto;
@@ -753,66 +829,21 @@ main {
   display: flex;
   align-items: center;
   gap: 2px;
+  min-height: 47px;
   padding: var(--space-2) 6px var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
 }
-.search {
+.listHead {
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 32px;
-  margin-right: 4px;
-  padding: 0 4px 0 10px;
-  color: var(--text-muted);
-  background: var(--surface-base);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  cursor: text;
-  transition:
-    border-color var(--fast),
-    box-shadow var(--fast);
-}
-.search:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
-}
-.search input {
-  flex: 1;
-  height: 100%;
-  min-height: 0;
-  padding: 0;
-  border: 0;
-  outline: 0;
-  background: none;
-  font-size: var(--type-meta);
-}
-.search input::-webkit-search-cancel-button {
-  display: none;
-}
-.search kbd {
-  margin-right: 4px;
-}
-.search:focus-within kbd,
-.search:has(#clearSearch:not([hidden])) kbd {
-  display: none;
-}
-.search .icon {
-  width: 24px;
-  height: 24px;
-}
-.listHead {
-  flex: none;
-  display: flex;
   align-items: baseline;
   gap: 6px;
-  min-height: 31px;
-  padding: 6px var(--space-3);
-  border-bottom: 1px solid var(--border);
+  padding-right: 4px;
   font-size: var(--type-meta);
   color: var(--text-muted);
   white-space: nowrap;
+  overflow: hidden;
 }
 .listHead strong {
   color: var(--text-strong);

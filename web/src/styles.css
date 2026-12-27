@@ -858,6 +858,167 @@ nav .active:after {
   gap: var(--space-2);
   flex: none;
 }
+.searchDock {
+  position: relative;
+  margin-right: var(--space-1);
+}
+.searchBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  background: transparent;
+}
+.findBar {
+  position: relative;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: clamp(230px, 24vw, 340px);
+  min-height: 34px;
+  padding: 2px 8px 2px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-base);
+  color: var(--text-muted);
+  cursor: text;
+  transition: border-color var(--fast), box-shadow var(--fast), width var(--fast);
+}
+.searchDock.open .findBar {
+  width: clamp(280px, 30vw, 420px);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+.findBar .findIco {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.findBar input {
+  flex: 1;
+  min-width: 60px;
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: var(--type-meta);
+}
+.findBar .findKey {
+  flex: none;
+  font-size: 11px;
+}
+.findBar .findClear {
+  display: grid;
+  place-items: center;
+  min-height: 22px;
+  width: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-muted);
+}
+.findBar .findClear:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.findBar .findClear svg {
+  width: 13px;
+  height: 13px;
+}
+.scopeChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  padding: 2px 4px 2px 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-wash);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.scopeChip svg {
+  width: 12px;
+  height: 12px;
+  flex: none;
+}
+.scopeChip button {
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+}
+.scopeChip button:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.searchDropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 50;
+  width: min(680px, calc(100vw - 24px));
+  max-height: min(74vh, 660px);
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-panel);
+  box-shadow: 0 20px 56px var(--shadow);
+  overflow: hidden;
+}
+.searchDropHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-bar);
+  font-size: var(--type-caption);
+  color: var(--text-subtle);
+}
+.scopeBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.scopeOpt {
+  min-height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.scopeOpt:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+.scopeOpt.active {
+  background: var(--accent-wash);
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+.searchDropdown .results {
+  padding: 8px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
 .find {
   color: var(--text-muted);
   width: 210px;
@@ -2386,11 +2547,33 @@ summary::-webkit-details-marker {
     margin: 0;
   }
   .find span,
-  .find kbd {
+  .find kbd,
+  .findBar .findKey {
     display: none;
+  }
+  .findBar {
+    width: clamp(160px, 24vw, 240px);
+  }
+  .searchDock.open .findBar {
+    width: clamp(200px, 34vw, 320px);
   }
   .settings {
     grid-template-columns: 228px minmax(0, 1fr);
+  }
+}
+@media (max-width: 760px) {
+  .searchDropdown {
+    position: fixed;
+    top: calc(var(--header-height, 56px) + 6px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+  .findBar {
+    width: 140px;
+  }
+  .searchDock.open .findBar {
+    width: min(210px, 46vw);
   }
 }
 @media (max-width: 1000px) {

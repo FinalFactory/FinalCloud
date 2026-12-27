@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { Cloud, Fingerprint, Home, KeyRound, LogOut, Menu, Moon, Search, Settings, Sun } from 'lucide-react';
+import { Cloud, Fingerprint, Home, KeyRound, LogOut, Menu, Moon, Search, Settings, Sun, X } from 'lucide-react';
 import { api, type ActiveSkin, type AuthStatus, type NavEntry, type SearchResult, type User } from './api';
 import { applySkin, preferredScheme, rememberScheme, type Scheme, type SkinManifest } from './skin';
 import { frameable, hrefFor, liveUpdates, routeFor, searchTarget, type Route } from './client';
@@ -321,68 +321,222 @@ function SignIn({ status }: { status: AuthStatus }) {
 
 // --- Workspace -------------------------------------------------------------
 
-function GlobalSearch({
-  close,
+function GlobalSearchBar({
   open,
+  setOpen,
+  onSelect,
   nav,
+  currentModuleId,
+  inputRef,
 }: {
-  close: () => void;
-  open: (hit: SearchResult) => void;
+  open: boolean;
+  setOpen: (next: boolean) => void;
+  onSelect: (hit: SearchResult) => void;
   nav: NavEntry[];
+  currentModuleId: string | null;
+  inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
-  const [query, set] = useState('');
+  const [query, setQuery] = useState('');
+  const [scope, setScope] = useState<string | null>(currentModuleId);
+  const lastModuleRef = useRef<string | null>(currentModuleId);
+  const scopeClearedRef = useRef(false);
+
+  // When navigating to a different module, update the default scope chip
+  // automatically (while preserving any typed search query).
+  useEffect(() => {
+    if (currentModuleId !== lastModuleRef.current) {
+      lastModuleRef.current = currentModuleId;
+      scopeClearedRef.current = false;
+      setScope(currentModuleId);
+    }
+  }, [currentModuleId]);
+
+  const scopeModules = nav.filter(
+    (entry, idx, arr) => arr.findIndex((other) => other.module_id === entry.module_id) === idx,
+  );
+  const entry = (id: string) => scopeModules.find((n) => n.module_id === id);
+  const scopedEntry = scope ? entry(scope) : undefined;
+  const effectiveScope = scope && scopedEntry ? scope : null;
   const q = query.trim();
+  const resourceKey = q ? `${effectiveScope ?? '*'}:${q}` : '';
   const { data, error } = useResource(
-    q,
-    (signal) => (q ? api.search(q, signal) : Promise.resolve({ results: [] })),
+    resourceKey,
+    (signal) => (q ? api.search(q, signal, effectiveScope) : Promise.resolve({ results: [] })),
     0,
     180,
   );
-  const entry = (id: string) => nav.find((n) => n.module_id === id);
+
+  const openBar = () => {
+    if (!open && !scope && currentModuleId && !scopeClearedRef.current && !query) {
+      setScope(currentModuleId);
+    }
+    setOpen(true);
+  };
+
   return (
-    <Sheet title="Search FinalCloud" close={close} wide>
-      <div className="search">
-        <Search />
-        <input
-          autoFocus
-          aria-label="Global search"
-          placeholder={nav.length ? 'Search across your modules…' : 'Search needs at least one module'}
-          value={query}
-          onChange={(e) => set(e.target.value)}
-        />
-      </div>
-      <div className="results">
-        {error && <Notice tone="danger">{error}</Notice>}
-        {!q && (
-          <p className="quiet">
-            {nav.length
-              ? 'Results come from every installed module that supports search.'
-              : 'Core has nothing of its own to search. Install a module to get results here.'}
-          </p>
+    <div className={'searchDock' + (open ? ' open' : '')}>
+      {open && <div className="searchBackdrop" onMouseDown={() => setOpen(false)} aria-hidden="true" />}
+      <div
+        className="findBar"
+        onMouseDown={(e) => {
+          if (e.target !== inputRef.current && !(e.target as HTMLElement).closest('button')) {
+            e.preventDefault();
+            inputRef.current?.focus();
+            openBar();
+          }
+        }}
+      >
+        <Search className="findIco" />
+        {scopedEntry && (
+          <span className="scopeChip" title={'Searching inside ' + scopedEntry.label + ' — press Backspace for global search'}>
+            <ModuleIcon name={scopedEntry.icon} />
+            <span>{scopedEntry.label}</span>
+            <button
+              type="button"
+              aria-label={'Remove ' + scopedEntry.label + ' filter'}
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                scopeClearedRef.current = true;
+                setScope(null);
+                inputRef.current?.focus();
+              }}
+            >
+              <X />
+            </button>
+          </span>
         )}
-        {q && !error && !data && <p className="quiet">Searching…</p>}
-        {q && data && !data.results.length && <p className="quiet">No results for “{q}”.</p>}
-        {data?.results.map((r) => (
-          <button key={r.module_id + r.item_id} onClick={() => open(r)}>
-            <span className="ico tone-neutral">
-              <ModuleIcon name={entry(r.module_id)?.icon} />
-            </span>
-            <span className="grow">
-              <b className="clip">
-                <Hit text={r.title} q={q} />
-              </b>
-              <small className="clip">
-                <Hit text={r.snippet} q={q} />
-              </small>
-              <small className="clip meta">
-                {entry(r.module_id)?.label ?? r.module_id}
-                {r.subtitle ? ' · ' + r.subtitle : ''}
-              </small>
-            </span>
+        <input
+          ref={inputRef}
+          type="text"
+          aria-label={scopedEntry ? 'Search ' + scopedEntry.label : 'Search FinalCloud'}
+          placeholder={scopedEntry ? 'Search ' + scopedEntry.label + '…' : 'Search…'}
+          value={query}
+          onFocus={openBar}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            if (!open) setOpen(true);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') {
+              e.preventDefault();
+              setOpen(false);
+              inputRef.current?.blur();
+            } else if (
+              e.key === 'Backspace' &&
+              effectiveScope &&
+              inputRef.current &&
+              inputRef.current.selectionStart === 0 &&
+              inputRef.current.selectionEnd === 0
+            ) {
+              e.preventDefault();
+              scopeClearedRef.current = true;
+              setScope(null);
+            }
+          }}
+        />
+        {query ? (
+          <button
+            type="button"
+            className="findClear"
+            aria-label="Clear search"
+            title="Clear search"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              setQuery('');
+              inputRef.current?.focus();
+            }}
+          >
+            <X />
           </button>
-        ))}
+        ) : (
+          <kbd className="findKey">Ctrl K</kbd>
+        )}
       </div>
-    </Sheet>
+
+      {open && (
+        <div className="searchDropdown" role="region" aria-label="Search results">
+          <div className="searchDropHead">
+            <span className="meta">
+              {scopedEntry
+                ? `Searching in ${scopedEntry.label} · Backspace for global`
+                : 'Searching all modules'}
+            </span>
+            <div className="scopeBar">
+              <button
+                type="button"
+                className={'scopeOpt' + (!effectiveScope ? ' active' : '')}
+                onClick={() => {
+                  scopeClearedRef.current = true;
+                  setScope(null);
+                  inputRef.current?.focus();
+                }}
+              >
+                All
+              </button>
+              {scopeModules.map((n) => (
+                <button
+                  key={n.module_id}
+                  type="button"
+                  className={'scopeOpt' + (effectiveScope === n.module_id ? ' active' : '')}
+                  onClick={() => {
+                    scopeClearedRef.current = false;
+                    setScope(n.module_id);
+                    inputRef.current?.focus();
+                  }}
+                >
+                  {n.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="results">
+            {error && <Notice tone="danger">{error}</Notice>}
+            {!q && (
+              <p className="quiet">
+                {scopedEntry
+                  ? `Type to search ${scopedEntry.label}, or press Backspace to search everywhere.`
+                  : nav.length
+                    ? 'Results come from every installed module that supports search.'
+                    : 'Core has nothing of its own to search. Install a module to get results here.'}
+              </p>
+            )}
+            {q && !error && !data && <p className="quiet">Searching…</p>}
+            {q && data && !data.results.length && (
+              <p className="quiet">
+                No results for “{q}”{scopedEntry ? ` in ${scopedEntry.label}` : ''}.
+              </p>
+            )}
+            {data?.results.map((r) => (
+              <button
+                key={r.module_id + ':' + r.item_id}
+                onClick={() => {
+                  setOpen(false);
+                  onSelect(r);
+                }}
+              >
+                <span className="ico tone-neutral">
+                  <ModuleIcon name={entry(r.module_id)?.icon} />
+                </span>
+                <span className="grow">
+                  <b className="clip">
+                    <Hit text={r.title} q={q} />
+                  </b>
+                  {r.snippet && (
+                    <small className="clip">
+                      <Hit text={r.snippet} q={q} />
+                    </small>
+                  )}
+                  <small className="clip meta">
+                    {entry(r.module_id)?.label ?? r.module_id}
+                    {r.subtitle ? ' · ' + r.subtitle : ''}
+                  </small>
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -390,7 +544,9 @@ const currentLocation = () => location.pathname + location.search + location.has
 
 function Workspace({ user }: { user: User }) {
   const [route, setRoute] = useState<Route>(() => routeFor(currentLocation()));
-  const [popup, setPopup] = useState<'search' | 'menu'>();
+  const [popup, setPopup] = useState<'menu'>();
+  const [searchOpen, setSearchOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
   const [rev, bump] = useState({ approvals: 0, manifest: 0, widgets: 0 });
   const [skinRevision, retrySkins] = useState(0);
   const skinsFailed = useRef(false);
@@ -459,10 +615,20 @@ function Workspace({ user }: { user: User }) {
     const key = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (!document.querySelector('dialog[open]')) setPopup('search');
+        if (!document.querySelector('dialog[open]')) {
+          setSearchOpen(true);
+          requestAnimationFrame(() => searchInputRef.current?.focus());
+        }
+      }
+    };
+    const msg = (e: MessageEvent) => {
+      if (e.origin === location.origin && e.data?.type === 'finalcloud:open-search') {
+        setSearchOpen(true);
+        requestAnimationFrame(() => searchInputRef.current?.focus());
       }
     };
     window.addEventListener('keydown', key);
+    window.addEventListener('message', msg);
     window.addEventListener('focus', refresh);
     const poll = setInterval(refresh, 60000);
     return () => {
@@ -475,6 +641,7 @@ function Workspace({ user }: { user: User }) {
       window.removeEventListener('popstate', pop);
       window.removeEventListener('focus', refresh);
       window.removeEventListener('keydown', key);
+      window.removeEventListener('message', msg);
     };
   }, []);
 
@@ -602,11 +769,14 @@ function Workspace({ user }: { user: User }) {
         <nav aria-label="Main">{navItems}</nav>
         <div className="tools end">
           <AssistantDrawer key={user.id} admin={admin} settings={() => navigate({ page: 'settings', section: 'assistant' })} />
-          <button className="find act-secondary" aria-label="Search FinalCloud" onClick={() => setPopup('search')}>
-            <Search />
-            <span>Search</span>
-            <kbd className="end">Ctrl K</kbd>
-          </button>
+          <GlobalSearchBar
+            open={searchOpen}
+            setOpen={setSearchOpen}
+            nav={nav}
+            currentModuleId={route.page === 'module' ? route.moduleId : null}
+            inputRef={searchInputRef}
+            onSelect={(hit) => navigate(searchTarget(hit, nav))}
+          />
           <button
             className="iconBtn"
             disabled={busy || !skin?.schemes?.light}
@@ -707,9 +877,6 @@ function Workspace({ user }: { user: User }) {
         )}
       </main>
 
-      {popup === 'search' && (
-        <GlobalSearch close={close} nav={nav} open={(hit) => navigate(searchTarget(hit, nav))} />
-      )}
       {popup === 'menu' && (
         <Sheet title="Navigation" close={close}>
           <div className="menuList">{navItems}</div>

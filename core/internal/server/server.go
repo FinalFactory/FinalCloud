@@ -567,6 +567,7 @@ func (s *Server) handleGlobalSearch(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, sdk.SearchResponse{Query: q, Results: []sdk.SearchResult{}})
 		return
 	}
+	modFilter := strings.TrimSpace(r.URL.Query().Get("module"))
 
 	mods := s.modMgr.List(r.Context())
 	var wg sync.WaitGroup
@@ -575,6 +576,9 @@ func (s *Server) handleGlobalSearch(w http.ResponseWriter, r *http.Request) {
 
 	for _, rec := range mods {
 		if rec.Status != "active" || !rec.Manifest.Search.Enabled || rec.Endpoint == "" {
+			continue
+		}
+		if modFilter != "" && rec.ID != modFilter {
 			continue
 		}
 		wg.Add(1)

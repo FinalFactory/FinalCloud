@@ -711,7 +711,7 @@ async function act(button) {
       return loadList();
     case "clear":
       S.tag = "";
-      S.q = $("#q").value = "";
+      S.q = "";
       S.channel = "all";
       return loadList();
     case "open":
@@ -926,6 +926,17 @@ document.addEventListener(
 document.addEventListener(
   "keydown",
   safe(async (e) => {
+    if (
+      e.key === "/" &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey &&
+      !e.target.closest("input,textarea,select,[contenteditable]")
+    ) {
+      e.preventDefault();
+      window.parent?.postMessage({ type: "finalcloud:open-search" }, location.origin);
+      return;
+    }
     if (e.key === "Escape") {
       if (S.pop) closePop();
       else if (sheetOpen()) setSide(false);
@@ -954,13 +965,6 @@ document.addEventListener(
         $(".cn", S.pop).click();
       }
     }
-  }),
-);
-$("#q").addEventListener(
-  "input",
-  debounce(() => {
-    S.q = $("#q").value.trim();
-    return loadList();
   }),
 );
 $("#side").addEventListener("input", (e) => {

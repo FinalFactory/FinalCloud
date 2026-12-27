@@ -199,54 +199,44 @@
     <main>
       <section id="inbox" hidden>
         <aside id="rail" aria-label="Mailboxes">
-          <button id="compose" class="primary" type="button" title="Compose (C)">
-            <svg class="i" aria-hidden="true"><use href="#i-edit" /></svg
-            ><span>Compose</span>
-          </button>
-          <h3 class="label">Folders</h3>
-          <nav id="folders" aria-label="Folders"></nav>
-          <h3 class="label" id="labelsHeading" hidden>Labels</h3>
-          <nav id="labelsNav" aria-label="Labels" hidden></nav>
-          <div class="railHead">
-            <h3 class="label">Accounts</h3>
-            <select
-              id="accountSort"
-              aria-label="Sort or group accounts"
-              title="Sort or group accounts"
-            >
-              <option value="group">By group</option>
-              <option value="domain">By domain</option>
-              <option value="provider">By provider</option>
-              <option value="alpha">A–Z</option>
-              <option value="unread">Unread first</option>
-              <option value="added">Added order</option>
-            </select>
+          <div class="railTop">
+            <button id="compose" class="primary" type="button" title="New email (C)">
+              <svg class="i" aria-hidden="true"><use href="#i-edit" /></svg
+              ><span>New email</span>
+            </button>
           </div>
-          <nav id="filters" aria-label="Accounts"></nav>
+          <div class="railScroll">
+            <button type="button" class="secToggle label" data-sec="folders" aria-expanded="true">
+              <svg class="i" aria-hidden="true"><use href="#i-chevron" /></svg><span>Folders</span>
+            </button>
+            <nav id="folders" aria-label="Folders"></nav>
+            <button type="button" class="secToggle label" id="labelsHeading" data-sec="labels" aria-expanded="true" hidden>
+              <svg class="i" aria-hidden="true"><use href="#i-chevron" /></svg><span>Labels</span>
+            </button>
+            <nav id="labelsNav" aria-label="Labels" hidden></nav>
+            <div class="railHead">
+              <button type="button" class="secToggle label" data-sec="accounts" aria-expanded="true">
+                <svg class="i" aria-hidden="true"><use href="#i-chevron" /></svg><span>Accounts</span>
+              </button>
+              <select
+                id="accountSort"
+                aria-label="Sort or group accounts"
+                title="Sort or group accounts"
+              >
+                <option value="group">By group</option>
+                <option value="domain">By domain</option>
+                <option value="provider">By provider</option>
+                <option value="alpha">A–Z</option>
+                <option value="unread">Unread first</option>
+                <option value="added">Added order</option>
+              </select>
+            </div>
+            <nav id="filters" aria-label="Accounts"></nav>
+          </div>
         </aside>
         <div id="messages">
           <div class="tools">
-            <div class="search">
-              <svg class="i" aria-hidden="true"><use href="#i-search" /></svg>
-              <input
-                type="search"
-                aria-label="Search mail"
-                placeholder="Search mail"
-                autocomplete="off"
-                spellcheck="false"
-              />
-              <kbd aria-hidden="true">/</kbd>
-              <button
-                type="button"
-                id="clearSearch"
-                class="icon"
-                aria-label="Clear search"
-                title="Clear search"
-                hidden
-              >
-                <svg class="i" aria-hidden="true"><use href="#i-close" /></svg>
-              </button>
-            </div>
+            <div id="listHead" class="listHead grow" role="status"></div>
             <button
               type="button"
               id="syncAll"
@@ -275,7 +265,7 @@
               <svg class="i" aria-hidden="true"><use href="#i-help" /></svg>
             </button>
           </div>
-          <div id="listHead" class="listHead" role="status"></div>
+          <div id="acctErrorBanner" class="acctBanner" role="alert" hidden></div>
           <div id="list"></div>
         </div>
         <article id="reader"></article>
@@ -459,7 +449,7 @@
           <dt><kbd>S</kbd></dt>
           <dd>Star</dd>
           <dt><kbd>C</kbd></dt>
-          <dd>Compose</dd>
+          <dd>New email</dd>
           <dt><kbd>/</kbd></dt>
           <dd>Search</dd>
           <dt><kbd>Esc</kbd></dt>

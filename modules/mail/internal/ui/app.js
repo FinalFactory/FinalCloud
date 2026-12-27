@@ -3,8 +3,71 @@ const send = $("#send"),
   account = $("#account"),
   providerDialog = $("#providerDialog"),
   providerForm = $("#providerForm"),
-  reader = $("#reader"),
-  search = $("[type=search]");
+  reader = $("#reader");
+const LABEL_ACRONYMS = new Set([
+  "2fa",
+  "ai",
+  "api",
+  "dmarc",
+  "dns",
+  "eu",
+  "iban",
+  "id",
+  "otp",
+  "pdf",
+  "sepa",
+  "ssl",
+  "tls",
+  "url",
+  "us",
+  "vat",
+  "vip",
+]);
+function formatLabel(raw) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  return s
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/[_-]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .split(" ")
+    .map((w) => {
+      const lower = w.toLowerCase();
+      if (LABEL_ACRONYMS.has(lower)) return lower.toUpperCase();
+      return w.charAt(0).toUpperCase() + w.slice(1).toLowerCase();
+    })
+    .join(" ");
+}
+const COLLAPSED_SECTIONS_KEY = "mail_collapsed_sections";
+const collapsedSections = new Set(
+  (() => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(COLLAPSED_SECTIONS_KEY) || "[]");
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  })(),
+);
+function saveCollapsedSections() {
+  try {
+    localStorage.setItem(COLLAPSED_SECTIONS_KEY, JSON.stringify([...collapsedSections]));
+  } catch {}
+}
+function applySectionState() {
+  const map = { folders: "#folders", labels: "#labelsNav", accounts: "#filters" };
+  for (const [sec, sel] of Object.entries(map)) {
+    const collapsed = collapsedSections.has(sec);
+    const btn = $(`[data-sec="${sec}"]`);
+    const nav = $(sel);
+    if (btn) btn.setAttribute("aria-expanded", String(!collapsed));
+    if (nav) {
+      if (sec === "labels") nav.hidden = collapsed || labelList.length === 0;
+      else nav.hidden = collapsed;
+    }
+  }
+}
 const SYNC_LABELS = {
   two_way: "Two-way sync",
   two_way_keep_archive: "Two-way (keep local archive)",
@@ -291,7 +354,7 @@ function compose(mode, m) {
   composer.showModal();
   (m && !forward ? f.body_plain : f.to).focus();
 }
-$("#compose").onclick = () => compose("New message");
+$("#compose").onclick = () => compose("New email");
 let sending = false;
 composer.oncancel = (e) => {
   if (sending) e.preventDefault();
@@ -727,19 +790,21 @@ function renderLabelsNav() {
   if (!heading || !nav) return;
   const visible = labelList.length > 0;
   heading.hidden = !visible;
-  nav.hidden = !visible;
+  nav.hidden = !visible || collapsedSections.has("labels");
   if (!visible) {
     nav.innerHTML = "";
     return;
   }
   nav.innerHTML = labelList
     .map((l) => {
+      const pretty = formatLabel(l.name);
       const tip = l.unread
-        ? `${l.name} (${l.unread} unread, ${l.count} total)`
-        : `${l.name} (${l.count})`;
-      return `<button type="button" data-label-view="${esc(l.name)}" aria-pressed="${activeLabel === l.name}" title="${esc(tip)}">${icon("tag")}<span class="name">${esc(l.name)}</span>${count(l.count)}</button>`;
+        ? `${pretty} (${l.unread} unread, ${l.count} total)`
+        : `${pretty} (${l.count})`;
+      return `<button type="button" data-label-view="${esc(l.name)}" aria-pressed="${activeLabel === l.name}" title="${esc(tip)}">${icon("tag")}<span class="name">${esc(pretty)}</span>${count(l.count)}</button>`;
     })
     .join("");
+  applySectionState();
 }
 async function loadLabels() {
   if (settings) return;
@@ -811,11 +876,15 @@ function renderAccounts() {
   const allBtn = `<button type="button" data-id="" aria-pressed="${!filter && !filterGroup}" title="All accounts">${icon("layers")}<span class="name">All accounts</span>${count(allUnread)}</button>`;
   const acctBtn = (a, inDomainGroup = false) => {
     const shown = accountDisplayName(a, { inDomainGroup, dups });
-    const tip =
+    const baseTip =
       a.label && a.label.toLowerCase() !== (a.email_address || "").toLowerCase()
         ? `${a.label} · ${a.email_address}`
         : a.email_address || shown;
-    return `<button type="button" data-id="${esc(a.id)}" aria-pressed="${filter === a.id}" title="${esc(tip)}"><span class="acct" style="--c:${color(a.color)}">${esc(initials(shown)[0])}</span><span class="name">${esc(shown)}</span>${count(a.unread_count)}</button>`;
+    const tip = a.last_error ? `${baseTip}\nSync error: ${a.last_error}` : baseTip;
+    const errBadge = a.last_error
+      ? `<span class="acctErr" title="${esc("Sync error: " + a.last_error)}" aria-label="${esc("Sync error: " + a.last_error)}">${icon("alert")}</span>`
+      : "";
+    return `<button type="button" data-id="${esc(a.id)}" aria-pressed="${filter === a.id}" title="${esc(tip)}"><span class="acct" style="--c:${color(a.color)}">${esc(initials(shown)[0])}</span><span class="name">${esc(shown)}</span>${errBadge}${count(a.unread_count)}</button>`;
   };
   let html = allBtn;
   if (grouped) {
@@ -823,10 +892,14 @@ function renderAccounts() {
       .map((b) => {
         const open = !collapsedGroups.has(b.key);
         const active = filterGroup?.key === b.key;
+        const groupErr = b.accounts.find((a) => a.last_error);
+        const groupErrBadge = groupErr
+          ? `<span class="acctErr" title="${esc("Account error: " + groupErr.last_error)}" aria-label="Account error">${icon("alert")}</span>`
+          : "";
         return `<div class="acctGroup">
   <div class="groupRow">
     <button type="button" class="groupToggle" data-toggle-group="${esc(b.key)}" aria-expanded="${open}" aria-label="${open ? "Collapse" : "Expand"} ${esc(b.label)}" title="${open ? "Collapse" : "Expand"}">${icon("chevron")}</button>
-    <button type="button" class="groupSelect" data-group="${esc(b.key)}" aria-pressed="${active}" title="Show all mail in ${esc(b.label)} (${b.accounts.length})"><span class="name">${esc(b.label)}</span>${count(b.unread_count)}</button>
+    <button type="button" class="groupSelect" data-group="${esc(b.key)}" aria-pressed="${active}" title="Show all mail in ${esc(b.label)} (${b.accounts.length})"><span class="name">${esc(b.label)}</span>${groupErrBadge}${count(b.unread_count)}</button>
   </div>
   <div class="groupItems"${open ? "" : " hidden"}>${b.accounts.map((a) => acctBtn(a, mode === "domain")).join("")}</div>
 </div>`;
@@ -836,6 +909,8 @@ function renderAccounts() {
     html += items.map((a) => acctBtn(a, false)).join("");
   }
   $("#filters").innerHTML = html;
+  renderAccountErrorBanner();
+  applySectionState();
   renderFolders();
   $("#compose").disabled = !accounts.length;
   if (composer.open) return;
@@ -1164,23 +1239,25 @@ function clearReader() {
   $("#inbox").classList.remove("reading");
 }
 
-function highlight(text) {
-  const q = search.value.trim();
-  if (!q || !text) return esc(text);
-  const pattern = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
-  let result = "",
-    offset = 0,
-    count = 0;
-  for (const match of text.matchAll(pattern)) {
-    result +=
-      esc(text.slice(offset, match.index)) +
-      "<mark>" +
-      esc(match[0]) +
-      "</mark>";
-    offset = match.index + match[0].length;
-    if (++count === 1000) break;
+function renderAccountErrorBanner() {
+  const banner = $("#acctErrorBanner");
+  if (!banner) return;
+  const activeAcct = filter ? accounts.find((a) => a.id === filter) : null;
+  if (!activeAcct?.last_error) {
+    banner.hidden = true;
+    banner.innerHTML = "";
+    return;
   }
-  return result + esc(text.slice(offset));
+  banner.hidden = false;
+  banner.innerHTML = `${icon("alert")}<span class="grow"><strong>${esc(activeAcct.email_address)}</strong>: ${esc(activeAcct.last_error)}</span><button type="button" class="sm ghost" id="retryAcctSync">Retry sync</button>`;
+  $("#retryAcctSync").onclick = run(async () => {
+    await api(`accounts/${encodeURIComponent(activeAcct.id)}/sync`, "POST");
+    notice("Sync triggered");
+  });
+}
+
+function highlight(text) {
+  return esc(text || "");
 }
 // The receiving account, in its own hue: its unique display name, or the address it came to.
 function accountPill(m) {
@@ -1191,33 +1268,27 @@ function accountPill(m) {
   return `<span class="pill" style="--c:${color(m.account_color)}" title="To: ${esc(m.account_email)}"><i></i><span>${esc(named ? shown : "To: " + m.account_email)}</span></span>`;
 }
 function listHead() {
-  const q = search.value.trim();
   const one = messages.length === 1 && !hasMore;
   const total = messages.length + (hasMore ? "+ " : " ");
-  const unread = !activeLabel && view === "inbox" && !q ? unreadTotal() : 0;
+  const unread = !activeLabel && view === "inbox" ? unreadTotal() : 0;
   const where = activeLabel
-    ? "Label · " + activeLabel
+    ? "Label · " + formatLabel(activeLabel)
     : (FOLDERS.find(([id]) => id === view)?.[1] || "Inbox");
   const activeAcct = filter ? accounts.find((a) => a.id === filter) : null;
   const who = activeAcct
     ? accountDisplayName(activeAcct)
     : filterGroup?.label || "All accounts";
-  $("#listHead").innerHTML = q
-    ? `<span>${total}${one ? "match" : "matches"} for “${esc(q)}”</span><small>${esc(where)}</small>`
-    : `<strong>${esc(where)}</strong><span>· ${esc(who)}</span><small>${unread ? unread + " unread" : accounts.length ? total + (one ? "message" : "messages") : ""}</small>`;
+  $("#listHead").innerHTML =
+    `<strong>${esc(where)}</strong><span>· ${esc(who)}</span><small>${unread ? unread + " unread" : accounts.length ? total + (one ? "message" : "messages") : ""}</small>`;
 }
 function rows() {
-  const q = search.value.trim().toLowerCase();
   listHead();
-  $("#clearSearch").hidden = !search.value;
   $("#list").innerHTML =
     messages
       .map((m) => {
         const sent = m.folder === "SENT";
         const who = sent ? m.to_addrs.join(", ") : m.from_name || m.from_addr;
         const sender = who || "(Unknown sender)";
-        const showAddress =
-          m.from_name && !sent && q && m.from_addr.toLowerCase().includes(q);
         const subject = m.subject || "(No subject)";
         const current = m.id === selected?.id;
         const labels = m.labels || [];
@@ -1225,15 +1296,15 @@ function rows() {
         return `<div class="message${m.is_read ? "" : " unread"}${current ? " current" : ""}" data-id="${esc(m.id)}">
       <button type="button" class="open" ${current ? 'aria-current="true"' : ""} aria-label="${esc((m.is_read ? "" : "Unread. ") + sender + ". " + subject)}"></button>
       <span class="dot"></span>
-      <div class="line who"><span class="sender">${sent ? "<i>To </i>" : ""}${highlight(sender)}${showAddress ? " · " + highlight(m.from_addr) : ""}</span>${m.possible_prompt_injection ? icon("alert", "warn") : ""}${m.has_attachments ? icon("clip") : ""}<time datetime="${esc(m.received_at)}">${esc(shortDate(m.received_at))}</time></div>
+      <div class="line who"><span class="sender">${sent ? "<i>To </i>" : ""}${highlight(sender)}</span>${m.possible_prompt_injection ? icon("alert", "warn") : ""}${m.has_attachments ? icon("clip") : ""}<time datetime="${esc(m.received_at)}">${esc(shortDate(m.received_at))}</time></div>
       <div class="line"><span class="subject">${highlight(subject)}</span>${filter ? "" : accountPill(m)}</div>
-      <div class="line"><span class="snippet">${highlight(snippetText(m.snippet)) || "&nbsp;"}</span>${labels.length ? `<span class="tagline">${labels.slice(0, 2).map((label) => `<span class="tag">${esc(label)}</span>`).join("")}${labels.length > 2 ? `<span class="tag more">+${labels.length - 2}</span>` : ""}</span>` : ""}</div>
+      <div class="line"><span class="snippet">${highlight(snippetText(m.snippet)) || "&nbsp;"}</span>${labels.length ? `<span class="tagline">${labels.slice(0, 2).map((label) => `<span class="tag">${esc(formatLabel(label))}</span>`).join("")}${labels.length > 2 ? `<span class="tag more">+${labels.length - 2}</span>` : ""}</span>` : ""}</div>
       <button type="button" class="flag" data-star aria-pressed="${!!m.is_starred}" aria-label="${star}" title="${star}">${icon("star")}</button>
     </div>`;
       })
       .join("") ||
     (accounts.length
-      ? `<div class="empty"><span class="ico">${icon(q ? "search" : "inbox")}</span><h2>${q ? "No matches" : "Nothing here"}</h2><p>${q ? "No message in this folder matches your search." : "This folder is empty."}</p></div>`
+      ? `<div class="empty"><span class="ico">${icon("inbox")}</span><h2>Nothing here</h2><p>This folder is empty.</p></div>`
       : `<div class="empty"><span class="ico">${icon("mail")}</span><h2>No accounts yet</h2><p>Connect an account in Settings → Mail Hub.</p></div>`);
   if (hasMore)
     $("#list").insertAdjacentHTML(
@@ -1247,7 +1318,6 @@ async function loadMessages(append = false) {
   const seq = ++version;
   const query = new URLSearchParams({
     view,
-    q: search.value,
     account_id: filter,
     offset: append ? messages.length : 0,
   });
@@ -1280,9 +1350,9 @@ function insight(m) {
   return (
     warning +
     `<section class="insight">
-    <header>${icon("spark")}<strong>AI insight</strong>${e.category ? `<span class="badge tone-ai">${esc(e.category)}</span>` : ""}${source ? `<small>${esc(source)}</small>` : ""}</header>
+    <header>${icon("spark")}<strong>AI insight</strong>${e.category ? `<span class="badge tone-ai">${esc(formatLabel(e.category))}</span>` : ""}${source ? `<small>${esc(source)}</small>` : ""}</header>
     ${e.summary ? `<p>${esc(e.summary)}</p>` : ""}
-    ${e.labels?.length ? `<div class="tags">${e.labels.map((label) => `<span class="badge">${esc(label)}</span>`).join("")}</div>` : ""}
+    ${e.labels?.length ? `<div class="tags">${e.labels.map((label) => `<span class="badge">${esc(formatLabel(label))}</span>`).join("")}</div>` : ""}
     ${
       x.carrier || x.tracking_number
         ? `<div class="fact">${icon("package")}<span class="k">${esc(x.carrier || "Tracking")}</span>
@@ -1888,7 +1958,7 @@ function renderDetail(m, html = !!m.body_html?.trim()) {
       <div class="facts">
         ${accountPill(m)}${auth}${auth || m.folder !== "SENT" ? '<span class="sep"></span>' : ""}
         <form id="labels">
-          ${m.labels.map((label, i) => `<button type="button" class="chip" data-label="${i}" aria-label="Remove label ${esc(label)}">${esc(label)}${icon("close")}</button>`).join("")}
+          ${m.labels.map((label, i) => `<button type="button" class="chip" data-label="${i}" aria-label="Remove label ${esc(formatLabel(label))}">${esc(formatLabel(label))}${icon("close")}</button>`).join("")}
           <input placeholder="+ Label" aria-label="New label" required maxlength="80" name="label" autocomplete="off">
         </form>
       </div>
@@ -2091,8 +2161,7 @@ document.addEventListener("keydown", (event) => {
   };
   if (key === "/") {
     event.preventDefault();
-    if (matchMedia("(max-width: 720px)").matches) closeReader();
-    search.focus();
+    window.parent?.postMessage({ type: "finalcloud:open-search" }, location.origin);
   } else if (shortcuts[key] && !event.repeat) {
     event.preventDefault();
     $(shortcuts[key])?.click();
@@ -2162,26 +2231,15 @@ $("#labelsNav").onclick = run(async (e) => {
   renderLabelsNav();
   await loadMessages();
 });
-let debounce;
-search.oninput = () => {
-  $("#clearSearch").hidden = !search.value;
-  clearTimeout(debounce);
-  debounce = setTimeout(
-    run(() => {
-      clearReader();
-      return loadMessages();
-    }),
-    220,
-  );
-};
-$("#clearSearch").onclick = () => {
-  search.value = "";
-  search.oninput();
-  search.focus();
-};
-$(".search").onclick = (e) => {
-  if (e.target === e.currentTarget) search.focus();
-};
+for (const btn of document.querySelectorAll("[data-sec]")) {
+  btn.onclick = () => {
+    const sec = btn.dataset.sec;
+    if (collapsedSections.has(sec)) collapsedSections.delete(sec);
+    else collapsedSections.add(sec);
+    saveCollapsedSections();
+    applySectionState();
+  };
+}
 let deepItem = new URLSearchParams(location.search).get("item");
 async function refresh(preferProviderID) {
   if (settings) {
@@ -2233,7 +2291,6 @@ if (settings) {
       document.hidden ||
       composer.open ||
       opening ||
-      search.value.trim() ||
       messages.length > 50
     ) {
       return;

@@ -307,8 +307,11 @@ export const api = {
   skins: () => req<ActiveSkin & { skins: SkinManifest[] }>('/api/skins'),
   activate: (skin_id: string, scheme: Scheme) =>
     req<ActiveSkin>('/api/skins/active', { method: 'PUT', body: JSON.stringify({ skin_id, scheme }) }),
-  search: (q: string, signal: AbortSignal) =>
-    req<{ results: SearchResult[] }>('/api/search?q=' + encodeURIComponent(q), { signal }),
+  search: (q: string, signal: AbortSignal, moduleId?: string | null) =>
+    req<{ results: SearchResult[] }>(
+      '/api/search?q=' + encodeURIComponent(q) + (moduleId ? '&module=' + encodeURIComponent(moduleId) : ''),
+      { signal },
+    ),
 
   listModules: () =>
     req<{ docker_available: boolean; docker_error?: string; modules: ModuleRecord[] }>('/api/modules'),
