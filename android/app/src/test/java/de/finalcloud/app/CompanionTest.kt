@@ -50,7 +50,7 @@ class CompanionTest {
 
     @Test fun folderMappingMatchesCoreViews() {
         assertEquals(mapOf("Inbox" to "inbox", "Starred" to "starred", "Sent" to "sent",
-            "Archive" to "archived", "Trash" to "trash", "All mail" to "all"),
+            "Archive" to "archived", "Spam" to "spam", "Trash" to "trash", "All mail" to "all"),
             MailFolder.entries.associate { it.title to it.view })
     }
 

@@ -308,6 +308,14 @@
           >
             Automation Rules
           </button>
+          <button
+            type="button"
+            id="spamTab"
+            aria-pressed="false"
+            aria-controls="spamSection"
+          >
+            Spam &amp; Past Mail
+          </button>
         </nav>
 
         <div id="connections" class="sections">
@@ -431,6 +439,85 @@
           </div>
           <div class="rows" id="rules"></div>
         </section>
+
+        <div id="spamSection" class="sections" hidden>
+          <section class="card">
+            <div class="cardHead">
+              <div class="grow">
+                <h2>Process past emails</h2>
+                <small
+                  >Apply first-class spam detection (upstream provider spam
+                  headers &amp; your blocklist), automation rules, or AI
+                  classification to already-synced messages.</small
+                >
+              </div>
+            </div>
+            <div class="cardBody">
+              <div class="pastActions">
+                <button type="button" class="primary" id="scanPastSpam">
+                  <svg class="i" aria-hidden="true"><use href="#i-spam" /></svg
+                  >Scan past mail for spam
+                </button>
+                <button type="button" id="runAllRulesPast">
+                  <svg class="i" aria-hidden="true"><use href="#i-zap" /></svg
+                  >Run all automation rules
+                </button>
+                <button type="button" id="processPastAI">
+                  <svg class="i" aria-hidden="true"><use href="#i-spark" /></svg
+                  >Process un-analyzed mail with AI (100)
+                </button>
+              </div>
+              <small
+                >Spam scan checks upstream headers (<code
+                  >X-Spam-Flag</code
+                >, <code>X-Spam-Status</code>, Rspamd, Exchange, Barracuda,
+                <code>[SPAM]</code>) — including older emails via raw MIME — and
+                your blocklist. AI processing queues up to 100 un-analyzed
+                non-spam Inbox messages at a time.</small
+              >
+              <div
+                id="pastMailReport"
+                class="provider-summary"
+                role="status"
+                hidden
+              ></div>
+            </div>
+          </section>
+
+          <section class="card">
+            <div class="cardHead">
+              <div class="grow">
+                <h2>First-class spam blocklist</h2>
+                <small
+                  >Blocked senders and domains go straight to Spam before rules,
+                  Desk, notifications, or the AI sorter ever see them. Marking
+                  any email as Spam in Mail Hub or Desk adds it here
+                  automatically.</small
+                >
+              </div>
+              <span class="badge" id="spamBlockCount">0 blocked</span>
+            </div>
+            <form id="spamBlockForm" class="cardBody spamBlockForm">
+              <div class="spamAddRow">
+                <label
+                  >Type<select name="kind">
+                    <option value="sender">Email address</option>
+                    <option value="domain">Domain (all senders)</option>
+                  </select></label
+                >
+                <label
+                  >Address or domain<input
+                    name="value"
+                    required
+                    autocomplete="off"
+                    placeholder="spammer@example.com or spamdomain.com"
+                /></label>
+                <button class="primary">Block &amp; move to Spam</button>
+              </div>
+            </form>
+            <div id="spamBlocklist" class="rows"></div>
+          </section>
+        </div>
       </section>
     </main>
 

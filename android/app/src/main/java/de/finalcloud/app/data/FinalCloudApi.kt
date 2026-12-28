@@ -178,6 +178,7 @@ class FinalCloudApi(
             change.starred?.let { put("is_starred", it) }
             change.deleted?.let { put("is_deleted", it) }
             change.archived?.let { put("is_archived", it) }
+            change.spam?.let { put("is_spam", it) }
         }, "PATCH")
 
     suspend fun send(account: String, recipients: Recipients, subject: String, body: String, reply: String?) =

@@ -3,6 +3,7 @@ package de.finalcloud.app.ui.screens
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.util.Log
 import android.webkit.*
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -119,7 +120,10 @@ fun ModuleWebViewScreen(
                     cm.setAcceptCookie(true)
                     cm.setCookie(origin.toString(), session.cookie) {
                         cm.flush()
-                        if (webView === view) view.reload()
+                        if (webView === view) {
+                            view.clearCache(false)
+                            view.reload()
+                        }
                     }
                 } else {
                     reloadNonce++
@@ -202,10 +206,11 @@ fun ModuleWebViewScreen(
 
         key(url.toString(), reloadNonce) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.weight(1f).fillMaxWidth(),
                 factory = { ctx ->
                     WebView(ctx).apply {
                         webView = this
+                        var authRetried = false
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         settings.apply {
                             allowFileAccess = false
@@ -213,11 +218,17 @@ fun ModuleWebViewScreen(
                             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                             javaScriptEnabled = true
                             domStorageEnabled = true
-                            cacheMode = WebSettings.LOAD_DEFAULT
+                            cacheMode = WebSettings.LOAD_NO_CACHE
                         }
                         webChromeClient = object : WebChromeClient() {
                             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                 progress = newProgress
+                            }
+                            override fun onConsoleMessage(consoleMessage: ConsoleMessage?): Boolean {
+                                if (consoleMessage != null && consoleMessage.messageLevel() == ConsoleMessage.MessageLevel.ERROR) {
+                                    Log.w("ModuleWebView", "${module.id}: ${consoleMessage.message()} (${consoleMessage.sourceId()}:${consoleMessage.lineNumber()})")
+                                }
+                                return false
                             }
                             override fun onJsAlert(
                                 view: WebView?,
@@ -267,6 +278,23 @@ fun ModuleWebViewScreen(
                                 }
                             }
                             override fun onReceivedHttpError(view: WebView, request: WebResourceRequest, response: WebResourceResponse) {
+                                if (response.statusCode == 401 && request.url.toString().toHttpUrlOrNull()?.sameOrigin(origin) == true) {
+                                    if (!authRetried) {
+                                        authRetried = true
+                                        val cm = CookieManager.getInstance()
+                                        cm.setAcceptCookie(true)
+                                        cm.setCookie(origin.toString(), session.cookie) {
+                                            cm.flush()
+                                            if (webView === view) {
+                                                view.loadUrl(url.toString(), mapOf("Authorization" to "Bearer ${session.token}"))
+                                            }
+                                        }
+                                    } else {
+                                        session.expired.value = true
+                                        errorText = "Session expired or unauthorized (HTTP 401)"
+                                    }
+                                    return
+                                }
                                 if (request.isForMainFrame && response.statusCode >= 400) {
                                     errorText = "Server returned HTTP ${response.statusCode}"
                                 }

@@ -1211,14 +1211,131 @@ const operators = {
   regex: "matches regex",
 };
 let rules = [];
-function showRules(active) {
-  $("#connections").hidden = active;
-  $("#automation").hidden = !active;
-  $("#accountsTab").setAttribute("aria-pressed", String(!active));
-  $("#rulesTab").setAttribute("aria-pressed", String(active));
+let spamBlocklist = [];
+function showSettingsTab(tab) {
+  const active = tab === "rules" || tab === "spam" ? tab : "accounts";
+  $("#connections").hidden = active !== "accounts";
+  $("#automation").hidden = active !== "rules";
+  if ($("#spamSection")) $("#spamSection").hidden = active !== "spam";
+  $("#accountsTab").setAttribute("aria-pressed", String(active === "accounts"));
+  $("#rulesTab").setAttribute("aria-pressed", String(active === "rules"));
+  if ($("#spamTab")) $("#spamTab").setAttribute("aria-pressed", String(active === "spam"));
 }
-$("#accountsTab").onclick = () => showRules(false);
-$("#rulesTab").onclick = () => showRules(true);
+$("#accountsTab").onclick = () => showSettingsTab("accounts");
+$("#rulesTab").onclick = () => showSettingsTab("rules");
+if ($("#spamTab")) $("#spamTab").onclick = () => showSettingsTab("spam");
+
+async function loadSpamBlocklist() {
+  if (!settings || !$("#spamBlocklist")) return;
+  const data = await api("spam/blocklist");
+  spamBlocklist = Array.isArray(data?.entries) ? data.entries : [];
+  if ($("#spamBlockCount")) {
+    $("#spamBlockCount").textContent = `${spamBlocklist.length} blocked`;
+  }
+  const sourceLabels = { mail: "Mail", desk: "Desk", manual: "Manual" };
+  $("#spamBlocklist").innerHTML =
+    spamBlocklist
+      .map((e) => {
+        const displayVal = e.kind === "domain" ? "@" + e.value : e.value;
+        const kindLabel = e.kind === "domain" ? "Domain" : "Sender";
+        const srcLabel = sourceLabels[e.source] || e.source || "Mail";
+        return `<div class="item" data-spam-block="${esc(e.id)}">
+      <span class="ico">${icon("spam")}</span>
+      <div class="grow">
+        <div class="title"><strong>${esc(displayVal)}</strong><span class="badge bad">${esc(kindLabel)}</span><span class="badge">${esc(srcLabel)}</span></div>
+        <small>Blocked ${esc(stamp(e.created_at))}</small>
+      </div>
+      <div class="actions"><button type="button" class="sm ghost" data-unblock="${esc(e.id)}">Unblock</button></div>
+    </div>`;
+      })
+      .join("") ||
+    emptyRow(
+      "shield",
+      "No blocked senders or domains yet",
+      "Click Spam on any email in Mail Hub or Desk, or add an address/domain above.",
+    );
+}
+if ($("#spamBlocklist")) {
+  $("#spamBlocklist").onclick = run(async (e) => {
+    const id = e.target.closest("[data-unblock]")?.dataset.unblock;
+    if (!id) return;
+    await api("spam/block/" + encodeURIComponent(id), "DELETE");
+    notice("Removed from spam blocklist");
+    await loadSpamBlocklist();
+  });
+}
+if ($("#spamBlockForm")) {
+  $("#spamBlockForm").onsubmit = run(async () => {
+    const f = $("#spamBlockForm");
+    const data = fields(f);
+    const res = await api("spam/block", "POST", {
+      kind: data.kind,
+      value: data.value.trim(),
+      source: "manual",
+    });
+    f.reset();
+    const moved = Number(res?.moved_to_spam || 0);
+    notice(
+      `Blocked ${res?.entry?.kind === "domain" ? "@" + res.entry.value : res?.entry?.value || data.value}${moved ? ` · moved ${plural(moved, "existing message")} to Spam` : ""}`,
+    );
+    await loadSpamBlocklist();
+  });
+}
+function showPastReport(title, detail) {
+  const el = $("#pastMailReport");
+  if (!el) return;
+  el.hidden = false;
+  el.innerHTML = `<strong>${esc(title)}</strong><span>${esc(detail)}</span>`;
+}
+if ($("#scanPastSpam")) {
+  $("#scanPastSpam").onclick = run(async () => {
+    const btn = $("#scanPastSpam");
+    btn.disabled = true;
+    try {
+      const res = await api("spam/scan", "POST", {});
+      const summary = `Scanned ${plural(res.scanned || 0, "message")} · moved ${res.moved_total || 0} to Spam (${res.moved_provider || 0} provider-flagged, ${res.moved_blocklist || 0} from blocklist).`;
+      showPastReport("Past spam scan complete", summary);
+      notice(summary);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+if ($("#runAllRulesPast")) {
+  $("#runAllRulesPast").onclick = run(async () => {
+    const btn = $("#runAllRulesPast");
+    btn.disabled = true;
+    try {
+      const res = await api("rules/run", "POST", { view: "all" });
+      const summary = `Scanned ${plural(res.scanned || 0, "message")} · ${res.matched || 0} matched · ${res.updated || 0} updated.`;
+      showPastReport("Automation rules run complete", summary);
+      notice(summary);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+if ($("#processPastAI")) {
+  $("#processPastAI").onclick = run(async () => {
+    const btn = $("#processPastAI");
+    btn.disabled = true;
+    try {
+      const res = await api("messages/reevaluate", "POST", {
+        view: "inbox",
+        only_unenriched: true,
+        limit: 100,
+      });
+      const queued = Number(res?.queued || 0);
+      const summary = queued
+        ? `Queued ${plural(queued, "un-analyzed Inbox message")} for the AI sorter. Click again once finished if more remain.`
+        : "All non-spam Inbox messages have already been analyzed by AI.";
+      showPastReport("Past mail AI processing", summary);
+      notice(summary);
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
 $("#actions").innerHTML = Object.entries(actions)
   .map(
     ([key, label]) =>
@@ -1476,6 +1593,9 @@ function renderBulkBar() {
     <button type="button" class="tool" data-bulk="mark_read" title="Mark selected as read">${icon("mail-open")}<span>Read</span></button>
     <button type="button" class="tool" data-bulk="mark_unread" title="Mark selected as unread">${icon("mail")}<span>Unread</span></button>
     <button type="button" class="tool" data-bulk="archive" title="Archive selected">${icon("archive")}<span>Archive</span></button>
+    ${view === "spam"
+      ? `<button type="button" class="tool" data-bulk="not_spam" title="Not spam & unblock senders">${icon("inbox")}<span>Not spam</span></button>`
+      : `<button type="button" class="tool danger" data-bulk="spam" title="Mark as spam & block senders">${icon("spam")}<span>Spam</span></button>`}
     <button type="button" class="tool" data-bulk="run-rules" title="Run automation rules on selected">${icon("zap")}<span>Run rules</span></button>
     <button type="button" class="tool" data-bulk="reevaluate" title="Re-evaluate selected with AI">${icon("spark")}<span>AI</span></button>
     ${view === "trash"
@@ -1501,8 +1621,8 @@ async function runBulkAction(action, scope, confirmText) {
     unstar: "Removed star",
     archive: "Archived",
     unarchive: "Moved to Inbox",
-    spam: "Marked as spam",
-    not_spam: "Moved out of spam",
+    spam: "Marked as spam & blocked sender",
+    not_spam: "Moved to Inbox & unblocked sender",
     trash: "Moved to Trash",
     restore: "Restored",
     delete_permanent: "Deleted permanently",
@@ -2189,7 +2309,7 @@ function renderDetail(m, html = !!m.body_html?.trim()) {
       <span class="sep"></span>
       ${tool(`data-flag="is_starred" aria-pressed="${!!m.is_starred}"`, "star", m.is_starred ? "Unstar" : "Star", "aux" + (m.is_starred ? " starred" : ""))}
       ${tool('data-flag="is_archived"', m.is_archived ? "inbox" : "archive", m.is_archived ? "Unarchive" : "Archive", "aux")}
-      ${tool('data-flag="is_spam"', m.is_spam ? "inbox" : "spam", m.is_spam ? "Not spam" : "Mark as Spam", "aux", m.is_spam ? "Not spam" : "Spam")}
+      ${tool('data-flag="is_spam"', m.is_spam ? "inbox" : "spam", m.is_spam ? "Not spam & unblock sender" : "Mark as Spam & block sender", "aux", m.is_spam ? "Not spam" : "Spam")}
       ${tool(`data-flag="is_read" ${pendingRead.has(m.id) ? "disabled" : ""}`, m.is_read ? "mail" : "mail-open", m.is_read ? "Mark unread" : "Mark read", "aux")}
       ${tool('data-flag="is_deleted"', m.is_deleted ? "restore" : "trash", m.is_deleted ? "Restore from Trash" : "Move to Trash", "aux", m.is_deleted ? "Restore" : "Trash")}
       ${m.is_deleted ? tool('id="purge"', "trash", "Delete permanently", "aux danger", "Delete forever") : ""}
@@ -2299,10 +2419,17 @@ function closeReader() {
 }
 // m is the open message or its row in the list; both copies stay in step.
 async function updateMessage(m, patch) {
-  await api(path(m.id), "PATCH", patch);
+  const res = await api(path(m.id), "PATCH", patch);
   const open = selected?.id === m.id ? selected : null;
   for (const copy of [m, open, messages.find((item) => item.id === m.id)])
     if (copy) Object.assign(copy, patch);
+  if (patch.is_spam === true) {
+    const moved = Number(res?.moved_to_spam || 1);
+    const who = res?.blocked_sender || m.from_addr || "sender";
+    notice(`Blocked ${who} · moved ${plural(moved, "message")} to Spam`);
+  } else if (patch.is_spam === false) {
+    notice("Moved to Inbox & unblocked sender");
+  }
   const leavesView =
     "is_deleted" in patch ||
     "is_spam" in patch ||
@@ -2536,7 +2663,22 @@ document.addEventListener("contextmenu", (e) => {
       { icon: m.is_read ? "mail" : "mail-open", label: m.is_read ? "Mark as unread" : "Mark as read", onClick: () => updateMessage(m, { is_read: !m.is_read }) },
       { icon: "star", label: m.is_starred ? "Remove star" : "Add star", onClick: () => updateMessage(m, { is_starred: !m.is_starred }) },
       { icon: m.is_archived ? "inbox" : "archive", label: m.is_archived ? "Move to Inbox" : "Archive", onClick: () => updateMessage(m, { is_archived: !m.is_archived }) },
-      { icon: m.is_spam ? "inbox" : "spam", label: m.is_spam ? "Not spam" : "Mark as spam", onClick: () => updateMessage(m, { is_spam: !m.is_spam }) },
+      { icon: m.is_spam ? "inbox" : "spam", label: m.is_spam ? "Not spam & unblock" : "Mark as spam & block sender", danger: !m.is_spam, onClick: () => updateMessage(m, { is_spam: !m.is_spam }) },
+      !m.is_spam && emailDomain(m.from_addr)
+        ? {
+            icon: "spam",
+            label: `Block domain (@${emailDomain(m.from_addr)})`,
+            danger: true,
+            onClick: async () => {
+              const dom = emailDomain(m.from_addr);
+              if (!confirm(`Block all future and existing emails from @${dom} and move them to Spam?`)) return;
+              const res = await api("spam/block", "POST", { kind: "domain", value: dom, source: "mail" });
+              if (selected?.id === m.id) closeReader();
+              await refresh();
+              notice(`Blocked @${dom} · moved ${plural(Number(res?.moved_to_spam || 0), "message")} to Spam`);
+            },
+          }
+        : null,
       "---",
       { icon: "zap", label: "Run rules on this message", onClick: () => runRulesScope({ message_ids: [m.id] }) },
       { icon: "spark", label: "Re-evaluate with AI", onClick: () => reevaluateScope({ message_ids: [m.id] }) },
@@ -2630,6 +2772,17 @@ document.addEventListener("contextmenu", (e) => {
         : null,
       fView === "trash"
         ? { icon: "trash", label: "Empty Trash", danger: true, onClick: () => runBulkAction("empty_trash", acctScope, "Permanently delete all messages in Trash? This cannot be undone.") }
+        : null,
+      fView === "spam"
+        ? {
+            icon: "shield",
+            label: "Scan past mail for spam",
+            onClick: async () => {
+              const res = await api("spam/scan", "POST", {});
+              await refresh();
+              notice(`Scanned ${res.scanned || 0} · moved ${res.moved_total || 0} to Spam (${res.moved_provider || 0} provider, ${res.moved_blocklist || 0} blocked)`);
+            },
+          }
         : null,
       fView === "spam"
         ? { icon: "trash", label: "Empty Spam", danger: true, onClick: () => runBulkAction("empty_spam", acctScope, "Permanently delete all messages in Spam? This cannot be undone.") }
@@ -2794,6 +2947,7 @@ async function refresh(preferProviderID) {
       api("providers"),
       api("accounts"),
       loadRules(),
+      loadSpamBlocklist(),
     ]);
     providers = pData.providers || [];
     accounts = aData.accounts || [];

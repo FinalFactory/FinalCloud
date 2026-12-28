@@ -134,7 +134,7 @@ func (s *Server) handleBulkMessages(w http.ResponseWriter, r *http.Request) {
 	case "unarchive":
 		setClause = "is_archived = FALSE, is_spam = FALSE, is_deleted = FALSE"
 	case "spam":
-		setClause = "is_spam = TRUE, is_archived = FALSE, is_deleted = FALSE"
+		setClause = "is_spam = TRUE, is_archived = FALSE, is_deleted = FALSE, is_read = TRUE, published_at = COALESCE(published_at, NOW())"
 	case "not_spam":
 		setClause = "is_spam = FALSE, is_deleted = FALSE"
 	case "trash":
@@ -179,17 +179,43 @@ func (s *Server) handleBulkMessages(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	var spamSenders []string
+	if action == "spam" || action == "not_spam" {
+		if sRows, sErr := s.db.Query(r.Context(), "SELECT DISTINCT from_addr FROM mail_messages m WHERE "+whereSQL+" AND from_addr <> '' LIMIT 200", args...); sErr == nil {
+			for sRows.Next() {
+				var addr string
+				if sRows.Scan(&addr) == nil && addr != "" {
+					spamSenders = append(spamSenders, addr)
+				}
+			}
+			sRows.Close()
+		}
+	}
+
 	tag, err := s.db.Exec(r.Context(), "UPDATE mail_messages m SET "+setClause+" WHERE "+whereSQL, args...)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "mail unavailable")
 		return
 	}
 
+	affected := tag.RowsAffected()
+	if action == "spam" {
+		for _, addr := range spamSenders {
+			if _, moved, bErr := s.blockSpamRule(r.Context(), "sender", addr, "mail"); bErr == nil {
+				affected += moved
+			}
+		}
+	} else if action == "not_spam" {
+		for _, addr := range spamSenders {
+			s.unblockSpamSender(r.Context(), addr)
+		}
+	}
+
 	for _, t := range flagTargets {
 		s.workers.QueueFlagUpdate(t.acc, t.uid, imapRead, imapStar)
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{"action": action, "affected": tag.RowsAffected()})
+	writeJSON(w, http.StatusOK, map[string]any{"action": action, "affected": affected})
 }
 
 func (s *Server) handleReevaluateMessages(w http.ResponseWriter, r *http.Request) {
@@ -197,19 +223,34 @@ func (s *Server) handleReevaluateMessages(w http.ResponseWriter, r *http.Request
 		writeErr(w, http.StatusServiceUnavailable, "re-evaluation unavailable")
 		return
 	}
-	var req messageScope
+	var req struct {
+		messageScope
+		OnlyUnenriched bool `json:"only_unenriched"`
+		Limit          int  `json:"limit"`
+	}
 	if err := sdk.DecodeJSON(w, r, 1<<20, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid json")
 		return
 	}
+	limit := req.Limit
+	if limit <= 0 {
+		limit = 50
+	}
+	if limit > 250 {
+		limit = 250
+	}
 
-	whereSQL, args := buildScopeWhere(req, "inbox")
+	whereSQL, args := buildScopeWhere(req.messageScope, "inbox")
+	extra := " AND m.is_deleted = FALSE"
+	if req.OnlyUnenriched {
+		extra += " AND m.is_spam = FALSE AND m.enriched_at IS NULL"
+	}
 	rows, err := s.db.Query(r.Context(), `
 		SELECT m.id
 		FROM mail_messages m
-		WHERE `+whereSQL+` AND m.is_deleted = FALSE
+		WHERE `+whereSQL+extra+`
 		ORDER BY m.received_at DESC
-		LIMIT 50
+		LIMIT `+strconv.Itoa(limit)+`
 	`, args...)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, "mail unavailable")

@@ -189,7 +189,11 @@ func (s Server) spam(w http.ResponseWriter, r *http.Request) (any, error) {
 	if r.ContentLength != 0 && decode(w, r, &p) != nil {
 		return nil, db.ErrInvalid
 	}
-	return object{"muted": true}, s.Service.Spam(r.Context(), r.PathValue("id"), p.Domain, s.Mail.Flag)
+	return object{"muted": true}, s.Service.Spam(r.Context(), r.PathValue("id"), p.Domain, func(ctx context.Context, msgID string) error {
+		return s.Mail.Flag(ctx, msgID)
+	}, func(ctx context.Context, kind, value string) error {
+		return s.Mail.BlockSpam(ctx, kind, value)
+	})
 }
 func (s Server) send(w http.ResponseWriter, r *http.Request) (any, error) {
 	var b struct {

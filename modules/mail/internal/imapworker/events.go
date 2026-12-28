@@ -40,7 +40,7 @@ func (m *Manager) publishLoop(ctx context.Context) {
 func (m *Manager) publishPending(ctx context.Context) (int, error) {
 	rows, err := m.db.Query(ctx, `SELECT m.id,m.account_id,a.email_address,m.from_addr,m.to_addrs,m.subject,m.snippet,m.has_attachments,m.labels,m.backfill,m.received_at
  FROM mail_messages m JOIN mail_accounts a ON m.account_id=a.id
- WHERE m.folder='INBOX' AND m.published_at IS NULL ORDER BY m.created_at LIMIT 50`)
+ WHERE m.folder='INBOX' AND m.published_at IS NULL AND m.is_spam = FALSE AND m.is_deleted = FALSE ORDER BY m.created_at LIMIT 50`)
 	if err != nil {
 		return 0, err
 	}

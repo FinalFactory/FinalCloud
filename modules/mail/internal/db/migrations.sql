@@ -161,3 +161,13 @@ WHERE enriched_at IS NOT NULL
   AND trim(llm_category) <> ''
   AND lower(trim(llm_category)) <> 'other'
   AND NOT (lower(trim(llm_category)) = ANY(labels));
+
+CREATE TABLE IF NOT EXISTS mail_spam_blocklist (
+    id TEXT PRIMARY KEY,
+    kind TEXT NOT NULL CHECK (kind IN ('sender', 'domain')),
+    value TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'mail',
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (kind, value)
+);
+CREATE INDEX IF NOT EXISTS idx_mail_spam_blocklist_kind_value ON mail_spam_blocklist (kind, value);

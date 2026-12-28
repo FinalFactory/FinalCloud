@@ -619,9 +619,10 @@ func (s *IngestService) FilterMail(ctx context.Context, external string) error {
 	}
 	return err
 }
-func (s *IngestService) Spam(ctx context.Context, id string, domain bool, flag func(context.Context, string) error) error {
+func (s *IngestService) Spam(ctx context.Context, id string, domain bool, flag func(context.Context, string) error, blockInMail ...func(context.Context, string, string) error) error {
 	var c db.Conversation
 	var ids []string
+	var blockKind, blockVal string
 	err := s.Store.Update(ctx, func(q db.Queries) error {
 		var e error
 		c, e = q.Conversation(id)
@@ -641,9 +642,11 @@ func (s *IngestService) Spam(ctx context.Context, id string, domain bool, flag f
 			}
 		}
 		r := db.Rule{ID: uuid.NewString(), Kind: "email_blocklist_sender", Enabled: true, Value: c.Meta.Sender, Created: time.Now()}
+		blockKind, blockVal = "sender", c.Meta.Sender
 		if domain {
 			r.Kind = "email_blocklist_domain"
 			_, r.Value, _ = strings.Cut(r.Value, "@")
+			blockKind, blockVal = "domain", r.Value
 		}
 		if e = q.SetRule(r); e != nil {
 			return e
@@ -661,6 +664,13 @@ func (s *IngestService) Spam(ctx context.Context, id string, domain bool, flag f
 		return err
 	}
 	s.emit(sdk.SubjectDeskConversationUpdated, c, "")
+	for _, fn := range blockInMail {
+		if fn != nil && blockVal != "" {
+			if err := fn(ctx, blockKind, blockVal); err != nil {
+				log.Printf("Desk spam sync to Mail Hub (%s %s): %v", blockKind, blockVal, err)
+			}
+		}
+	}
 	var failures int
 	for _, mid := range ids {
 		if flag(ctx, mid) != nil {

@@ -121,6 +121,7 @@ fun MailScreen(
                                     val change = when {
                                         !left -> MailChange(read = !mail.read)
                                         mail.deleted -> MailChange(deleted = false)
+                                        mail.spam -> MailChange(spam = false)
                                         else -> MailChange(archived = !mail.archived)
                                     }
                                     session.patch(mail.id, change)
@@ -183,7 +184,7 @@ private fun MailRow(mail: MailEntity, tint: Color, term: String, open: () -> Uni
         val left = state.dismissDirection == SwipeToDismissBoxValue.EndToStart
         Box(Modifier.fillMaxSize().background(c.accentWash).padding(20.dp),
             contentAlignment = if (left) Alignment.CenterEnd else Alignment.CenterStart) {
-            Text(if (left) (if (mail.archived || mail.deleted) "Restore" else "Archive")
+            Text(if (left) (if (mail.archived || mail.deleted || mail.spam) "Restore" else "Archive")
                 else (if (mail.read) "Mark unread" else "Mark read"), color = c.accent)
         }
     }) {

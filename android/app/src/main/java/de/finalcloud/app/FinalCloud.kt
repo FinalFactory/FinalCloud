@@ -159,7 +159,12 @@ class Session(private val app: FinalCloud, url: String, val token: String, val u
 
     suspend fun patch(id: String, change: MailChange) = mailLock.withLock {
         api.patch(id, change)
-        dao.flags(id, change.read, change.archived, change.starred, change.deleted)
+        val effectiveRead = if (change.spam == true) true else change.read
+        val effectiveArchived = if (change.spam == true) false else change.archived
+        dao.flags(id, effectiveRead, effectiveArchived, change.starred, change.deleted, change.spam)
+        if (change.spam == true) {
+            dao.senderOf(id)?.takeIf(String::isNotBlank)?.let { dao.markSenderSpam(it) }
+        }
         refresh.update { it + 1 }
     }
 

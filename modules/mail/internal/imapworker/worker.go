@@ -497,15 +497,7 @@ func (m *Manager) ingestMessage(ctx context.Context, acc *Account, uid int64, ra
 	referencesList, _ := hdr.MsgIDList("References")
 	referencesHdr := sdk.CleanUTF8(strings.Join(referencesList, " "))
 	headersMetaMap := map[string]string{}
-	for _, kv := range [][2]string{
-		{"x_spam_flag", "X-Spam-Flag"},
-		{"x_spam_status", "X-Spam-Status"},
-		{"auto_submitted", "Auto-Submitted"},
-		{"precedence", "Precedence"},
-		{"list_id", "List-Id"},
-		{"list_unsubscribe", "List-Unsubscribe"},
-		{"x_auto_response_suppress", "X-Auto-Response-Suppress"},
-	} {
+	for _, kv := range TrackedMIMEHeaders {
 		if v := strings.TrimSpace(sdk.CleanUTF8(hdr.Get(kv[1]))); v != "" {
 			headersMetaMap[kv[0]] = sdk.TruncateRunes(v, 512)
 		}
@@ -595,26 +587,39 @@ func (m *Manager) ingestMessage(ctx context.Context, acc *Account, uid int64, ra
 
 	sanitizedHTML := htmlsafe.Sanitize(rawHTML.String(), cidImages)
 	plain, snippet := messageText(bodyPlain.String(), sanitizedHTML)
+	// First-class pre-LLM spam filter: blocked senders/domains and upstream
+	// provider spam headers bypass rules, Desk, push alerts, and AI enrichment.
+	preSpam := m.IsBlockedSender(ctx, fromAddr) || IsProviderSpam(headersMetaMap, subject)
+
 	// Evaluate Tier-1 deterministic rules (non-AI rules run on ingest; AI/label rules run after enrichment).
-	var ingestRules []rules.Rule
-	for _, r := range activeRules {
-		if !r.UsesAI() {
-			ingestRules = append(ingestRules, r)
+	var outcome rules.Outcome
+	if !preSpam {
+		var ingestRules []rules.Rule
+		for _, r := range activeRules {
+			if !r.UsesAI() {
+				ingestRules = append(ingestRules, r)
+			}
 		}
+		outcome = rules.Evaluate(ingestRules, rules.MessageInput{
+			AccountEmail:  acc.EmailAddress,
+			From:          fromAddr,
+			To:            strings.Join(toAddrs, ", "),
+			Subject:       subject,
+			Body:          plain,
+			HasAttachment: len(attachments) > 0,
+		})
 	}
-	outcome := rules.Evaluate(ingestRules, rules.MessageInput{
-		AccountEmail:  acc.EmailAddress,
-		From:          fromAddr,
-		To:            strings.Join(toAddrs, ", "),
-		Subject:       subject,
-		Body:          plain,
-		HasAttachment: len(attachments) > 0,
-	})
-	if outcome.MarkRead {
+	isSpam := preSpam || outcome.MarkSpam
+	if isSpam {
 		isRead = true
-	}
-	if outcome.Star {
-		isStarred = true
+		outcome.Archive = false
+	} else {
+		if outcome.MarkRead {
+			isRead = true
+		}
+		if outcome.Star {
+			isStarred = true
+		}
 	}
 	labels := outcome.Labels
 	if labels == nil {
@@ -631,6 +636,11 @@ func (m *Manager) ingestMessage(ctx context.Context, acc *Account, uid int64, ra
 
 	id := uuid.NewString()
 	backfill := uid <= acc.BackfillUntil
+	var publishedAt *time.Time
+	if isSpam {
+		now := time.Now().UTC()
+		publishedAt = &now
+	}
 	tx, err := m.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -641,18 +651,18 @@ func (m *Manager) ingestMessage(ctx context.Context, acc *Account, uid int64, ra
 			id, account_id, folder, imap_uid, message_id_hdr, in_reply_to, references_hdr, headers_meta, thread_key,
 			from_addr, from_name, to_addrs, to_addrs_text, cc_addrs,
 			subject, snippet, body_plain, body_html,
-			is_read, is_starred, is_archived, is_spam, labels, has_attachments, raw_blob_sha, received_at,uidvalidity,backfill,auth_spf,auth_dkim,auth_dmarc
+			is_read, is_starred, is_archived, is_spam, labels, has_attachments, raw_blob_sha, received_at,uidvalidity,backfill,auth_spf,auth_dkim,auth_dmarc,published_at
 		) VALUES (
 			$1, $2, 'INBOX', $3, $4, $5, $6, $7, $8,
 			$9, $10, $11, $12, $13,
 			$14, $15, $16, $17,
-			$18, $19, $20, $21, $22, $23, $24, $25,$26,$27,$28,$29,$30
+			$18, $19, $20, $21, $22, $23, $24, $25,$26,$27,$28,$29,$30,$31
 		) ON CONFLICT (account_id, folder,uidvalidity, imap_uid) DO NOTHING
 	`,
 		id, acc.ID, uid, msgIDHdr, inReplyTo, referencesHdr, headersMetaRaw, threadKey,
 		fromAddr, fromName, toAddrs, strings.Join(toAddrs, " "), ccAddrs,
 		subject, snippet, plain, sanitizedHTML,
-		isRead, isStarred, outcome.Archive, outcome.MarkSpam, labels, len(attachments) > 0, sha, date, acc.UIDValidity, backfill, auth.SPF, auth.DKIM, auth.DMARC,
+		isRead, isStarred, outcome.Archive, isSpam, labels, len(attachments) > 0, sha, date, acc.UIDValidity, backfill, auth.SPF, auth.DKIM, auth.DMARC, publishedAt,
 	)
 	if err != nil {
 		return err
@@ -674,12 +684,14 @@ func (m *Manager) ingestMessage(ctx context.Context, acc *Account, uid int64, ra
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	select {
-	case m.wake <- struct{}{}:
-	default:
+	if !isSpam {
+		select {
+		case m.wake <- struct{}{}:
+		default:
+		}
 	}
-	if m.js != nil && !backfill {
-		if !isRead && !outcome.SuppressPush && !outcome.MarkSpam && time.Since(date) < 10*time.Minute {
+	if m.js != nil && !backfill && !isSpam {
+		if !isRead && !outcome.SuppressPush && time.Since(date) < 10*time.Minute {
 			prio := "normal"
 			if outcome.NotifyHigh {
 				prio = "high"

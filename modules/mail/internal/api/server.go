@@ -70,11 +70,16 @@ func (s *Server) Routes(keys *sdk.PublicKeyProvider) http.Handler {
 	mux.HandleFunc("PUT /rules/{id}", s.handleSaveRule)
 	mux.HandleFunc("DELETE /rules/{id}", s.handleDeleteRule)
 
+	mux.HandleFunc("GET /spam/blocklist", s.handleListSpamBlocklist)
+	mux.HandleFunc("POST /spam/block", s.handleAddSpamBlock)
+	mux.HandleFunc("DELETE /spam/block/{id}", s.handleDeleteSpamBlock)
+	mux.HandleFunc("POST /spam/scan", s.handleScanPastSpam)
+
 	mux.HandleFunc("GET /search", s.handleGlobalSearch)
 	return sdk.RequireModuleEd25519(keys, "core.mail", sdk.ServiceRoutes(mux, map[string]string{
 		"GET /accounts": "mail:read_list", "GET /labels": "mail:read_list", "GET /messages": "mail:read_list", "GET /search": "mail:read_list",
 		"GET /messages/{id}": "mail:read_body", "GET /messages/{id}/attachments/{attID}": "mail:read_attachments",
-		"PATCH /messages/{id}": "mail:update_flags", "POST /send": "mail:send",
+		"PATCH /messages/{id}": "mail:update_flags", "POST /spam/block": "mail:update_flags", "POST /send": "mail:send",
 	}))
 }
 
@@ -436,6 +441,10 @@ func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if sdk.ClaimsFromContext(r.Context()).ModuleID == "core.llm-sorter" {
+		if detail.IsSpam || detail.IsDeleted {
+			writeErr(w, http.StatusNotFound, "message excluded from AI sorting")
+			return
+		}
 		writeJSON(w, 200, map[string]string{"body_plain": detail.BodyPlain, "body_html": detail.BodyHTML})
 		return
 	}
@@ -464,12 +473,13 @@ func (s *Server) handleGetMessage(w http.ResponseWriter, r *http.Request) {
 func (s *Server) handlePatchMessage(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	var req struct {
-		IsRead     *bool    `json:"is_read"`
-		IsStarred  *bool    `json:"is_starred"`
-		IsArchived *bool    `json:"is_archived"`
-		IsDeleted  *bool    `json:"is_deleted"`
-		IsSpam     *bool    `json:"is_spam"`
-		Labels     []string `json:"labels"`
+		IsRead      *bool    `json:"is_read"`
+		IsStarred   *bool    `json:"is_starred"`
+		IsArchived  *bool    `json:"is_archived"`
+		IsDeleted   *bool    `json:"is_deleted"`
+		IsSpam      *bool    `json:"is_spam"`
+		BlockSender *bool    `json:"block_sender"`
+		Labels      []string `json:"labels"`
 	}
 	if err := sdk.DecodeJSON(w, r, 1<<20, &req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid json")
@@ -478,11 +488,12 @@ func (s *Server) handlePatchMessage(w http.ResponseWriter, r *http.Request) {
 
 	var acc imapworker.Account
 	var uid int64
+	var fromAddr string
 	err := s.db.QueryRow(r.Context(), `
-		SELECT CASE WHEN m.folder='INBOX' THEN m.imap_uid ELSE 0 END,m.uidvalidity, a.id, a.email_address, a.imap_host, a.imap_port, a.username, a.password_enc, a.sync_mode
+		SELECT CASE WHEN m.folder='INBOX' THEN m.imap_uid ELSE 0 END,m.uidvalidity, m.from_addr, a.id, a.email_address, a.imap_host, a.imap_port, a.username, a.password_enc, a.sync_mode
 		FROM mail_messages m JOIN mail_accounts a ON a.id = m.account_id
 		WHERE m.id = $1
-	`, id).Scan(&uid, &acc.UIDValidity, &acc.ID, &acc.EmailAddress, &acc.IMAPHost, &acc.IMAPPort, &acc.Username, &acc.PasswordEnc, &acc.SyncMode)
+	`, id).Scan(&uid, &acc.UIDValidity, &fromAddr, &acc.ID, &acc.EmailAddress, &acc.IMAPHost, &acc.IMAPPort, &acc.Username, &acc.PasswordEnc, &acc.SyncMode)
 	if err != nil {
 		if !errors.Is(err, pgx.ErrNoRows) {
 			writeErr(w, 500, "mail unavailable")
@@ -492,19 +503,56 @@ func (s *Server) handlePatchMessage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if req.IsSpam != nil && *req.IsSpam {
+		if req.IsArchived == nil {
+			f := false
+			req.IsArchived = &f
+		}
+		if req.IsRead == nil {
+			t := true
+			req.IsRead = &t
+		}
+	}
+
 	_, err = s.db.Exec(r.Context(), `UPDATE mail_messages SET
 is_read=COALESCE($2,is_read),is_starred=COALESCE($3,is_starred),
 is_archived=COALESCE($4,is_archived),is_deleted=COALESCE($5,is_deleted),
 is_spam=COALESCE($6,is_spam),
+published_at=CASE WHEN $6 = TRUE THEN COALESCE(published_at, NOW()) ELSE published_at END,
 labels=COALESCE($7,labels) WHERE id=$1`, id, req.IsRead, req.IsStarred, req.IsArchived, req.IsDeleted, req.IsSpam, req.Labels)
 	if err != nil {
 		writeErr(w, 500, "mail unavailable")
 		return
 	}
+
+	var blockedSender string
+	var movedOthers int64
+	if req.IsSpam != nil {
+		if *req.IsSpam {
+			if req.BlockSender == nil || *req.BlockSender {
+				source := "mail"
+				if sdk.ClaimsFromContext(r.Context()).ModuleID == "core.desk" {
+					source = "desk"
+				}
+				if entry, moved, bErr := s.blockSpamRule(r.Context(), "sender", fromAddr, source); bErr == nil && entry != nil {
+					blockedSender = entry.Value
+					movedOthers = moved
+				}
+			}
+		} else {
+			s.unblockSpamSender(r.Context(), fromAddr)
+		}
+	}
+
 	if s.workers != nil && (req.IsRead != nil || req.IsStarred != nil) {
 		s.workers.QueueFlagUpdate(acc, uid, req.IsRead, req.IsStarred)
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"updated": id})
+	res := map[string]any{"updated": id}
+	if blockedSender != "" {
+		res["blocked_sender"] = blockedSender
+		res["moved_to_spam"] = movedOthers + 1
+	}
+	writeJSON(w, http.StatusOK, res)
 }
 
 func (s *Server) handleSend(w http.ResponseWriter, r *http.Request) {

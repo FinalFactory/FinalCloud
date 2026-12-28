@@ -6,8 +6,8 @@ import androidx.room.Database
 import androidx.room.RoomDatabase
 
 @TypeConverters(MailConverters::class)
-@Database(entities = [Account::class, MailEntity::class, MailBody::class, Extraction::class], version = 3,
-    autoMigrations = [AutoMigration(from = 2, to = 3)], exportSchema = true)
+@Database(entities = [Account::class, MailEntity::class, MailBody::class, Extraction::class], version = 4,
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)], exportSchema = true)
 abstract class FinalCloudDatabase : RoomDatabase() {
     abstract fun mail(): MailDao
 }

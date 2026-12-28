@@ -40,7 +40,7 @@ let rules = [],
   page,
   listVersion = 0,
   detailVersion = 0;
-const channel = (c) => (c.channel === "email" ? "email" : c.channel_meta.discord_is_dm ? "dm" : "forum");
+const channel = (c) => (c.channel === "email" ? "email" : c.channel_meta?.discord_is_dm ? "dm" : "forum");
 const path = () => "conversations/" + encodeURIComponent(S.sel);
 const first = (s) => s.split(/[ .@]/)[0];
 const ticketId = (c) => (c?.ticket_number ? (settings?.auto_reply?.ticket_prefix || "#") + c.ticket_number : "");
@@ -56,18 +56,22 @@ function relative(value) {
         : new Date(value).toLocaleDateString();
 }
 function row(c) {
+  const tags = c.tags || [];
+  const meta = c.channel_meta || {};
   return {
     ...c,
+    tags,
+    channel_meta: meta,
     ch: channel(c),
     tid: ticketId(c),
     title: c.subject || "(No subject)",
     contact: c.contact_id,
-    via: c.channel_meta.mail_account_addr || "Mail",
+    via: meta.mail_account_addr || "Mail",
     time: relative(c.last_message_at),
     until: c.snoozed_until ? stamp(c.snoozed_until) : "",
     snippet: c.last_message_preview,
     unread: c.unread_count,
-    spam: c.channel !== "email" || c.tags.includes("spam"),
+    spam: c.channel !== "email" || tags.includes("spam"),
   };
 }
 function tagChip(t, remove = false) {
@@ -165,8 +169,8 @@ async function loadList(more = false) {
   });
   const next = await api("conversations?" + query);
   if (version !== listVersion) return;
-  if (more) next.conversations = page.conversations.concat(next.conversations);
-  page = next;
+  if (more) next.conversations = (page?.conversations || []).concat(next.conversations || []);
+  page = { counts: next?.counts || {}, conversations: next?.conversations || [] };
   renderList();
 }
 function renderList() {
@@ -189,7 +193,7 @@ function renderList() {
       )
       .join("") +
     `<span class="grow"></span><button class="chip" data-act="tagmenu" aria-pressed="${!!S.tag}" aria-haspopup="menu">${ic("tag")}${S.tag ? esc(S.tag) : "Tag"}${ic("down")}</button>`;
-  const rows = page.conversations.map(row);
+  const rows = (page?.conversations || []).map(row);
   $("#rows").innerHTML =
     rows
       .map((c) => {
@@ -389,14 +393,17 @@ async function loadSettings() {
   const data = await api("settings");
   settings = data.settings;
   badge(data.discord_status);
-  $(".aibar .prov").textContent = settings.ai.provider + " · " + settings.ai[settings.ai.provider + "_model"];
+  const prov = $(".aibar .prov");
+  if (prov && settings?.ai) {
+    prov.textContent = settings.ai.provider + " · " + (settings.ai[settings.ai.provider + "_model"] || "");
+  }
 }
 async function loadRules() {
   rules = (await api("intake-rules")).rules || [];
   $("#mail-count").textContent = watched().length + " email sources";
 }
 async function loadCanned() {
-  CANNED = (await api("canned-responses")).responses.map((c) => ({
+  CANNED = ((await api("canned-responses")).responses || []).map((c) => ({
     id: c.id,
     k: c.shortcut,
     t: c.title,
@@ -619,7 +626,7 @@ async function view(v, sec) {
   if (v === "settings") {
     sources = null;
     showSettingsSection(sec || desk.dataset.section || "email");
-    renderSettings();
+    if (settings) renderSettings();
     await Promise.all([
       loadSettings(),
       loadRules(),
@@ -628,7 +635,7 @@ async function view(v, sec) {
         .then((s) => (sources = s))
         .catch(() => {}),
     ]);
-    renderRules();
+    if (settings) renderSettings();
   } else {
     desk.dataset.screen = "list";
     await refresh();
@@ -756,6 +763,8 @@ async function act(button) {
   switch (act) {
     case "view":
       return v === "settings" ? openSettings("email") : view(v);
+    case "retry-boot":
+      return boot();
     case "status":
       S.status = v;
       return loadList();
@@ -797,7 +806,7 @@ async function act(button) {
     case "setstatus":
       return patch({ status: v });
     case "spam":
-      if (confirm("Mark all inbound messages as spam and block this sender?")) {
+      if (confirm("Mark as spam and permanently block this sender in Desk & Mail Hub?")) {
         await api(path() + "/spam", "POST", {});
         await loadRules();
         await refresh();
@@ -1074,15 +1083,26 @@ setInterval(
   }),
   15000,
 );
-safe(async () => {
-  await Promise.all([loadSettings(), loadRules(), loadCanned()]);
-  await loadList();
+async function boot() {
+  const results = await Promise.allSettled([loadSettings(), loadRules(), loadCanned()]);
   const params = new URLSearchParams(location.search);
-  if (params.get("view") === "settings") return view("settings", params.get("section") || "email");
+  if (params.get("view") === "settings") {
+    return view("settings", params.get("section") || "email");
+  }
+  try {
+    await loadList();
+  } catch (err) {
+    $("#rows").innerHTML = `<div class="lempty">${ic("info")}Could not load conversations (${esc(err.message)}).<button class="btn sm" data-act="retry-boot">Retry</button></div>`;
+    notice(err.message, true);
+    return;
+  }
+  const failed = results.find((r) => r.status === "rejected");
+  if (failed) notice(failed.reason?.message || "Some Desk data could not be loaded", true);
   const link = params.get("deep_link") || "";
   let id = params.get("item") || link.split("/").pop();
   if (id && link.includes("/contact/"))
-    id = (await api("contacts/" + encodeURIComponent(id))).past_conversations[0]?.id;
+    id = (await api("contacts/" + encodeURIComponent(id))).past_conversations?.[0]?.id;
   if (!id && !MOBILE) id = page.conversations[0]?.id;
   if (id) await openConv(id);
-})();
+}
+safe(boot)();

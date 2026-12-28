@@ -66,10 +66,13 @@ fun MailDetailScreen(session: Session, id: String, accounts: List<Account>, back
                     Text(if (row.starred) "★ Unstar" else "☆ Star")
                 }
                 TextButton({
-                    update(if (row.deleted) MailChange(deleted = false)
-                        else MailChange(archived = !row.archived), leave = true)
+                    update(when {
+                        row.deleted -> MailChange(deleted = false)
+                        row.spam -> MailChange(spam = false)
+                        else -> MailChange(archived = !row.archived)
+                    }, leave = true)
                 }, enabled = !changing) {
-                    Text(if (row.deleted || row.archived) "Restore" else "Archive")
+                    Text(if (row.deleted || row.archived || row.spam) "Restore" else "Archive")
                 }
                 var actions by remember { mutableStateOf(false) }
                 Box {
@@ -79,6 +82,17 @@ fun MailDetailScreen(session: Session, id: String, accounts: List<Account>, back
                             actions = false
                             update(MailChange(read = false), leave = true)
                         })
+                        if (row.spam) {
+                            DropdownMenuItem({ Text("Not spam & unblock") }, {
+                                actions = false
+                                update(MailChange(spam = false), leave = true)
+                            })
+                        } else if (!row.deleted) {
+                            DropdownMenuItem({ Text("Spam & block sender", color = c.danger) }, {
+                                actions = false
+                                update(MailChange(spam = true), leave = true)
+                            })
+                        }
                         if (!row.deleted) DropdownMenuItem({ Text("Move to Trash", color = c.danger) }, {
                             actions = false
                             update(MailChange(deleted = true), leave = true)

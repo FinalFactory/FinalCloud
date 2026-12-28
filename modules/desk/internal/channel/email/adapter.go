@@ -137,7 +137,10 @@ func (a *Adapter) Sources(ctx context.Context) (Sources, error) {
 	return s, e
 }
 func (a *Adapter) Flag(ctx context.Context, id string) error {
-	return a.json(ctx, "PATCH", "/messages/"+url.PathEscape(id), "update_flags", map[string]bool{"is_spam": true, "is_read": true}, nil)
+	return a.json(ctx, "PATCH", "/messages/"+url.PathEscape(id), "update_flags", map[string]any{"is_spam": true, "is_read": true, "block_sender": true}, nil)
+}
+func (a *Adapter) BlockSpam(ctx context.Context, kind, value string) error {
+	return a.json(ctx, "POST", "/spam/block", "update_flags", map[string]any{"kind": kind, "value": value, "source": "desk"}, nil)
 }
 func (a *Adapter) SyncLabels(ctx context.Context, id string, existing, extra []string) error {
 	merged, changed := channel.MergeTags(existing, extra)

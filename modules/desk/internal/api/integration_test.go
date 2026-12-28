@@ -113,11 +113,19 @@ func setup(t *testing.T, store db.Store) *fixture {
 		case r.Method == "PATCH":
 			scope("update_flags")
 			var b map[string]bool
-			if json.NewDecoder(r.Body).Decode(&b) != nil || !b["is_read"] || !b["is_spam"] || !strings.HasPrefix(r.URL.Path, "/messages/m") {
+			if json.NewDecoder(r.Body).Decode(&b) != nil || !b["is_read"] || !b["is_spam"] || !b["block_sender"] || !strings.HasPrefix(r.URL.Path, "/messages/m") {
 				t.Error("invalid spam patch")
 			}
 			f.flags.Add(1)
 			io.WriteString(w, "{}")
+		case r.Method == "POST" && r.URL.Path == "/spam/block":
+			scope("update_flags")
+			var b map[string]string
+			if json.NewDecoder(r.Body).Decode(&b) != nil || (b["kind"] != "sender" && b["kind"] != "domain") || b["value"] == "" || b["source"] != "desk" {
+				t.Errorf("invalid spam block payload: %+v", b)
+			}
+			w.WriteHeader(201)
+			io.WriteString(w, `{"moved_to_spam":1}`)
 		case strings.Contains(r.URL.Path, "/attachments/"):
 			scope("read_attachments")
 			io.WriteString(w, "hello")

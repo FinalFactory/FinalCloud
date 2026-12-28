@@ -19,7 +19,7 @@ data class Account(
 
 enum class MailFolder(val title: String, val view: String) {
     Inbox("Inbox", "inbox"), Starred("Starred", "starred"), Sent("Sent", "sent"),
-    Archive("Archive", "archived"), Trash("Trash", "trash"), All("All mail", "all")
+    Archive("Archive", "archived"), Spam("Spam", "spam"), Trash("Trash", "trash"), All("All mail", "all")
 }
 
 data class MailChange(
@@ -27,6 +27,7 @@ data class MailChange(
     val archived: Boolean? = null,
     val starred: Boolean? = null,
     val deleted: Boolean? = null,
+    val spam: Boolean? = null,
 )
 
 @Serializable
@@ -60,6 +61,7 @@ data class MailEntity(
     val folder: String = "INBOX",
     @ColumnInfo(defaultValue = "0") @SerialName("is_starred") val starred: Boolean = false,
     @ColumnInfo(defaultValue = "0") @SerialName("is_deleted") val deleted: Boolean = false,
+    @ColumnInfo(defaultValue = "0") @SerialName("is_spam") val spam: Boolean = false,
     @ColumnInfo(defaultValue = "0") @SerialName("possible_prompt_injection") val suspicious: Boolean = false,
     @ColumnInfo(defaultValue = "'[]'") val labels: List<String> = emptyList(),
     @ColumnInfo(defaultValue = "'[]'") @SerialName("to_addrs") val recipients: List<String> = emptyList(),

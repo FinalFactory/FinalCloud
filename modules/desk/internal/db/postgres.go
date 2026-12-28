@@ -78,7 +78,14 @@ func many[T any](q postgresQueries, sql string, args ...any) ([]T, error) {
 	if err != nil {
 		return nil, err
 	}
-	return pgx.CollectRows(rows, pgx.RowTo[T])
+	out, err := pgx.CollectRows(rows, pgx.RowTo[T])
+	if err != nil {
+		return nil, err
+	}
+	if out == nil {
+		return []T{}, nil
+	}
+	return out, nil
 }
 func (q postgresQueries) Contact(id string) (Contact, error) {
 	return one[Contact](q, "SELECT to_jsonb(c) FROM desk.contacts c WHERE id=$1", id)

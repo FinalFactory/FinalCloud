@@ -12,7 +12,8 @@ interface MailDao {
         SELECT m.* FROM MailEntity m
         WHERE (:account IS NULL OR accountId = :account)
           AND deleted = (:view = 'trash')
-          AND ( :view IN ('all', 'trash')
+          AND (:view = 'trash' OR spam = (:view = 'spam'))
+          AND ( :view IN ('all', 'trash', 'spam')
              OR (:view = 'inbox' AND folder = 'INBOX' AND NOT archived)
              OR (:view = 'starred' AND starred)
              OR (:view = 'sent' AND folder = 'SENT')
@@ -68,7 +69,15 @@ interface MailDao {
         pruneBodies()
     }
 
+    @Query("SELECT sender FROM MailEntity WHERE id = :id")
+    suspend fun senderOf(id: String): String?
+
     @Query("""UPDATE MailEntity SET read = coalesce(:read, read), archived = coalesce(:archived, archived),
-        starred = coalesce(:starred, starred), deleted = coalesce(:deleted, deleted) WHERE id = :id""")
-    suspend fun flags(id: String, read: Boolean?, archived: Boolean?, starred: Boolean?, deleted: Boolean?)
+        starred = coalesce(:starred, starred), deleted = coalesce(:deleted, deleted),
+        spam = coalesce(:spam, spam) WHERE id = :id""")
+    suspend fun flags(id: String, read: Boolean?, archived: Boolean?, starred: Boolean?, deleted: Boolean?, spam: Boolean?)
+
+    @Query("""UPDATE MailEntity SET spam = 1, archived = 0, read = 1
+        WHERE deleted = 0 AND folder <> 'SENT' AND lower(trim(sender)) = lower(trim(:sender))""")
+    suspend fun markSenderSpam(sender: String)
 }
