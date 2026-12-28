@@ -147,10 +147,11 @@ fun FinalCloudApp(app: FinalCloud, session: Session?, destination: Destination?,
             LaunchedEffect(destination) {
                 when (destination) {
                     is Destination.Calendar -> {
-                        val path = if (destination.id != null) {
-                            "/m/core.calendar/ui/?event=${destination.id}&item=${destination.id}"
-                        } else {
-                            calendarMod?.path ?: "/m/core.calendar/ui/"
+                        val path = when {
+                            destination.create -> "/m/core.calendar/ui/?create=1"
+                            destination.date != null -> "/m/core.calendar/ui/?date=${destination.date}"
+                            destination.id != null -> "/m/core.calendar/ui/?event=${destination.id}&item=${destination.id}"
+                            else -> calendarMod?.path ?: "/m/core.calendar/ui/"
                         }
                         navigate(AppScreen.WebApp(Module("core.calendar", "Calendar", path, icon = "calendar")))
                     }

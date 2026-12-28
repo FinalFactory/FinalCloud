@@ -1,13 +1,21 @@
 import { $, api, esc, settings, run, notice, fields, stamp } from "./skin.js";
 const form = $("#editor form"),
   f = form.elements;
+const mobileMQ = matchMedia("(max-width: 860px)");
 const day = (d, n = 0) =>
   new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const date = (d) =>
   d.toLocaleDateString(undefined, {
+    weekday: "short",
     day: "numeric",
     month: "short",
     year: "numeric",
+  });
+const shortDay = (d) =>
+  d.toLocaleDateString(undefined, {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
   });
 const clock = (d) =>
   new Date(d).toLocaleTimeString(undefined, {
@@ -25,13 +33,23 @@ const endOfEvent = (e) =>
   e.all_day ? new Date(dateOnly(e.end_iso) + "T00:00") : new Date(e.end_iso);
 const timeLabel = (e, agenda = false) =>
   e.all_day
-    ? (agenda ? date(eventDay(e)) + " · " : "") + "All day"
+    ? (agenda ? shortDay(eventDay(e)) + " · " : "") + "All day"
     : agenda
       ? stamp(e.start_iso)
       : clock(e.start_iso);
 const calendarOf = (e) => calendars.find((c) => c.id === e.calendar_id);
 const color = (c) =>
-  /^#[0-9a-f]{6}$/i.test(c?.color) ? c.color : "var(--accent)";
+  /^#[0-9a-f]{6}$/i.test(c?.color) ? c.color : "#FF9A55";
+function contrastInk(hex) {
+  const m = String(hex || "").match(/^#([0-9a-f]{6})$/i);
+  if (!m) return "#ffffff";
+  const n = parseInt(m[1], 16);
+  const r = (n >> 16) & 255,
+    g = (n >> 8) & 255,
+    b = n & 255;
+  const lum = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return lum > 0.6 ? "#10161c" : "#ffffff";
+}
 const dot = (c) => `<i class="swatch" style="background:${color(c)}"></i>`;
 const hidden = new Set();
 let focusDate = day(new Date()),
@@ -40,18 +58,27 @@ let focusDate = day(new Date()),
   calendars = [],
   current,
   version = 0;
+
 const belongs = (e, d, count = 1) =>
   !hidden.has(e.calendar_id) &&
   eventDay(e) < day(d, count) &&
   endOfEvent(e) > d;
+
 function filters() {
   const el = $("#filters");
+  if (!el) return;
+  if (calendars.length <= 1) {
+    el.hidden = true;
+    el.innerHTML = "";
+    return;
+  }
+  el.hidden = false;
   el.innerHTML =
-    `<button aria-pressed="${hidden.size === 0}">All calendars</button>` +
+    `<button type="button" aria-pressed="${hidden.size === 0}">All</button>` +
     calendars
       .map(
         (c) =>
-          `<button data-id="${esc(c.id)}" aria-pressed="${!hidden.has(c.id)}">${dot(c)}${esc(c.name)}</button>`,
+          `<button type="button" data-id="${esc(c.id)}" aria-pressed="${!hidden.has(c.id)}">${dot(c)}${esc(c.name)}</button>`,
       )
       .join("");
   el.onclick = run((event) => {
@@ -65,68 +92,127 @@ function filters() {
     return load();
   });
 }
-function list() {
-  const agenda = mode === "Agenda";
-  $("#caption").textContent = agenda ? "Agenda" : date(focusDate);
-  const items = events.filter((e) => belongs(e, focusDate, agenda ? 30 : 1));
-  $("#list").innerHTML =
-    items
-      .map(
-        (e) =>
-          `<button class="event" data-event="${esc(e.id)}" style="--calendar:${color(calendarOf(e))}"><span class="accent">${esc(timeLabel(e, agenda))}</span><strong>${esc(e.title)}</strong><small>${esc([e.location, calendarOf(e)?.name].filter(Boolean).join(" · "))}</small></button>`,
-      )
-      .join("") || '<p class="muted">No events scheduled.</p>';
+
+function eventCardHTML(e, includeDate = false) {
+  const c = calendarOf(e);
+  const sub = [timeLabel(e, includeDate), e.location, c?.name]
+    .filter(Boolean)
+    .join(" · ");
+  return `<button type="button" class="evCard" data-event="${esc(e.id)}" style="--calendar:${color(c)}">
+    <span class="evBar"></span>
+    <span class="evMeta"><strong>${esc(e.title)}</strong><small>${esc(sub)}</small></span>
+  </button>`;
 }
-function draw(start, count) {
-  const grid = $("#grid");
-  grid.hidden = mode === "Agenda";
-  grid.className = mode.toLowerCase();
-  grid.replaceChildren();
-  if (!grid.hidden) {
-    for (let i = 0; i < 7; i++) {
-      const heading = document.createElement("small");
-      heading.textContent = day(start, i).toLocaleDateString(undefined, {
-        weekday: "short",
-      });
-      grid.append(heading);
-    }
-    for (let i = 0; i < count; i++) {
-      const d = day(start, i),
-        cell = document.createElement("button");
-      const items = events.filter((e) => belongs(e, d));
-      cell.classList.toggle(
-        "outside",
-        mode === "Month" && d.getMonth() !== focusDate.getMonth(),
-      );
-      cell.setAttribute("aria-pressed", +d === +focusDate);
-      cell.setAttribute(
-        "aria-label",
-        date(d) + " · " + items.length + " events",
-      );
-      cell.innerHTML =
-        `<span class="${+d === +day(new Date()) ? "now" : ""}">${d.getDate()}</span>` +
-        items
-          .slice(0, mode === "Week" ? 8 : 2)
-          .map(
-            (e) =>
-              `<span class="chip" style="--calendar:${color(calendarOf(e))}">${esc(timeLabel(e) + " " + e.title)}</span>`,
-          )
-          .join("") +
-        (items.length > (mode === "Week" ? 8 : 2)
-          ? "<small>More…</small>"
-          : "");
-      cell.onclick = run(() => {
-        const changeMonth =
-          mode === "Month" && d.getMonth() !== focusDate.getMonth();
-        focusDate = d;
-        if (changeMonth) return load();
-        draw(start, count);
-      });
-      grid.append(cell);
-    }
+
+function renderDayList(targetEl, d) {
+  const items = events.filter((e) => belongs(e, d, 1));
+  targetEl.innerHTML =
+    items.map((e) => eventCardHTML(e, false)).join("") ||
+    '<p class="muted" style="padding:12px 4px">No events on this day.</p>';
+}
+
+function renderAgendaPane(start, count) {
+  const pane = $("#agendaPane");
+  const todayMs = +day(new Date());
+  const groups = [];
+  for (let i = 0; i < count; i++) {
+    const d = day(start, i);
+    const items = events.filter((e) => belongs(e, d, 1));
+    if (!items.length) continue;
+    groups.push(
+      `<div class="agGroup"><div class="agDayHead ${+d === todayMs ? "today" : ""}">${esc(shortDay(d))}</div>${items.map((e) => eventCardHTML(e, false)).join("")}</div>`,
+    );
   }
-  list();
+  pane.innerHTML =
+    groups.join("") ||
+    '<p class="empty">No events scheduled in the next 30 days.</p>';
 }
+
+function openDaySheet(d) {
+  $("#sheetCaption").textContent = date(d);
+  renderDayList($("#sheetList"), d);
+  $("#daySheet").showModal();
+}
+
+function draw(start, count) {
+  const isAgenda = mode === "Agenda";
+  const grid = $("#grid");
+  const wd = $("#weekdays");
+  const agPane = $("#agendaPane");
+  grid.hidden = wd.hidden = isAgenda;
+  agPane.hidden = !isAgenda;
+  $("#todayNum").textContent = String(new Date().getDate());
+
+  if (isAgenda) {
+    renderAgendaPane(start, count);
+    $("#caption").textContent = "Next 30 days";
+    renderDayList($("#list"), focusDate);
+    return;
+  }
+
+  wd.innerHTML = Array.from({ length: 7 }, (_, i) => {
+    const lbl = day(start, i).toLocaleDateString(undefined, {
+      weekday: "short",
+    });
+    return `<span>${esc(lbl.replace(/\.$/, ""))}</span>`;
+  }).join("");
+
+  grid.className = "calGrid " + mode.toLowerCase();
+  grid.replaceChildren();
+  const todayMs = +day(new Date());
+  const maxPills = mode === "Week" ? 12 : mobileMQ.matches ? 4 : 5;
+
+  for (let i = 0; i < count; i++) {
+    const d = day(start, i);
+    const cell = document.createElement("button");
+    cell.type = "button";
+    cell.className = "dayCell";
+    if (mode === "Month" && d.getMonth() !== focusDate.getMonth()) {
+      cell.classList.add("outside");
+    }
+    const items = events.filter((e) => belongs(e, d));
+    cell.setAttribute("aria-pressed", String(+d === +focusDate));
+    cell.setAttribute("aria-label", date(d) + " · " + items.length + " events");
+
+    const pills = items
+      .slice(0, maxPills)
+      .map((e) => {
+        const bg = color(calendarOf(e));
+        const fg = contrastInk(bg);
+        const label = e.all_day ? e.title : `${clock(e.start_iso)} ${e.title}`;
+        return `<span class="evPill" data-pill="${esc(e.id)}" style="--ev-bg:${bg};--ev-fg:${fg}" title="${esc(label)}">${esc(e.title)}</span>`;
+      })
+      .join("");
+    const extra =
+      items.length > maxPills
+        ? `<span class="evMore">+${items.length - maxPills}</span>`
+        : "";
+
+    cell.innerHTML = `<span class="dayNum ${+d === todayMs ? "now" : ""}">${d.getDate()}</span><div class="pillStack">${pills}${extra}</div>`;
+    cell.onclick = run((ev) => {
+      const pillId = ev.target.closest("[data-pill]")?.dataset.pill;
+      if (pillId && !mobileMQ.matches) {
+        const hit = events.find((x) => x.id === pillId);
+        if (hit) return showDetail(hit);
+      }
+      const changeMonth =
+        mode === "Month" && d.getMonth() !== focusDate.getMonth();
+      focusDate = d;
+      if (changeMonth) {
+        return load().then(() => {
+          if (mobileMQ.matches) openDaySheet(d);
+        });
+      }
+      draw(start, count);
+      if (mobileMQ.matches) openDaySheet(d);
+    });
+    grid.append(cell);
+  }
+
+  $("#caption").textContent = shortDay(focusDate);
+  renderDayList($("#list"), focusDate);
+}
+
 async function load() {
   const seq = ++version;
   const month = mode === "Month",
@@ -140,7 +226,6 @@ async function load() {
   const { events: rows } = await api(
     "events?" +
       new URLSearchParams({
-        // Include UTC date boundaries as well as local ones for all-day events.
         from: day(start, -1).toISOString(),
         to: day(start, count + 1).toISOString(),
       }),
@@ -149,16 +234,18 @@ async function load() {
   events = rows.filter((e) => belongs(e, start, count));
   $("#period").textContent = month
     ? first.toLocaleDateString(undefined, { month: "long", year: "numeric" })
-    : date(start) + " – " + date(day(start, count - 1));
+    : shortDay(start) + " – " + shortDay(day(start, count - 1));
   for (const b of document.querySelectorAll("#modes button"))
-    b.setAttribute("aria-pressed", b.textContent === mode);
+    b.setAttribute("aria-pressed", String(b.dataset.mode === mode));
   draw(start, count);
 }
+
 for (const b of document.querySelectorAll("#modes button"))
   b.onclick = run(() => {
-    mode = b.textContent;
+    mode = b.dataset.mode;
     return load();
   });
+
 function shift(n) {
   focusDate =
     mode === "Month"
@@ -172,12 +259,42 @@ $("#today").onclick = run(() => {
   focusDate = day(new Date());
   return load();
 });
-$("#list").onclick = (event) => {
-  const id = event.target.closest("[data-event]")?.dataset.event;
-  const e = events.find((e) => e.id === id);
-  if (!e) return;
-  showDetail(e);
-};
+
+// Touch swipe left/right to navigate months or weeks cleanly on mobile.
+let touchStartX = 0,
+  touchStartY = 0;
+$("#calMain").addEventListener(
+  "touchstart",
+  (e) => {
+    if (e.touches.length !== 1) return;
+    touchStartX = e.touches[0].clientX;
+    touchStartY = e.touches[0].clientY;
+  },
+  { passive: true },
+);
+$("#calMain").addEventListener(
+  "touchend",
+  (e) => {
+    if (mode === "Agenda" || e.changedTouches.length !== 1) return;
+    const dx = e.changedTouches[0].clientX - touchStartX;
+    const dy = e.changedTouches[0].clientY - touchStartY;
+    if (Math.abs(dx) > 64 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+      run(() => shift(dx < 0 ? 1 : -1))();
+    }
+  },
+  { passive: true },
+);
+
+for (const container of [$("#list"), $("#sheetList"), $("#agendaPane")]) {
+  container.onclick = (event) => {
+    const id = event.target.closest("[data-event]")?.dataset.event;
+    const e = events.find((x) => x.id === id);
+    if (!e) return;
+    if ($("#daySheet").open) $("#daySheet").close();
+    showDetail(e);
+  };
+}
+
 function showDetail(e) {
   current = e;
   const c = calendarOf(e);
@@ -188,15 +305,17 @@ function showDetail(e) {
         .join(" – ") + " · All day"
     : stamp(e.start_iso) + " – " + stamp(e.end_iso);
   $("#info").innerHTML =
-    `<h1>${esc(e.title)}</h1><strong>${dot(c)}${esc(c?.name)}</strong><p class="accent">${esc(when)}</p><p>${esc(e.location)}</p><pre>${esc(e.description)}</pre>`;
+    `<h1>${esc(e.title)}</h1><strong class="row">${dot(c)}<span>${esc(c?.name)}</span></strong><p class="accent">${esc(when)}</p>${e.location ? `<p>${esc(e.location)}</p>` : ""}${e.description ? `<pre>${esc(e.description)}</pre>` : ""}`;
   $("#detail").showModal();
 }
+
 $("#remove").onclick = run(async () => {
   if (!confirm("Delete this event?")) return;
   await api("events/" + encodeURIComponent(current.id), "DELETE");
   $("#detail").close();
   await load();
 });
+
 function setDates(allDay, start, end) {
   f.all_day.checked = allDay;
   for (const [field, value] of [
@@ -218,6 +337,7 @@ f.all_day.onchange = () => {
     setDates(false, a ? a + "T09:00" : "", b ? b + "T10:00" : "");
   }
 };
+
 function editEvent(e) {
   current = e;
   form.reset();
@@ -239,11 +359,19 @@ function editEvent(e) {
   }
   $("#editor").showModal();
 }
+
 $("#add").onclick = () => editEvent(null);
+$("#addDesktop").onclick = () => editEvent(null);
+$("#addOnDay").onclick = () => editEvent(null);
+$("#sheetAdd").onclick = () => {
+  if ($("#daySheet").open) $("#daySheet").close();
+  editEvent(null);
+};
 $("#edit").onclick = () => {
   $("#detail").close();
   editEvent(current);
 };
+
 form.onsubmit = run(async () => {
   const data = fields(form);
   const start = new Date(data.start_iso),
@@ -265,6 +393,7 @@ form.onsubmit = run(async () => {
   filters();
   await load();
 });
+
 function options(select) {
   const selected = select.value;
   select.replaceChildren(...calendars.map((c) => new Option(c.name, c.id)));
@@ -338,6 +467,7 @@ upload.onsubmit = run(async () => {
   upload.elements.file.value = "";
   await renderSettings();
 });
+
 async function renderSettings() {
   calendars = (await api("calendars")).calendars;
   options(upload.elements.calendar_id);
@@ -345,8 +475,8 @@ async function renderSettings() {
     .map(
       (c) => `<div class="row calendar-row">
  <strong>${dot(c)}${esc(c.name)}</strong><small>${c.event_count} ${c.event_count === 1 ? "event" : "events"}</small>
- <button data-action="edit" data-id="${esc(c.id)}">Edit</button>
- ${c.id === "default" ? "" : `<button class="danger" data-id="${esc(c.id)}">Delete</button>`}</div>`,
+ <button type="button" data-action="edit" data-id="${esc(c.id)}">Edit</button>
+ ${c.id === "default" ? "" : `<button type="button" class="danger" data-id="${esc(c.id)}">Delete</button>`}</div>`,
     )
     .join("");
   const widget = await api("widget");
@@ -365,10 +495,14 @@ async function renderSettings() {
     )
     .join("");
 }
+
 run(async () => {
-  const id = new URLSearchParams(location.search).get("item");
+  const sp = new URLSearchParams(location.search);
+  const id = sp.get("item") || sp.get("event");
+  const jumpDate = sp.get("date");
+  const openCreate = sp.get("create") === "1";
+
   if (settings && !id) {
-    $("main").classList.add("narrow");
     $("#settings").hidden = false;
     $("#switch").href = "./";
     $("#switch").textContent = "Back to calendar";
@@ -384,9 +518,16 @@ run(async () => {
     });
     return renderSettings();
   }
+
   calendars = (await api("calendars")).calendars;
   options(f.calendar_id);
   filters();
+
+  if (jumpDate && /^\d{4}-\d{2}-\d{2}$/.test(jumpDate)) {
+    const parsed = new Date(jumpDate + "T00:00");
+    if (!Number.isNaN(parsed.getTime())) focusDate = parsed;
+  }
+
   let linked;
   if (id) {
     try {
@@ -396,7 +537,10 @@ run(async () => {
       notice(e.message, true);
     }
   }
-  $("#schedule").hidden = $("#add").hidden = false;
+
+  $("#schedule").hidden = false;
   await load();
   if (linked) showDetail(linked);
+  else if (openCreate) editEvent(null);
+  else if (jumpDate && mobileMQ.matches) openDaySheet(focusDate);
 })();

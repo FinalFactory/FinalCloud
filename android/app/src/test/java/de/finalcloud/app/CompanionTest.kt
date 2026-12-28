@@ -4,8 +4,11 @@ import de.finalcloud.app.data.*
 import de.finalcloud.app.push.*
 import de.finalcloud.app.ui.screens.*
 import de.finalcloud.app.ui.theme.FinalCloudSkin
+import de.finalcloud.app.widget.CalendarMonthGridBuilder
 import de.finalcloud.app.widget.CalendarWidgetFormatter
 import java.time.Instant
+import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneOffset
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
@@ -184,5 +187,33 @@ class CompanionTest {
         val plainRich = prepareEmailForWebView("<p>Hello world</p>", emptyMap())
         assertNull(plainRich.outerBg)
         assertFalse(plainRich.hasRichLayout)
+    }
+
+    @Test fun monthWidgetBuilds42DayMondayFirstGridWithMultiDayEvents() {
+        val target = YearMonth.of(2026, 12)
+        val today = LocalDate.of(2026, 12, 28)
+        val cals = listOf(CalendarInfo("shift", "Shifts", "#FF6B57"), CalendarInfo("home", "Home", "#D4E157"))
+        val events = listOf(
+            CalendarEvent("e1", "shift", "S2 Frühschicht", "", "2026-12-28T06:00:00Z", "2026-12-28T14:00:00Z", false),
+            CalendarEvent("e2", "home", "Eltern", "", "2026-12-02T00:00:00Z", "2026-12-04T00:00:00Z", true),
+        )
+        val snap = CalendarMonthGridBuilder.build(target, events, cals, today, ZoneOffset.UTC)
+        assertEquals(42, snap.cells.size)
+        // Dec 2026 starts on Tuesday, so grid starts Monday Nov 30, 2026
+        assertEquals("2026-11-30", snap.cells.first().dateIso)
+        assertFalse(snap.cells.first().inMonth)
+        val dec2 = snap.cells.first { it.dateIso == "2026-12-02" }
+        val dec3 = snap.cells.first { it.dateIso == "2026-12-03" }
+        val dec4 = snap.cells.first { it.dateIso == "2026-12-04" }
+        assertEquals(listOf("Eltern"), dec2.events.map { it.title })
+        assertEquals(listOf("Eltern"), dec3.events.map { it.title })
+        assertTrue(dec4.events.isEmpty())
+        val dec28 = snap.cells.first { it.dateIso == "2026-12-28" }
+        assertTrue(dec28.isToday)
+        assertEquals(listOf("S2 Frühschicht"), dec28.events.map { it.title })
+        assertEquals(0xFF11151B.toInt(), CalendarMonthGridBuilder.contrastTextColor("#D4E157"))
+        assertEquals(0xFFFFFFFF.toInt(), CalendarMonthGridBuilder.contrastTextColor("#1E3A8A"))
+        assertEquals(Destination.Calendar(create = true), DeepLinkParser.parse("finalcloud://calendar/create"))
+        assertEquals(Destination.Calendar(date = "2026-12-28"), DeepLinkParser.parse("finalcloud://calendar/date/2026-12-28"))
     }
 }

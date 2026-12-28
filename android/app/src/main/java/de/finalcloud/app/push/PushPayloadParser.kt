@@ -4,7 +4,11 @@ import de.finalcloud.app.data.*
 import kotlinx.serialization.json.*
 
 sealed interface Destination {
-    data class Calendar(val id: String? = null) : Destination
+    data class Calendar(
+        val id: String? = null,
+        val date: String? = null,
+        val create: Boolean = false,
+    ) : Destination
     data class Mail(val id: String? = null) : Destination
     data class Desk(val id: String? = null) : Destination
     data class Approvals(val id: String? = null) : Destination
@@ -12,6 +16,8 @@ sealed interface Destination {
 }
 
 object DeepLinkParser {
+    private val isoDate = Regex("""^\d{4}-\d{2}-\d{2}$""")
+
     fun parse(link: String?): Destination? {
         if (link == null) return null
         val calendar = "finalcloud://calendar"
@@ -21,8 +27,11 @@ object DeepLinkParser {
         val settings = "finalcloud://settings"
         return when {
             link == calendar -> Destination.Calendar()
+            link == "$calendar/create" -> Destination.Calendar(create = true)
+            link.startsWith("$calendar/date/") ->
+                link.removePrefix("$calendar/date/").takeIf(isoDate::matches)?.let { Destination.Calendar(date = it) }
             link.startsWith("$calendar/event/") ->
-                link.removePrefix("$calendar/event/").takeIf(::validId)?.let(Destination::Calendar)
+                link.removePrefix("$calendar/event/").takeIf(::validId)?.let { Destination.Calendar(id = it) }
             link == mail -> Destination.Mail()
             link.startsWith("$mail/msg/") ->
                 link.removePrefix("$mail/msg/").takeIf(::validId)?.let(Destination::Mail)

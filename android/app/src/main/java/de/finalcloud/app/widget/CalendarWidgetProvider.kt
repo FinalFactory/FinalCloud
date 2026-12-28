@@ -139,6 +139,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
 
         fun requestRefresh(context: Context) {
             val appCtx = context.applicationContext
+            CalendarMonthWidgetProvider.requestRefresh(appCtx)
             val mgr = AppWidgetManager.getInstance(appCtx)
             val ids = mgr.getAppWidgetIds(ComponentName(appCtx, CalendarWidgetProvider::class.java))
             if (ids.isEmpty()) return
@@ -148,6 +149,7 @@ class CalendarWidgetProvider : AppWidgetProvider() {
         fun clearCacheAndRefresh(context: Context) {
             val appCtx = context.applicationContext
             runCatching { cacheFile(appCtx).delete() }
+            CalendarMonthWidgetProvider.clearCacheAndRefresh(appCtx)
             requestRefresh(appCtx)
         }
 

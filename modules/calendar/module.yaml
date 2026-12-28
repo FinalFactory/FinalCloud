@@ -1,6 +1,6 @@
 id: core.calendar
 name: Calendar
-version: 0.4.0
+version: 0.4.1
 runtime:
   type: container
   image: ghcr.io/finalfactory/finalcloud-calendar:latest

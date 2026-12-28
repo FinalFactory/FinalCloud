@@ -5,9 +5,14 @@
     <string name="shortcut_calendar_long">FinalCloud Calendar</string>
     <string name="shortcut_desk_short">Desk</string>
     <string name="shortcut_desk_long">FinalCloud Desk</string>
-    <string name="widget_calendar_label">FinalCloud Calendar</string>
+    <string name="widget_calendar_label">FinalCloud Calendar (Agenda)</string>
     <string name="widget_calendar_title">Calendar</string>
     <string name="widget_calendar_desc">Upcoming FinalCloud calendar events</string>
     <string name="widget_calendar_empty">Loading upcoming events…</string>
     <string name="widget_refresh">Refresh calendar</string>
+    <string name="widget_month_label">FinalCloud Month Calendar</string>
+    <string name="widget_month_desc">Full month grid with FinalCloud calendar events</string>
+    <string name="widget_prev_month">Previous month</string>
+    <string name="widget_next_month">Next month</string>
+    <string name="widget_add_event">Create event</string>
 </resources>

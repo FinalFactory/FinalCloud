@@ -2,7 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
     <title>Calendar</title>
     <link rel="stylesheet" href="./base.css" />
     <link rel="stylesheet" href="./app.css" />
@@ -10,128 +13,220 @@
   </head>
   <body>
     <div role="status" id="notice" hidden></div>
-    <main class="stack">
+
+    <!-- Settings view (loaded inside FinalCloud Settings → Calendar) -->
+    <main class="stack settingsWrap" id="settings" hidden>
       <header class="row between">
-        <h1>Calendar</h1>
+        <h1>Calendar settings</h1>
+        <a class="button" id="switch" href="./">Back to calendar</a>
+      </header>
+      <div class="card stack">
+        <div class="row between">
+          <h2>Manage calendars</h2>
+          <button class="primary" id="create">Create calendar</button>
+        </div>
+        <div id="calendars"></div>
+      </div>
+      <form class="card" id="import">
+        <h2>Import .ics file</h2>
+        <small
+          >Select a Google Calendar or Apple Calendar export up to 4 MiB.
+          Duplicate and invalid events are skipped. Repeating events import as
+          individual entries without recurrence rules.</small
+        >
+        <div class="pair">
+          <label>Calendar<select name="calendar_id" required></select></label>
+          <label
+            >Calendar file<input
+              type="file"
+              accept=".ics,text/calendar"
+              required
+              name="file"
+          /></label>
+        </div>
         <div class="row">
-          <a class="button" id="switch" href="?view=settings">Settings</a>
-          <button class="primary" id="add" hidden>＋ Create event</button>
+          <button class="primary">Import events</button
+          ><span id="report" role="status"></span>
+        </div>
+      </form>
+      <div class="card stack">
+        <h2>Export or subscribe</h2>
+        <small
+          >This feed includes all calendars and requires your signed-in
+          FinalCloud session. For apps without session access, download a
+          copy.</small
+        >
+        <label>Feed URL<input id="feed" readonly /></label>
+        <div class="row">
+          <button id="copy" type="button">Copy URL</button
+          ><a id="download" class="button" download href="../export.ics"
+            >Download .ics</a
+          >
+        </div>
+      </div>
+      <div class="card stack">
+        <h2>Calendar stats</h2>
+        <div class="row between" id="stats"></div>
+      </div>
+    </main>
+
+    <!-- Full-viewport modern Calendar app -->
+    <section class="calApp" id="schedule" hidden>
+      <header class="calBar">
+        <div class="calNav">
+          <button
+            type="button"
+            class="iconBtn"
+            id="prev"
+            aria-label="Previous period"
+            title="Previous"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m15 18-6-6 6-6" />
+            </svg>
+          </button>
+          <h1 id="period" class="calTitle"></h1>
+          <button
+            type="button"
+            class="iconBtn"
+            id="next"
+            aria-label="Next period"
+            title="Next"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="m9 18 6-6-6-6" />
+            </svg>
+          </button>
+        </div>
+        <div class="calRight">
+          <button
+            type="button"
+            class="todayBadge"
+            id="today"
+            title="Jump to today"
+            aria-label="Today"
+          >
+            <span id="todayNum"></span>
+          </button>
+          <div class="modeSeg" id="modes" role="group" aria-label="View mode">
+            <button type="button" data-mode="Month" aria-pressed="true">
+              Month
+            </button>
+            <button type="button" data-mode="Week" aria-pressed="false">
+              Week
+            </button>
+            <button type="button" data-mode="Agenda" aria-pressed="false">
+              Agenda
+            </button>
+          </div>
+          <button
+            type="button"
+            class="primary desktopAdd"
+            id="addDesktop"
+            title="Create event"
+          >
+            + Event
+          </button>
         </div>
       </header>
-      <section class="stack" id="settings" hidden>
-        <div class="card stack">
-          <div class="row between">
-            <h2>Manage calendars</h2>
-            <button class="primary" id="create">Create calendar</button>
-          </div>
-          <div id="calendars"></div>
+
+      <div
+        class="calFilters"
+        id="filters"
+        role="group"
+        aria-label="Filter calendars"
+        hidden
+      ></div>
+
+      <div class="calWorkspace" id="workspace">
+        <div class="calMain" id="calMain">
+          <div class="weekdays" id="weekdays" aria-hidden="true"></div>
+          <div class="calGrid" id="grid"></div>
+          <div class="agendaPane" id="agendaPane" hidden></div>
         </div>
-        <form class="card" id="import">
-          <h2>Import .ics file</h2>
-          <small
-            >Select a Google Calendar or Apple Calendar export up to 4 MiB.
-            Duplicate and invalid events are skipped. Repeating events import as
-            individual entries without recurrence rules.</small
-          >
-          <div class="pair">
-            <label>Calendar<select name="calendar_id" required></select></label>
-            <label
-              >Calendar file<input
-                type="file"
-                accept=".ics,text/calendar"
-                required
-                name="file"
-            /></label>
-          </div>
+        <aside class="daySide" id="daySide" aria-label="Selected day events">
+          <header class="dayHead">
+            <h2 id="caption">Today</h2>
+            <button type="button" class="smBtn" id="addOnDay">+ Add</button>
+          </header>
+          <div class="dayList" id="list"></div>
+        </aside>
+      </div>
+
+      <button
+        type="button"
+        class="fab"
+        id="add"
+        aria-label="Create event"
+        title="Create event"
+      >
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+      </button>
+    </section>
+
+    <!-- Mobile day bottom sheet -->
+    <dialog id="daySheet" class="sheet" aria-labelledby="sheetCaption">
+      <div class="sheetInner">
+        <div class="sheetGrip" aria-hidden="true"></div>
+        <header class="sheetHead">
+          <h2 id="sheetCaption"></h2>
           <div class="row">
-            <button class="primary">Import events</button
-            ><span id="report" role="status"></span>
+            <button type="button" class="primary smBtn" id="sheetAdd">
+              + Add
+            </button>
+            <button type="button" class="iconBtn" data-close aria-label="Close">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M18 6 6 18M6 6l12 12" />
+              </svg>
+            </button>
           </div>
-        </form>
-        <div class="card stack">
-          <h2>Export or subscribe</h2>
-          <small
-            >This feed includes all calendars and requires your signed-in
-            FinalCloud session. For apps without session access, download a
-            copy.</small
-          >
-          <label>Feed URL<input id="feed" readonly /></label>
-          <div class="row">
-            <button id="copy">Copy URL</button
-            ><a id="download" class="button" download href="../export.ics"
-              >Download .ics</a
-            >
-          </div>
-        </div>
-        <div class="card stack">
-          <h2>Calendar stats</h2>
-          <div class="row between" id="stats"></div>
-        </div>
-      </section>
-      <section class="stack" id="schedule" hidden>
-        <div class="row between">
-          <div class="row">
-            <button id="prev" aria-label="Previous period">‹</button
-            ><button id="today">Today</button
-            ><button id="next" aria-label="Next period">›</button>
-            <h2 id="period"></h2>
-          </div>
-          <div class="row" id="modes">
-            <button>Month</button><button>Week</button><button>Agenda</button>
-          </div>
-        </div>
-        <div
-          class="row"
-          id="filters"
-          role="group"
-          aria-label="Filter calendars"
-        ></div>
-        <div id="grid"></div>
-        <div class="card stack">
-          <h2 id="caption">Events</h2>
-          <div id="list"></div>
-        </div>
-      </section>
-    </main>
+        </header>
+        <div class="dayList" id="sheetList"></div>
+      </div>
+    </dialog>
+
     <dialog id="detail">
       <div class="stack">
         <div class="row between">
-          <small>Event details</small><button data-close>Close</button>
+          <small>Event details</small>
+          <button type="button" data-close>Close</button>
         </div>
         <div id="info" class="stack"></div>
         <div class="row">
-          <button id="edit" class="primary">Edit event</button
-          ><button id="remove" class="danger">Delete event</button>
+          <button type="button" id="edit" class="primary">Edit event</button>
+          <button type="button" id="remove" class="danger">Delete event</button>
         </div>
       </div>
     </dialog>
+
     <dialog id="editor">
       <form>
         <div class="row between">
           <h2 id="editor-title">Create event</h2>
           <button data-close type="button">Cancel</button>
         </div>
-        <label>Title<input name="title" required autofocus /></label
-        ><label>Calendar<select name="calendar_id"></select></label>
-        <label class="row"
+        <label>Title<input name="title" required autofocus /></label>
+        <label>Calendar<select name="calendar_id"></select></label>
+        <label class="row checkRow"
           ><input type="checkbox" name="all_day" />All day</label
         >
         <div class="pair">
           <label
-            >Starts<input
-              name="start_iso"
-              type="datetime-local"
-              required /></label
-          ><label
+            >Starts<input name="start_iso" type="datetime-local" required
+          /></label>
+          <label
             ><span id="ends">Ends</span
             ><input name="end_iso" type="datetime-local" required
           /></label>
         </div>
-        <label>Location<input name="location" /></label
-        ><label>Notes<textarea name="description"></textarea></label
-        ><button class="primary" id="submit-event">Create event</button>
+        <label>Location<input name="location" /></label>
+        <label>Notes<textarea name="description"></textarea></label>
+        <button class="primary" id="submit-event">Create event</button>
       </form>
     </dialog>
+
     <dialog id="calendar-editor">
       <form>
         <div class="row between">
