@@ -56,6 +56,15 @@ type workerConfig struct {
 	Provider    string
 }
 
+type workerGenKey struct{}
+
+var (
+	errConnect = errors.New("imap connect")
+	errTLS     = errors.New("imap tls")
+	errAuth    = errors.New("imap auth")
+	errSelect  = errors.New("imap select")
+)
+
 type Manager struct {
 	rootCtx     context.Context
 	cancel      context.CancelFunc
@@ -69,10 +78,13 @@ type Manager struct {
 	js          nats.JetStreamContext
 	blobDir     string
 
-	mu      sync.Mutex
-	workers map[string]context.CancelFunc
-	trigger map[string]chan struct{}
-	configs map[string]workerConfig
+	mu        sync.Mutex
+	workers   map[string]context.CancelFunc
+	trigger   map[string]chan struct{}
+	configs   map[string]workerConfig
+	syncing   map[string]bool
+	workerGen map[string]uint64
+	nextGen   uint64
 }
 
 func NewManager(rootCtx context.Context, db *pgxpool.Pool, box *crypto.Box, js nats.JetStreamContext, blobDir string) *Manager {
@@ -89,6 +101,8 @@ func NewManager(rootCtx context.Context, db *pgxpool.Pool, box *crypto.Box, js n
 		workers:   make(map[string]context.CancelFunc),
 		trigger:   make(map[string]chan struct{}),
 		configs:   make(map[string]workerConfig),
+		syncing:   make(map[string]bool),
+		workerGen: make(map[string]uint64),
 	}
 	m.run = m.runWorker
 	if js != nil {
@@ -137,31 +151,94 @@ func (m *Manager) Reconcile(queryCtx context.Context) error {
 			delete(m.workers, id)
 			delete(m.trigger, id)
 			delete(m.configs, id)
+			delete(m.syncing, id)
+			delete(m.workerGen, id)
 		}
 	}
 	for id, acc := range active {
 		if _, running := m.workers[id]; !running {
-			wctx, cancel := context.WithCancel(m.rootCtx)
+			m.nextGen++
+			gen := m.nextGen
+			wctx, cancel := context.WithCancel(context.WithValue(m.rootCtx, workerGenKey{}, gen))
 			ch := make(chan struct{}, 1)
 			m.workers[id] = cancel
 			m.trigger[id] = ch
 			m.configs[id] = workerConfig{acc.IMAPHost, acc.IMAPPort, acc.Username, acc.PasswordEnc, acc.SyncMode, acc.Provider}
+			m.workerGen[id] = gen
+			m.syncing[id] = true
 			m.wg.Go(func() { m.run(wctx, acc, ch) })
 		}
 	}
 	return nil
 }
 
-func (m *Manager) TriggerSync(accountID string) {
+func (m *Manager) IsSyncing(accountID string) bool {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	wakeWorker(m.trigger[accountID])
+	return m.syncing[accountID]
+}
+
+func (m *Manager) HasWorker(accountID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	_, ok := m.workers[accountID]
+	return ok
+}
+
+func (m *Manager) SyncingIDs() map[string]bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make(map[string]bool, len(m.syncing))
+	for id, active := range m.syncing {
+		if active {
+			out[id] = true
+		}
+	}
+	return out
+}
+
+func (m *Manager) setSyncing(accountID string, gen uint64, active bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if gen != 0 && m.workerGen[accountID] != gen {
+		return
+	}
+	if active {
+		m.syncing[accountID] = true
+		return
+	}
+	// If another sync was queued while this cycle was running, keep syncing=true
+	// so status polls never observe a momentary false flicker before the immediate retry.
+	if ch := m.trigger[accountID]; ch != nil && len(ch) > 0 {
+		m.syncing[accountID] = true
+		return
+	}
+	delete(m.syncing, accountID)
+}
+
+func (m *Manager) isCurrentWorker(accountID string, gen uint64) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return gen == 0 || m.workerGen[accountID] == gen
+}
+
+func (m *Manager) TriggerSync(accountID string) bool {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	ch, ok := m.trigger[accountID]
+	if !ok {
+		return false
+	}
+	m.syncing[accountID] = true
+	wakeWorker(ch)
+	return true
 }
 
 func (m *Manager) TriggerAll() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for _, ch := range m.trigger {
+	for id, ch := range m.trigger {
+		m.syncing[id] = true
 		wakeWorker(ch)
 	}
 	return len(m.trigger)
@@ -171,6 +248,42 @@ func wakeWorker(ch chan struct{}) {
 	select {
 	case ch <- struct{}{}:
 	default:
+	}
+}
+
+func drainTrigger(ch <-chan struct{}) {
+	for {
+		select {
+		case <-ch:
+		default:
+			return
+		}
+	}
+}
+
+func friendlySyncError(err error) string {
+	if err == nil {
+		return ""
+	}
+	switch {
+	case errors.Is(err, errAuth):
+		return "Authentication failed — check username and password"
+	case errors.Is(err, errTLS):
+		return "TLS handshake with IMAP server failed"
+	case errors.Is(err, errConnect):
+		var ne net.Error
+		if errors.As(err, &ne) && ne.Timeout() {
+			return "Connection to IMAP server timed out"
+		}
+		return "Could not connect to IMAP server — check host and port"
+	case errors.Is(err, errSelect):
+		return "Could not open INBOX on mail server"
+	default:
+		var ne net.Error
+		if errors.As(err, &ne) && ne.Timeout() {
+			return "Connection to IMAP server timed out"
+		}
+		return "Mailbox synchronization failed"
 	}
 }
 
@@ -197,12 +310,12 @@ func (m *Manager) QueueFlagUpdate(acc Account, uid int64, read, starred *bool) {
 
 func dial(ctx context.Context, acc Account, opts *imapclient.Options) (*imapclient.Client, func(), error) {
 	if acc.IMAPPort != 993 {
-		return nil, nil, errors.New("invalid IMAP port")
+		return nil, nil, fmt.Errorf("%w: invalid IMAP port", errConnect)
 	}
 	addr := net.JoinHostPort(acc.IMAPHost, "993")
 	conn, err := (&net.Dialer{Timeout: 15 * time.Second, KeepAlive: 30 * time.Second}).DialContext(ctx, "tcp", addr)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("%w: %w", errConnect, err)
 	}
 	stop := context.AfterFunc(ctx, func() { conn.Close() })
 	secure := tls.Client(conn, &tls.Config{ServerName: acc.IMAPHost, MinVersion: tls.VersionTLS12})
@@ -211,34 +324,47 @@ func dial(ctx context.Context, acc Account, opts *imapclient.Options) (*imapclie
 	if err = secure.HandshakeContext(handshake); err != nil {
 		stop()
 		conn.Close()
-		return nil, nil, err
+		return nil, nil, fmt.Errorf("%w: %w", errTLS, err)
 	}
 	client := imapclient.New(secure, opts)
 	return client, func() { stop(); client.Close() }, nil
 }
 
 func (m *Manager) runWorker(ctx context.Context, acc Account, syncNow <-chan struct{}) {
+	gen, _ := ctx.Value(workerGenKey{}).(uint64)
+	defer m.setSyncing(acc.ID, gen, false)
 	backoff := 2 * time.Second
 	for {
 		if ctx.Err() != nil {
 			return
 		}
+		m.setSyncing(acc.ID, gen, true)
 		started := time.Now()
-		err := m.runSession(ctx, &acc, syncNow)
+		err := m.runSession(ctx, &acc, syncNow, gen)
 		if time.Since(started) > 60*time.Second {
 			backoff = 2 * time.Second
 		}
 		if ctx.Err() != nil {
 			return
 		}
+		wait := backoff
 		if err != nil {
-			log.Printf("[mail:%s] imap session error: %v (retrying in %s)", acc.EmailAddress, err, backoff)
-			_, _ = m.db.Exec(ctx, `UPDATE mail_accounts SET last_error = $1 WHERE id = $2`, "mailbox synchronization failed", acc.ID)
+			log.Printf("[mail:%s] imap session error: %v (retrying in %s)", acc.EmailAddress, err, wait)
+			if m.isCurrentWorker(acc.ID, gen) {
+				_, _ = m.db.Exec(ctx, `UPDATE mail_accounts SET last_error = $1 WHERE id = $2`, friendlySyncError(err), acc.ID)
+			}
+			if errors.Is(err, errAuth) {
+				// Avoid hammering upstream servers (and tripping fail2ban) with bad credentials;
+				// manual "Sync now" or saving a new password still wakes immediately.
+				wait = 5 * time.Minute
+				backoff = 5 * time.Minute
+			}
 		}
+		m.setSyncing(acc.ID, gen, false)
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(backoff):
+		case <-time.After(wait):
 			backoff = min(backoff*2, time.Minute)
 		case <-syncNow:
 			backoff = 2 * time.Second
@@ -246,7 +372,7 @@ func (m *Manager) runWorker(ctx context.Context, acc Account, syncNow <-chan str
 	}
 }
 
-func (m *Manager) runSession(ctx context.Context, acc *Account, syncNow <-chan struct{}) error {
+func (m *Manager) runSession(ctx context.Context, acc *Account, syncNow <-chan struct{}, gen uint64) error {
 	password, err := m.box.Decrypt(acc.PasswordEnc)
 	if err != nil {
 		return fmt.Errorf("decrypt password: %w", err)
@@ -272,20 +398,25 @@ func (m *Manager) runSession(ctx context.Context, acc *Account, syncNow <-chan s
 	}
 	defer closeClient()
 	if err := c.Login(acc.Username, password).Wait(); err != nil {
+		var imapErr *imap.Error
+		if errors.As(err, &imapErr) {
+			return fmt.Errorf("%w: %v", errAuth, err)
+		}
 		return fmt.Errorf("login: %w", err)
 	}
 	selected, err := c.Select("INBOX", nil).Wait()
 	if err != nil {
-		return fmt.Errorf("select INBOX: %w", err)
+		return fmt.Errorf("%w: %w", errSelect, err)
 	}
 
 	if err := m.selectMailbox(ctx, acc, selected); err != nil {
 		return err
 	}
-	_, _ = m.db.Exec(ctx, `UPDATE mail_accounts SET last_error = '' WHERE id = $1`, acc.ID)
+	drainTrigger(syncNow)
 	if err := m.syncNewMessages(ctx, c, acc); err != nil {
 		return err
 	}
+	m.setSyncing(acc.ID, gen, false)
 
 	// Enter IMAP IDLE loop (renews every 9 minutes per RFC 2177).
 	for {
@@ -298,9 +429,12 @@ func (m *Manager) runSession(ctx context.Context, acc *Account, syncNow <-chan s
 			case <-syncNow:
 			case <-time.After(30 * time.Second):
 			}
+			m.setSyncing(acc.ID, gen, true)
+			drainTrigger(syncNow)
 			if err := m.syncNewMessages(ctx, c, acc); err != nil {
 				return err
 			}
+			m.setSyncing(acc.ID, gen, false)
 			continue
 		}
 
@@ -325,9 +459,12 @@ func (m *Manager) runSession(ctx context.Context, acc *Account, syncNow <-chan s
 		if exitErr != nil {
 			return fmt.Errorf("idle close: %w", exitErr)
 		}
+		m.setSyncing(acc.ID, gen, true)
+		drainTrigger(syncNow)
 		if err := m.syncNewMessages(ctx, c, acc); err != nil {
 			return err
 		}
+		m.setSyncing(acc.ID, gen, false)
 	}
 }
 

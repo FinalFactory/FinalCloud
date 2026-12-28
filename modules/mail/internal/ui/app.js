@@ -114,6 +114,120 @@ let accounts = [],
   detailVersion = 0,
   replyTo = "",
   messages = [];
+const watchedSyncs = new Set();
+const startingSyncs = new Set();
+let syncPollTimer = 0;
+let syncPollBusy = false;
+
+function scheduleSyncPoll(delay = 1200) {
+  if (syncPollTimer) {
+    clearTimeout(syncPollTimer);
+  }
+  syncPollTimer = setTimeout(pollSyncAccounts, delay);
+}
+
+function reconcileSyncState() {
+  for (const a of accounts) {
+    if (a.syncing) watchedSyncs.add(a.id);
+  }
+  const finishedErrors = [];
+  let finishedAny = false;
+  for (const id of [...watchedSyncs]) {
+    if (startingSyncs.has(id)) continue;
+    const a = accounts.find((item) => item.id === id);
+    if (!a) {
+      watchedSyncs.delete(id);
+      continue;
+    }
+    if (!a.syncing) {
+      watchedSyncs.delete(id);
+      finishedAny = true;
+      if (a.last_error) finishedErrors.push(a);
+    }
+  }
+  if (finishedErrors.length === 1) {
+    const a = finishedErrors[0];
+    notice(`Sync failed for ${a.email_address}: ${a.last_error}`, true);
+  } else if (finishedErrors.length > 1) {
+    notice(`Sync failed for ${finishedErrors.length} accounts`, true);
+  }
+  const stillSyncing =
+    watchedSyncs.size > 0 ||
+    startingSyncs.size > 0 ||
+    accounts.some((a) => a.syncing);
+  if (stillSyncing) {
+    if (!document.hidden && !syncPollTimer) scheduleSyncPoll(1200);
+  } else if (syncPollTimer) {
+    clearTimeout(syncPollTimer);
+    syncPollTimer = 0;
+  }
+  updateSyncAllButton();
+  return finishedAny;
+}
+
+function updateSyncAllButton() {
+  const button = $("#syncAll");
+  if (!button) return;
+  const busy = accounts.some((a) => a.syncing) || startingSyncs.size > 0;
+  button.disabled = busy;
+  button.classList.toggle("spin", busy);
+}
+
+async function pollSyncAccounts() {
+  syncPollTimer = 0;
+  if (document.hidden) return;
+  if (syncPollBusy) {
+    scheduleSyncPoll(500);
+    return;
+  }
+  syncPollBusy = true;
+  try {
+    const aData = await api("accounts");
+    accounts = aData.accounts || [];
+    const finishedAny = reconcileSyncState();
+    renderAccounts();
+    if (
+      !settings &&
+      finishedAny &&
+      !composer.open &&
+      !opening &&
+      messages.length <= 50
+    ) {
+      await Promise.all([loadLabels(), loadMessages()]);
+    }
+  } catch {
+    if (watchedSyncs.size > 0 || startingSyncs.size > 0) {
+      scheduleSyncPoll(2500);
+    }
+  } finally {
+    syncPollBusy = false;
+  }
+}
+
+async function triggerAccountSync(id) {
+  if (!id || startingSyncs.has(id)) return;
+  startingSyncs.add(id);
+  watchedSyncs.add(id);
+  const existing = accounts.find((a) => a.id === id);
+  if (existing) {
+    existing.syncing = true;
+    existing.last_error = "";
+  }
+  renderAccounts();
+  updateSyncAllButton();
+  try {
+    await api("accounts/" + encodeURIComponent(id) + "/sync", "POST");
+  } catch (err) {
+    startingSyncs.delete(id);
+    watchedSyncs.delete(id);
+    if (existing) existing.syncing = false;
+    renderAccounts();
+    updateSyncAllButton();
+    throw err;
+  }
+  startingSyncs.delete(id);
+  scheduleSyncPoll(500);
+}
 const path = (id) => "messages/" + encodeURIComponent(id);
 const addresses = (s) =>
   s
@@ -833,19 +947,20 @@ function renderAccounts() {
       accounts
         .map((a) => {
           const shown = accountDisplayName(a, { dups });
+          const isSyncing = Boolean(a.syncing || startingSyncs.has(a.id));
           const subEmail =
             shown.toLowerCase() !== (a.email_address || "").toLowerCase()
               ? `<small>${esc(a.email_address)}</small>`
               : "";
-          return `<div class="item">
+          return `<div class="item" data-account-row="${esc(a.id)}">
  <span class="avatar" style="--c:${color(a.color)}">${esc(initials(shown))}</span>
  <div class="grow">
-  <div class="title"><strong>${esc(shown)}</strong>${a.account_group ? `<span class="badge tone-accent">${esc(a.account_group)}</span>` : ""}<span class="badge">${esc(a.provider)}</span></div>
+  <div class="title"><strong>${esc(shown)}</strong>${a.account_group ? `<span class="badge tone-accent">${esc(a.account_group)}</span>` : ""}<span class="badge">${esc(a.provider)}</span>${isSyncing ? `<span class="badge tone-accent syncingBadge" role="status">${icon("sync")}Syncing…</span>` : ""}</div>
   ${subEmail}
   <small>${esc(a.imap_host)}:${a.imap_port} · SMTP ${esc(a.smtp_host)}:${a.smtp_port} · ${esc(SYNC_LABELS[a.sync_mode] || a.sync_mode)} · Last sync · ${a.last_sync_at ? esc(stamp(a.last_sync_at)) : "Never"}</small>
-  ${a.last_error ? `<p class="error">${esc(a.last_error)}</p>` : ""}
+  ${!isSyncing && a.last_error ? `<p class="error" role="alert">${icon("alert")}<span>${esc(a.last_error)}</span></p>` : ""}
  </div>
- <div class="actions"><button type="button" class="sm ghost" data-edit-account="${esc(a.id)}">Edit</button><button type="button" class="sm ghost" data-sync="${esc(a.id)}">Sync now</button><button type="button" class="sm ghost danger" data-delete="${esc(a.id)}">Delete account</button></div>
+ <div class="actions"><button type="button" class="sm ghost" data-edit-account="${esc(a.id)}">Edit</button><button type="button" class="sm ghost${isSyncing ? " spin syncingBtn" : ""}" data-sync="${esc(a.id)}"${isSyncing ? " disabled" : ""}>${isSyncing ? `${icon("sync")}<span>Syncing…</span>` : "Sync now"}</button><button type="button" class="sm ghost danger" data-delete="${esc(a.id)}">Delete account</button></div>
 </div>`;
         })
         .join("") ||
@@ -876,15 +991,22 @@ function renderAccounts() {
   const allBtn = `<button type="button" data-id="" aria-pressed="${!filter && !filterGroup}" title="All accounts">${icon("layers")}<span class="name">All accounts</span>${count(allUnread)}</button>`;
   const acctBtn = (a, inDomainGroup = false) => {
     const shown = accountDisplayName(a, { inDomainGroup, dups });
+    const isSyncing = Boolean(a.syncing || startingSyncs.has(a.id));
     const baseTip =
       a.label && a.label.toLowerCase() !== (a.email_address || "").toLowerCase()
         ? `${a.label} · ${a.email_address}`
         : a.email_address || shown;
-    const tip = a.last_error ? `${baseTip}\nSync error: ${a.last_error}` : baseTip;
-    const errBadge = a.last_error
-      ? `<span class="acctErr" title="${esc("Sync error: " + a.last_error)}" aria-label="${esc("Sync error: " + a.last_error)}">${icon("alert")}</span>`
-      : "";
-    return `<button type="button" data-id="${esc(a.id)}" aria-pressed="${filter === a.id}" title="${esc(tip)}"><span class="acct" style="--c:${color(a.color)}">${esc(initials(shown)[0])}</span><span class="name">${esc(shown)}</span>${errBadge}${count(a.unread_count)}</button>`;
+    const tip = isSyncing
+      ? `${baseTip}\nSyncing…`
+      : a.last_error
+        ? `${baseTip}\nSync error: ${a.last_error}`
+        : baseTip;
+    const statusBadge = isSyncing
+      ? `<span class="acctSync spin" title="Syncing…" aria-label="Syncing">${icon("sync")}</span>`
+      : a.last_error
+        ? `<span class="acctErr" title="${esc("Sync error: " + a.last_error)}" aria-label="${esc("Sync error: " + a.last_error)}">${icon("alert")}</span>`
+        : "";
+    return `<button type="button" data-id="${esc(a.id)}" aria-pressed="${filter === a.id}" title="${esc(tip)}"><span class="acct" style="--c:${color(a.color)}">${esc(initials(shown)[0])}</span><span class="name">${esc(shown)}</span>${statusBadge}${count(a.unread_count)}</button>`;
   };
   let html = allBtn;
   if (grouped) {
@@ -892,14 +1014,17 @@ function renderAccounts() {
       .map((b) => {
         const open = !collapsedGroups.has(b.key);
         const active = filterGroup?.key === b.key;
-        const groupErr = b.accounts.find((a) => a.last_error);
-        const groupErrBadge = groupErr
-          ? `<span class="acctErr" title="${esc("Account error: " + groupErr.last_error)}" aria-label="Account error">${icon("alert")}</span>`
-          : "";
+        const groupSyncing = b.accounts.some((a) => a.syncing || startingSyncs.has(a.id));
+        const groupErr = b.accounts.find((a) => !a.syncing && !startingSyncs.has(a.id) && a.last_error);
+        const groupStatusBadge = groupSyncing
+          ? `<span class="acctSync spin" title="Syncing…" aria-label="Syncing">${icon("sync")}</span>`
+          : groupErr
+            ? `<span class="acctErr" title="${esc("Account error: " + groupErr.last_error)}" aria-label="Account error">${icon("alert")}</span>`
+            : "";
         return `<div class="acctGroup">
   <div class="groupRow">
     <button type="button" class="groupToggle" data-toggle-group="${esc(b.key)}" aria-expanded="${open}" aria-label="${open ? "Collapse" : "Expand"} ${esc(b.label)}" title="${open ? "Collapse" : "Expand"}">${icon("chevron")}</button>
-    <button type="button" class="groupSelect" data-group="${esc(b.key)}" aria-pressed="${active}" title="Show all mail in ${esc(b.label)} (${b.accounts.length})"><span class="name">${esc(b.label)}</span>${groupErrBadge}${count(b.unread_count)}</button>
+    <button type="button" class="groupSelect" data-group="${esc(b.key)}" aria-pressed="${active}" title="Show all mail in ${esc(b.label)} (${b.accounts.length})"><span class="name">${esc(b.label)}</span>${groupStatusBadge}${count(b.unread_count)}</button>
   </div>
   <div class="groupItems"${open ? "" : " hidden"}>${b.accounts.map((a) => acctBtn(a, mode === "domain")).join("")}</div>
 </div>`;
@@ -934,15 +1059,15 @@ $("#accounts").onclick = run(async (e) => {
   if (editAccount)
     return editConnection(accounts.find((a) => a.id === editAccount));
   if (sync) {
-    await api("accounts/" + encodeURIComponent(sync) + "/sync", "POST");
-    notice("Sync requested");
-    setTimeout(run(refresh), 3000);
+    return triggerAccountSync(sync);
   }
   if (
     id &&
     confirm("Delete this account and all its locally stored messages?")
   ) {
     await api("accounts/" + encodeURIComponent(id), "DELETE");
+    watchedSyncs.delete(id);
+    startingSyncs.delete(id);
     await refresh();
   }
 });
@@ -958,7 +1083,7 @@ account.onsubmit = run(async () => {
   const keepGroup = account.elements.account_group.value.trim();
   const data = fields(account);
   data.account_group = keepGroup;
-  await api("accounts", "POST", data);
+  const created = await api("accounts", "POST", data);
   saveDraft(DRAFT_PROVIDER_KEY, keepProvider);
   saveDraft(DRAFT_GROUP_KEY, keepGroup);
   account.reset();
@@ -967,7 +1092,12 @@ account.onsubmit = run(async () => {
   account.elements.color.value =
     PALETTE[(accounts.length + 1) % PALETTE.length];
   syncAccountProviderUI();
-  notice("Account added");
+  if (created?.id && created?.syncing) {
+    watchedSyncs.add(created.id);
+    notice("Account added — syncing…");
+  } else {
+    notice("Account added");
+  }
   await refresh(keepProvider);
   account.elements.email_address.focus();
 });
@@ -1014,31 +1144,44 @@ function editConnection(a) {
 }
 $("#editAccount").onclose = () => editForm.reset();
 editForm.onsubmit = run(async () => {
+  const id = editForm.dataset.id;
   const data = fields(editForm);
   if (!data.provider_id) delete data.provider_id;
-  await api("accounts/" + encodeURIComponent(editForm.dataset.id), "PUT", data);
+  const res = await api("accounts/" + encodeURIComponent(id), "PUT", data);
   $("#editAccount").close();
-  notice("Account updated");
+  if (res?.syncing) {
+    watchedSyncs.add(id);
+    notice("Account saved — syncing…");
+  } else {
+    notice("Account updated");
+  }
   await refresh();
 });
-$("#syncAll").onclick = run(async () => {
+async function triggerSyncAll() {
   const button = $("#syncAll");
-  const done = () => {
-    button.disabled = false;
-    button.classList.remove("spin");
-  };
-  button.disabled = true;
-  button.classList.add("spin");
+  if (button) {
+    button.disabled = true;
+    button.classList.add("spin");
+  }
   try {
-    const { syncing } = await api("sync-all", "POST");
-    notice(`Sync requested for ${plural(syncing, "account")}`);
+    await api("sync-all", "POST");
+    for (const a of accounts) {
+      if (a.enabled !== false) {
+        watchedSyncs.add(a.id);
+        a.syncing = true;
+        a.last_error = "";
+      }
+    }
+    renderAccounts();
+    updateSyncAllButton();
+    scheduleSyncPoll(500);
   } catch (error) {
-    done();
+    updateSyncAllButton();
     throw error;
   }
-  // The workers need a moment to fetch; keep spinning until the list reloads.
-  setTimeout(() => run(refresh)().finally(done), 3000);
-});
+}
+
+$("#syncAll").onclick = run(triggerSyncAll);
 
 // Tier-1 automation
 const ruleForm = $("#ruleForm");
@@ -1267,17 +1410,15 @@ function renderAccountErrorBanner() {
   const banner = $("#acctErrorBanner");
   if (!banner) return;
   const activeAcct = filter ? accounts.find((a) => a.id === filter) : null;
-  if (!activeAcct?.last_error) {
+  const isSyncing = Boolean(activeAcct && (activeAcct.syncing || startingSyncs.has(activeAcct.id)));
+  if (!activeAcct?.last_error || isSyncing) {
     banner.hidden = true;
     banner.innerHTML = "";
     return;
   }
   banner.hidden = false;
   banner.innerHTML = `${icon("alert")}<span class="grow"><strong>${esc(activeAcct.email_address)}</strong>: ${esc(activeAcct.last_error)}</span><button type="button" class="sm ghost" id="retryAcctSync">Retry sync</button>`;
-  $("#retryAcctSync").onclick = run(async () => {
-    await api(`accounts/${encodeURIComponent(activeAcct.id)}/sync`, "POST");
-    notice("Sync triggered");
-  });
+  $("#retryAcctSync").onclick = run(() => triggerAccountSync(activeAcct.id));
 }
 
 function highlight(text) {
@@ -2432,7 +2573,7 @@ document.addEventListener("contextmenu", (e) => {
       if (!grp) return;
       openCtxMenu(e.clientX, e.clientY, grp.label, [
         { icon: "mail-open", label: "Mark all as read", onClick: () => runBulkAction("mark_read", { view: "inbox", account_ids: grp.ids }) },
-        { icon: "sync", label: "Sync all accounts", onClick: async () => { await api("sync-all", "POST"); notice("Sync triggered"); } },
+        { icon: "sync", label: "Sync all accounts", onClick: triggerSyncAll },
         "---",
         { icon: "zap", label: "Run rules on group", onClick: () => runRulesScope({ view: "all", account_ids: grp.ids }) },
         { icon: "spark", label: "Re-evaluate recent with AI", onClick: () => reevaluateScope({ view: "inbox", account_ids: grp.ids }) },
@@ -2444,7 +2585,7 @@ document.addEventListener("contextmenu", (e) => {
       if (!acctId) {
         openCtxMenu(e.clientX, e.clientY, "All accounts", [
           { icon: "mail-open", label: "Mark all Inbox as read", onClick: () => runBulkAction("mark_read", { view: "inbox" }) },
-          { icon: "sync", label: "Sync all accounts", onClick: async () => { await api("sync-all", "POST"); notice("Sync triggered"); } },
+          { icon: "sync", label: "Sync all accounts", onClick: triggerSyncAll },
           "---",
           { icon: "zap", label: "Run all rules", onClick: () => runRulesScope({ view: "all" }) },
           { icon: "spark", label: "Re-evaluate recent with AI", onClick: () => reevaluateScope({ view: "inbox" }) },
@@ -2457,7 +2598,7 @@ document.addEventListener("contextmenu", (e) => {
       if (!acct) return;
       openCtxMenu(e.clientX, e.clientY, acct.email_address, [
         { icon: "mail-open", label: "Mark all as read", onClick: () => runBulkAction("mark_read", { view: "inbox", account_id: acct.id }) },
-        { icon: "sync", label: "Sync account", onClick: async () => { await api(`accounts/${encodeURIComponent(acct.id)}/sync`, "POST"); notice("Sync triggered for " + acct.email_address); } },
+        { icon: "sync", label: "Sync account", onClick: () => triggerAccountSync(acct.id) },
         { icon: "edit", label: "New email from this account", onClick: () => compose("New email", null, acct.id) },
         "---",
         { icon: "zap", label: "Run rules on account", onClick: () => runRulesScope({ view: "all", account_id: acct.id }) },
@@ -2656,11 +2797,13 @@ async function refresh(preferProviderID) {
     ]);
     providers = pData.providers || [];
     accounts = aData.accounts || [];
+    reconcileSyncState();
     renderProviders(preferProviderID);
     renderAccounts();
     return;
   }
   accounts = (await api("accounts")).accounts;
+  reconcileSyncState();
   renderAccounts();
   await Promise.all([loadLabels(), loadMessages()]);
   if (deepItem) {
@@ -2682,6 +2825,12 @@ for (const button of [$("#refresh"), $("#refreshSettings")])
 if (settings) {
   $("main").classList.add("narrow");
   $("#settings").hidden = false;
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) pollSyncAccounts();
+  });
+  window.addEventListener("focus", () => {
+    if (!document.hidden) pollSyncAccounts();
+  });
 } else {
   $("#inbox").hidden = false;
   renderFolders();
@@ -2707,6 +2856,7 @@ if (settings) {
       const scrollTop = listEl ? listEl.scrollTop : 0;
       const aData = await api("accounts");
       accounts = aData.accounts || [];
+      reconcileSyncState();
       renderAccounts();
       await Promise.all([loadLabels(), loadMessages()]);
       if (listEl) listEl.scrollTop = scrollTop;

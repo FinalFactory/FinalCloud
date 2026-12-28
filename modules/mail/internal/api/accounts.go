@@ -182,7 +182,8 @@ func (s *Server) handleCreateAccount(w http.ResponseWriter, r *http.Request) {
 	if s.workers != nil {
 		_ = s.workers.Reconcile(r.Context())
 	}
-	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "email_address": req.EmailAddress, "provider": req.Provider, "provider_id": req.ProviderID})
+	syncing := s.workers != nil && s.workers.HasWorker(id)
+	writeJSON(w, http.StatusCreated, map[string]any{"id": id, "email_address": req.EmailAddress, "provider": req.Provider, "provider_id": req.ProviderID, "syncing": syncing})
 }
 
 func (s *Server) handleUpdateAccount(w http.ResponseWriter, r *http.Request) {
@@ -201,6 +202,7 @@ func (s *Server) handleUpdateAccount(w http.ResponseWriter, r *http.Request) {
 	}
 	id, ctx := r.PathValue("id"), r.Context()
 	var req accountInput
+	var connChanged bool
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		var enc string
 		// Match the provider editor's lock order when changing templates.
@@ -214,6 +216,7 @@ func (s *Server) handleUpdateAccount(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			return err
 		}
+		prevIMAPHost, prevIMAPPort, prevUsername, prevSyncMode, prevProvider := req.IMAPHost, req.IMAPPort, req.Username, req.SyncMode, req.Provider
 		if in.Label != nil {
 			req.Label = *in.Label
 		}
@@ -246,9 +249,21 @@ func (s *Server) handleUpdateAccount(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 		}
-		_, err = tx.Exec(ctx, `UPDATE mail_accounts SET label=$2,account_group=$3,color=$4,provider=$5,provider_id=$6,
+		connChanged = in.Password != "" ||
+			req.IMAPHost != prevIMAPHost ||
+			req.IMAPPort != prevIMAPPort ||
+			req.Username != prevUsername ||
+			req.SyncMode != prevSyncMode ||
+			req.Provider != prevProvider
+		if connChanged {
+			_, err = tx.Exec(ctx, `UPDATE mail_accounts SET label=$2,account_group=$3,color=$4,provider=$5,provider_id=$6,
+ imap_host=$7,imap_port=$8,smtp_host=$9,smtp_port=$10,username=$11,password_enc=$12,sync_mode=$13,last_error=''
+ WHERE id=$1`, id, req.Label, req.AccountGroup, req.Color, req.Provider, nullProvider(req.ProviderID), req.IMAPHost, req.IMAPPort, req.SMTPHost, req.SMTPPort, req.Username, enc, req.SyncMode)
+		} else {
+			_, err = tx.Exec(ctx, `UPDATE mail_accounts SET label=$2,account_group=$3,color=$4,provider=$5,provider_id=$6,
  imap_host=$7,imap_port=$8,smtp_host=$9,smtp_port=$10,username=$11,password_enc=$12,sync_mode=$13
  WHERE id=$1`, id, req.Label, req.AccountGroup, req.Color, req.Provider, nullProvider(req.ProviderID), req.IMAPHost, req.IMAPPort, req.SMTPHost, req.SMTPPort, req.Username, enc, req.SyncMode)
+		}
 		return err
 	})
 	if err != nil {
@@ -261,7 +276,8 @@ func (s *Server) handleUpdateAccount(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	writeJSON(w, 200, map[string]string{"id": id})
+	syncing := connChanged && s.workers != nil && s.workers.HasWorker(id)
+	writeJSON(w, 200, map[string]any{"id": id, "syncing": syncing})
 }
 
 func (s *Server) handleSyncAll(w http.ResponseWriter, r *http.Request) {
@@ -269,5 +285,6 @@ func (s *Server) handleSyncAll(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 503, "sync unavailable")
 		return
 	}
+	_, _ = s.db.Exec(r.Context(), `UPDATE mail_accounts SET last_error = '' WHERE enabled = TRUE`)
 	writeJSON(w, http.StatusAccepted, map[string]int{"syncing": s.workers.TriggerAll()})
 }

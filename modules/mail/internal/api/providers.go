@@ -230,12 +230,23 @@ func (s *Server) handleUpdateProvider(w http.ResponseWriter, r *http.Request) {
 		if existing.ID == "gmail" {
 			providerLabel = "gmail"
 		}
-		if _, err := tx.Exec(r.Context(), `
-			UPDATE mail_accounts
-			SET provider=$2, imap_host=$3, imap_port=$4, smtp_host=$5, smtp_port=$6, sync_mode=$7
-			WHERE provider_id=$1
-		`, id, providerLabel, in.IMAPHost, in.IMAPPort, in.SMTPHost, in.SMTPPort, in.DefaultSyncMode); err != nil {
-			return err
+		connChanged := in.IMAPHost != existing.IMAPHost || in.IMAPPort != existing.IMAPPort || in.DefaultSyncMode != existing.DefaultSyncMode
+		if connChanged {
+			if _, err := tx.Exec(r.Context(), `
+				UPDATE mail_accounts
+				SET provider=$2, imap_host=$3, imap_port=$4, smtp_host=$5, smtp_port=$6, sync_mode=$7, last_error=''
+				WHERE provider_id=$1
+			`, id, providerLabel, in.IMAPHost, in.IMAPPort, in.SMTPHost, in.SMTPPort, in.DefaultSyncMode); err != nil {
+				return err
+			}
+		} else {
+			if _, err := tx.Exec(r.Context(), `
+				UPDATE mail_accounts
+				SET provider=$2, imap_host=$3, imap_port=$4, smtp_host=$5, smtp_port=$6, sync_mode=$7
+				WHERE provider_id=$1
+			`, id, providerLabel, in.IMAPHost, in.IMAPPort, in.SMTPHost, in.SMTPPort, in.DefaultSyncMode); err != nil {
+				return err
+			}
 		}
 		var count int
 		_ = tx.QueryRow(r.Context(), `SELECT COUNT(*) FROM mail_accounts WHERE provider_id = $1`, id).Scan(&count)

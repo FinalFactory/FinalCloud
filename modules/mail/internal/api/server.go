@@ -98,6 +98,7 @@ type accountDTO struct {
 	Username     string     `json:"username"`
 	SyncMode     string     `json:"sync_mode"`
 	Enabled      bool       `json:"enabled"`
+	Syncing      bool       `json:"syncing"`
 	LastSyncAt   *time.Time `json:"last_sync_at"`
 	LastError    string     `json:"last_error"`
 	UnreadCount  int        `json:"unread_count"`
@@ -116,12 +117,17 @@ func (s *Server) handleListAccounts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rows.Close()
+	var syncing map[string]bool
+	if s.workers != nil {
+		syncing = s.workers.SyncingIDs()
+	}
 	out := make([]accountDTO, 0)
 	for rows.Next() {
 		a := accountDTO{SupportsBcc: true}
 		if err := rows.Scan(&a.ID, &a.Label, &a.AccountGroup, &a.EmailAddress, &a.Color, &a.Provider, &a.ProviderID,
 			&a.IMAPHost, &a.IMAPPort, &a.SMTPHost, &a.SMTPPort,
 			&a.Username, &a.SyncMode, &a.Enabled, &a.LastSyncAt, &a.LastError, &a.UnreadCount); err == nil {
+			a.Syncing = syncing[a.ID]
 			out = append(out, a)
 		}
 	}
@@ -151,7 +157,15 @@ func (s *Server) handleTriggerSync(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusServiceUnavailable, "sync unavailable")
 		return
 	}
-	s.workers.TriggerSync(id)
+	if err := s.workers.Reconcile(r.Context()); err != nil {
+		writeErr(w, http.StatusServiceUnavailable, "sync unavailable")
+		return
+	}
+	_, _ = s.db.Exec(r.Context(), `UPDATE mail_accounts SET last_error = '' WHERE id = $1 AND enabled = TRUE`, id)
+	if !s.workers.TriggerSync(id) {
+		writeErr(w, http.StatusNotFound, "account not found or disabled")
+		return
+	}
 	writeJSON(w, http.StatusAccepted, map[string]any{"syncing": id})
 }
 

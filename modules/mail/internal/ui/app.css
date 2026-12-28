@@ -648,6 +648,17 @@ main {
   height: 14px;
   color: var(--danger);
 }
+.acctSync {
+  display: inline-flex;
+  align-items: center;
+  color: var(--accent);
+  flex: none;
+}
+.acctSync svg.i {
+  width: 13px;
+  height: 13px;
+  color: var(--accent);
+}
 .acctBanner {
   display: flex;
   align-items: center;
@@ -2009,12 +2020,29 @@ main.narrow {
   line-height: 1.45;
 }
 .item .error {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
   margin-top: 4px;
   padding: 6px 10px;
   border-radius: var(--radius-xs);
   background: color-mix(in srgb, var(--danger) 10%, transparent);
   color: var(--danger);
   font-size: var(--type-meta);
+}
+.item .error svg.i {
+  width: 15px;
+  height: 15px;
+  margin-top: 2px;
+  flex: none;
+}
+.syncingBadge svg.i {
+  animation: spin 0.9s linear infinite;
+}
+button.syncingBtn:disabled {
+  opacity: 0.85;
+  color: var(--accent);
+  cursor: progress;
 }
 .item .actions {
   display: flex;

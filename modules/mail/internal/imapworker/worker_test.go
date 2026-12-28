@@ -318,3 +318,152 @@ func TestStreamingSearchAndFetch(t *testing.T) {
 		t.Fatal(err, count, a)
 	}
 }
+
+func TestFriendlySyncErrorAndSyncState(t *testing.T) {
+	m := NewManager(context.Background(), nil, nil, nil, t.TempDir())
+	defer m.StopAll()
+
+	m.mu.Lock()
+	m.nextGen++
+	gen1 := m.nextGen
+	m.workerGen["a"] = gen1
+	m.workers["a"] = func() {}
+	m.trigger["a"] = make(chan struct{}, 1)
+	m.syncing["a"] = true
+	m.mu.Unlock()
+
+	if !m.HasWorker("a") || !m.IsSyncing("a") || !m.SyncingIDs()["a"] {
+		t.Fatal("expected initial syncing=true")
+	}
+	m.setSyncing("a", gen1, false)
+	if m.IsSyncing("a") {
+		t.Fatal("expected syncing=false after completion")
+	}
+	if !m.TriggerSync("a") || !m.IsSyncing("a") {
+		t.Fatal("expected TriggerSync to set syncing=true")
+	}
+	// While a trigger is buffered, clearing syncing must keep it true (no flicker).
+	m.setSyncing("a", gen1, false)
+	if !m.IsSyncing("a") {
+		t.Fatal("expected buffered trigger to keep syncing=true")
+	}
+	drainTrigger(m.trigger["a"])
+	m.setSyncing("a", gen1, false)
+	if m.IsSyncing("a") {
+		t.Fatal("expected syncing=false once trigger drained")
+	}
+
+	// Simulate worker restart (new generation); stale gen1 must not clobber gen2.
+	m.mu.Lock()
+	m.nextGen++
+	gen2 := m.nextGen
+	m.workerGen["a"] = gen2
+	m.syncing["a"] = true
+	m.mu.Unlock()
+
+	m.setSyncing("a", gen1, false)
+	if !m.IsSyncing("a") {
+		t.Fatal("stale worker generation cleared active worker syncing flag")
+	}
+	if m.isCurrentWorker("a", gen1) || !m.isCurrentWorker("a", gen2) {
+		t.Fatal("unexpected worker generation state")
+	}
+	m.setSyncing("a", gen2, false)
+	if m.IsSyncing("a") {
+		t.Fatal("current worker generation failed to clear syncing")
+	}
+
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("%w: bad credentials", errAuth), "Authentication failed"},
+		{fmt.Errorf("%w: bad cert", errTLS), "TLS handshake"},
+		{fmt.Errorf("%w: dial refused", errConnect), "Could not connect"},
+		{fmt.Errorf("%w: missing", errSelect), "Could not open INBOX"},
+		{errors.New("boom"), "Mailbox synchronization failed"},
+	} {
+		got := friendlySyncError(tc.err)
+		if !strings.Contains(got, tc.want) {
+			t.Fatalf("friendlySyncError(%v) = %q, want substring %q", tc.err, got, tc.want)
+		}
+	}
+}
+
+func TestSyncStateAndFriendlyErrors(t *testing.T) {
+	pool := testdb.Pool(t)
+	root, stop := context.WithCancel(context.Background())
+	defer stop()
+	m := NewManager(root, pool, nil, nil, t.TempDir())
+	defer m.StopAll()
+
+	started := make(chan context.Context, 2)
+	m.run = func(ctx context.Context, _ Account, _ <-chan struct{}) {
+		started <- ctx
+		<-ctx.Done()
+	}
+	if err := m.Reconcile(root); err != nil {
+		t.Fatal(err)
+	}
+	if !m.IsSyncing("a") || !m.SyncingIDs()["a"] {
+		t.Fatal("expected newly started worker to be marked syncing immediately")
+	}
+	firstCtx := <-started
+	firstGen, _ := firstCtx.Value(workerGenKey{}).(uint64)
+	if firstGen == 0 {
+		t.Fatal("missing worker generation in context")
+	}
+	// Mark idle, then trigger sync manually.
+	m.setSyncing("a", firstGen, false)
+	if m.IsSyncing("a") {
+		t.Fatal("expected syncing=false after completion")
+	}
+	if !m.TriggerSync("a") || !m.IsSyncing("a") {
+		t.Fatal("expected TriggerSync to set syncing=true")
+	}
+	// While a trigger is buffered, clearing syncing must keep it true (no flicker).
+	m.setSyncing("a", firstGen, false)
+	if !m.IsSyncing("a") {
+		t.Fatal("expected buffered trigger to keep syncing=true")
+	}
+	drainTrigger(m.trigger["a"])
+	m.setSyncing("a", firstGen, false)
+	if m.IsSyncing("a") {
+		t.Fatal("expected syncing=false once trigger drained")
+	}
+
+	// Simulate credential change restarting the worker: old generation must not clobber new generation.
+	if _, err := pool.Exec(root, "UPDATE mail_accounts SET password_enc='changed' WHERE id='a'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.Reconcile(root); err != nil {
+		t.Fatal(err)
+	}
+	if !m.IsSyncing("a") {
+		t.Fatal("expected restarted worker to be marked syncing=true")
+	}
+	m.setSyncing("a", firstGen, false)
+	if !m.IsSyncing("a") {
+		t.Fatal("stale worker generation cleared active worker syncing flag")
+	}
+	if m.isCurrentWorker("a", firstGen) {
+		t.Fatal("stale worker generation reported as current")
+	}
+
+	// Friendly error classification.
+	for _, tc := range []struct {
+		err  error
+		want string
+	}{
+		{fmt.Errorf("%w: bad credentials", errAuth), "Authentication failed"},
+		{fmt.Errorf("%w: bad cert", errTLS), "TLS handshake"},
+		{fmt.Errorf("%w: dial refused", errConnect), "Could not connect"},
+		{fmt.Errorf("%w: missing", errSelect), "Could not open INBOX"},
+		{errors.New("boom"), "Mailbox synchronization failed"},
+	} {
+		got := friendlySyncError(tc.err)
+		if !strings.Contains(got, tc.want) {
+			t.Fatalf("friendlySyncError(%v) = %q, want substring %q", tc.err, got, tc.want)
+		}
+	}
+}

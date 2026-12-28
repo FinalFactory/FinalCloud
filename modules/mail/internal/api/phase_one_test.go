@@ -128,6 +128,43 @@ func TestSyncAll(t *testing.T) {
 	}
 }
 
+func TestPasswordChangeClearsErrorAndTriggersSync(t *testing.T) {
+	s, call := testServer(t)
+	if _, err := s.db.Exec(t.Context(), `UPDATE mail_accounts SET imap_host='127.0.0.1', smtp_host='127.0.0.1', last_error='Authentication failed' WHERE id='a'`); err != nil {
+		t.Fatal(err)
+	}
+	s.workers = imapworker.NewManager(t.Context(), s.db, s.box, nil, t.TempDir())
+	defer s.workers.StopAll()
+
+	// Label-only edit must not report syncing=true.
+	var resp struct {
+		ID      string `json:"id"`
+		Syncing bool   `json:"syncing"`
+	}
+	if err := json.Unmarshal(call("PUT", "/accounts/a", map[string]string{"label": "Renamed"}, 200).Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if resp.Syncing {
+		t.Fatal("label-only edit should not report syncing=true")
+	}
+
+	// Changing password reports syncing=true (triggers immediate worker restart & sync).
+	if err := json.Unmarshal(call("PUT", "/accounts/a", map[string]string{"password": "new-secret-password"}, 200).Body.Bytes(), &resp); err != nil {
+		t.Fatal(err)
+	}
+	if !resp.Syncing {
+		t.Fatal("password update should trigger immediate sync")
+	}
+	// GET /accounts includes the syncing field.
+	if body := call("GET", "/accounts", nil, 200).Body.String(); !strings.Contains(body, `"syncing":`) {
+		t.Fatalf("GET /accounts missing syncing field: %s", body)
+	}
+	// Triggering manual sync on a missing account returns 404.
+	call("POST", "/accounts/missing/sync", nil, 404)
+	// Triggering manual sync on enabled account returns 202.
+	call("POST", "/accounts/a/sync", nil, 202)
+}
+
 func TestEditRule(t *testing.T) {
 	_, call := testServer(t)
 	r := rules.Rule{Name: "Shipments", Enabled: true, Priority: 2, MatchMode: "any", Conditions: []rules.Condition{{Field: "subject", Operator: "contains", Value: "parcel"}}, Actions: rules.Actions{Star: true}}
