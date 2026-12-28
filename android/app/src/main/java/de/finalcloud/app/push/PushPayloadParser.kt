@@ -4,26 +4,35 @@ import de.finalcloud.app.data.*
 import kotlinx.serialization.json.*
 
 sealed interface Destination {
-    data class Calendar(val id: String) : Destination
-    data class Mail(val id: String) : Destination
-    data class Desk(val id: String) : Destination
+    data class Calendar(val id: String? = null) : Destination
+    data class Mail(val id: String? = null) : Destination
+    data class Desk(val id: String? = null) : Destination
     data class Approvals(val id: String? = null) : Destination
+    data object Settings : Destination
 }
 
 object DeepLinkParser {
     fun parse(link: String?): Destination? {
         if (link == null) return null
-        val calendar = "finalcloud://calendar/event/"
-        val mail = "finalcloud://mail/msg/"
-        val desk = "finalcloud://desk/conv/"
+        val calendar = "finalcloud://calendar"
+        val mail = "finalcloud://mail"
+        val desk = "finalcloud://desk"
         val approvals = "finalcloud://approvals"
+        val settings = "finalcloud://settings"
         return when {
-            link.startsWith(calendar) -> link.removePrefix(calendar).takeIf(::validId)?.let(Destination::Calendar)
-            link.startsWith(mail) -> link.removePrefix(mail).takeIf(::validId)?.let(Destination::Mail)
-            link.startsWith(desk) -> link.removePrefix(desk).takeIf(::validId)?.let(Destination::Desk)
+            link == calendar -> Destination.Calendar()
+            link.startsWith("$calendar/event/") ->
+                link.removePrefix("$calendar/event/").takeIf(::validId)?.let(Destination::Calendar)
+            link == mail -> Destination.Mail()
+            link.startsWith("$mail/msg/") ->
+                link.removePrefix("$mail/msg/").takeIf(::validId)?.let(Destination::Mail)
+            link == desk -> Destination.Desk()
+            link.startsWith("$desk/conv/") ->
+                link.removePrefix("$desk/conv/").takeIf(::validId)?.let(Destination::Desk)
             link == approvals -> Destination.Approvals()
             link.startsWith("$approvals/") ->
                 link.removePrefix("$approvals/").takeIf(::validId)?.let(Destination::Approvals)
+            link == settings -> Destination.Settings
             else -> null
         }
     }
@@ -42,6 +51,7 @@ data class Push(
         is Destination.Mail -> "mail/${destination.id}"
         is Destination.Desk -> "desk/${destination.id}"
         is Destination.Approvals -> "approval/${destination.id}"
+        is Destination.Settings -> "settings"
     }
     val channel get() = when {
         destination is Destination.Calendar -> "calendar"

@@ -4,6 +4,9 @@ import de.finalcloud.app.data.*
 import de.finalcloud.app.push.*
 import de.finalcloud.app.ui.screens.*
 import de.finalcloud.app.ui.theme.FinalCloudSkin
+import de.finalcloud.app.widget.CalendarWidgetFormatter
+import java.time.Instant
+import java.time.ZoneOffset
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.*
 import org.junit.Test
@@ -113,15 +116,42 @@ class CompanionTest {
     }
 
     @Test fun modulesKeepSettingsSeparateAndRejectForeignTargets() {
+        val origin = serverOrigin("https://localhost")
         val menu = moduleMenu(json("""{"nav":[{"module_id":"core.mail","label":"Mail","path":"/m/core.mail/ui/"},
+            {"module_id":"core.desk","label":"Desk","icon":"headphones","path":"/m/core.desk/ui/"},
             {"module_id":"core.mail","label":"Invalid","path":"/m/core.other/ui/"}],
             "settings_sections":[{"module_id":"core.mail","label":"Mail","path":"/m/core.mail/ui/?view=settings"},
-            {"module_id":"core.other","label":"External","path":"//example.org/"}]}"""), serverOrigin("https://localhost"))
-        assertEquals("/m/core.mail/ui/", menu.navigation.single().path)
-        assertEquals("/m/core.mail/ui/?view=settings", menu.settings.single().path)
+            {"module_id":"core.desk","label":"Desk","path":"/m/core.desk/ui/?view=settings",
+              "items":[{"id":"email","label":"Email intake","path":"/m/core.desk/ui/?view=settings&section=email"},
+                       {"id":"evil","label":"Evil","path":"/m/core.mail/ui/?view=settings"}]},
+            {"module_id":"core.other","label":"External","path":"//example.org/"}]}"""), origin)
+        assertEquals(listOf("/m/core.mail/ui/", "/m/core.desk/ui/"), menu.navigation.map { it.path })
+        assertEquals(listOf("/m/core.mail/ui/?view=settings", "/m/core.desk/ui/?view=settings"), menu.settings.map { it.path })
+        assertEquals(listOf("/m/core.desk/ui/?view=settings&section=email"), menu.settings[1].items.map { it.path })
+        assertTrue(isAllowedWebViewResource("https://localhost/m/core.desk/ui/app.js", origin))
+        assertTrue(isAllowedWebViewResource("data:image/svg+xml;base64,PHN2Zz4=", origin))
+        assertTrue(isAllowedWebViewResource("blob:https://localhost/123", origin))
+        assertTrue(isAllowedWebViewResource("about:blank", origin))
+        assertFalse(isAllowedWebViewResource("https://evil.example/script.js", origin))
         val message = json(FinalCloudSkin().skinMessage())
         assertEquals("finalcloud:skin", message.string("type"))
         assertEquals("#55d39a", message.obj("vars")?.string("--accent"))
+    }
+
+    @Test fun calendarWidgetFormatterSortsUpcomingAndDropsPastEvents() {
+        val now = Instant.parse("2026-12-28T10:00:00Z")
+        val cals = listOf(CalendarInfo("work", "Work", "#3b82f6"), CalendarInfo("bad", "Bad", "red"))
+        val events = listOf(
+            CalendarEvent("past", "work", "Ended", "", "2026-12-28T08:00:00Z", "2026-12-28T09:00:00Z", false),
+            CalendarEvent("later", "bad", "Release", "Office", "2026-12-29T14:30:00Z", "2026-12-29T15:30:00Z", false),
+            CalendarEvent("allday", "work", "Holiday", "", "2026-12-28T00:00:00Z", "2026-12-29T00:00:00Z", true),
+        )
+        val formatted = CalendarWidgetFormatter.formatUpcoming(events, cals, now, ZoneOffset.UTC, limit = 5)
+        assertEquals(listOf("allday", "later"), formatted.map { it.id })
+        assertEquals("Today · All day", formatted[0].subtitle)
+        assertEquals("#3b82f6", formatted[0].colorHex)
+        assertEquals("Tomorrow · 14:30 · Office", formatted[1].subtitle)
+        assertEquals("#FF9A55", formatted[1].colorHex)
     }
 
     @Test fun emailCanvasDetectsDarkSelfStyledAndLightFullBleedContainers() {

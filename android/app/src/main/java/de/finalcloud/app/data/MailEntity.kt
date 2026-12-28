@@ -96,9 +96,38 @@ data class Approval(
 )
 
 @Serializable
+data class ModuleSubItem(
+    val id: String = "",
+    val label: String,
+    val icon: String = "",
+    val path: String,
+)
+
+@Serializable
 data class Module(
     @SerialName("module_id") val id: String,
     val label: String,
     val path: String,
     val healthy: Boolean = true,
+    val icon: String = "",
+    @SerialName("mobile_mode") val mobileMode: String = "webview",
+    val items: List<ModuleSubItem> = emptyList(),
+)
+
+@Serializable
+data class CalendarInfo(
+    val id: String,
+    val name: String = "",
+    val color: String = "#387858",
+)
+
+@Serializable
+data class CalendarEvent(
+    val id: String,
+    @SerialName("calendar_id") val calendarId: String = "default",
+    val title: String = "",
+    val location: String = "",
+    @SerialName("start_iso") val startIso: String = "",
+    @SerialName("end_iso") val endIso: String = "",
+    @SerialName("all_day") val allDay: Boolean = false,
 )

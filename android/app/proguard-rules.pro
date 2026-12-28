@@ -8,6 +8,13 @@
 -keepclassmembers,allowoptimization class de.finalcloud.app.data.**$Companion {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keepclassmembers,allowoptimization class de.finalcloud.app.widget.** {
+    public static ** Companion;
+    public static ** INSTANCE;
+}
+-keepclassmembers,allowoptimization class de.finalcloud.app.widget.**$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
+}
 
 # Room locates the generated database implementation by name.
 -keepnames class de.finalcloud.app.data.FinalCloudDatabase

@@ -28,17 +28,23 @@ import kotlinx.coroutines.flow.update
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MailScreen(session: Session, selected: String?, open: (String?) -> Unit) {
+fun MailScreen(
+    session: Session,
+    selected: String?,
+    open: (String?) -> Unit,
+    onOpenMenu: (() -> Unit)? = null,
+    pendingApprovals: Int = 0,
+) {
     val accounts by remember(session) { session.dao.accounts() }.collectAsStateWithLifecycle(emptyList())
     val refresh by session.refresh.collectAsStateWithLifecycle()
     var account by rememberSaveable { mutableStateOf<String?>(null) }
     var folder by rememberSaveable { mutableStateOf(MailFolder.Inbox) }
     var query by rememberSaveable { mutableStateOf("") }
     var composing by remember { mutableStateOf(false) }
+    var pickingAccount by remember { mutableStateOf(false) }
     val skin = LocalSkin.current
     val c = skin.colors
     val scope = rememberCoroutineScope()
-    val drawer = rememberDrawerState(DrawerValue.Closed)
     var error by remember { mutableStateOf<String?>(null) }
     val term = query.trim()
     var remote by remember(account, folder, term) { mutableStateOf(emptyList<String>()) }
@@ -55,88 +61,98 @@ fun MailScreen(session: Session, selected: String?, open: (String?) -> Unit) {
         }
         loading = false
     }
-    fun filter(id: String?) {
-        account = id
-        scope.launch { drawer.close() }
-    }
     LaunchedEffect(selected) { composing = false }
     if (selected != null) {
         key(selected) { MailDetailScreen(session, selected, accounts, { open(null) }) }
         return
     }
-    ModalNavigationDrawer(drawerState = drawer, gesturesEnabled = drawer.isOpen, drawerContent = {
-        ModalDrawerSheet {
-            Text("Accounts", Modifier.padding(16.dp), style = FinalCloudType.titleLg)
-            NavigationDrawerItem({ Text("All accounts (${accounts.size})") }, account == null, { filter(null) })
-            LazyColumn {
-                items(accounts, key = { it.id }) { item ->
-                    NavigationDrawerItem({ Text(item.address, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                        account == item.id, { filter(item.id) },
-                        icon = { Text("●", color = color(item.color) ?: c.accent) },
-                        badge = { Text(item.unread.toString()) })
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.background(c.surfaceBar).padding(horizontal = 8.dp, vertical = 6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (onOpenMenu != null) {
+                    MenuIconButton(onOpenMenu, pendingApprovals)
+                }
+                OutlinedTextField(query, { query = it }, Modifier.weight(1f), singleLine = true,
+                    placeholder = { Text("Search mail") }, leadingIcon = { Icon(Icons.Default.Search, null) },
+                    trailingIcon = if (query.isEmpty()) null else ({
+                        IconButton({ query = "" }) { Icon(Icons.Default.Close, "Clear search") }
+                    }), shape = MaterialTheme.shapes.medium)
+                Spacer(Modifier.width(4.dp))
+                FilledIconButton({ composing = true }, Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
+                    Icon(Icons.Default.Edit, "New email")
                 }
             }
-        }
-    }) {
-        Column {
-            Column(Modifier.background(c.surfaceBar).padding(horizontal = 12.dp, vertical = 6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(query, { query = it }, Modifier.weight(1f), singleLine = true,
-                        placeholder = { Text("Search mail") }, leadingIcon = { Icon(Icons.Default.Search, null) },
-                        trailingIcon = if (query.isEmpty()) null else ({
-                            IconButton({ query = "" }) { Icon(Icons.Default.Close, "Clear search") }
-                        }), shape = MaterialTheme.shapes.medium)
-                    FilledIconButton({ composing = true }, Modifier.size(48.dp), shape = MaterialTheme.shapes.medium) {
-                        Icon(Icons.Default.Edit, "Compose")
-                    }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                TextButton({ pickingAccount = true }, Modifier.weight(1f)) {
+                    Text(accounts.find { it.id == account }?.address ?: "All ${accounts.size} accounts",
+                        Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Default.ArrowDropDown, null)
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton({ scope.launch { drawer.open() } }, Modifier.weight(1f)) {
-                        Text(accounts.find { it.id == account }?.address ?: "All ${accounts.size} accounts",
-                            Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                var expanded by remember { mutableStateOf(false) }
+                Box {
+                    TextButton({ expanded = true }) {
+                        Text(folder.title)
                         Icon(Icons.Default.ArrowDropDown, null)
                     }
-                    var expanded by remember { mutableStateOf(false) }
-                    Box {
-                        TextButton({ expanded = true }) {
-                            Text(folder.title)
-                            Icon(Icons.Default.ArrowDropDown, null)
-                        }
-                        DropdownMenu(expanded, { expanded = false }) {
-                            MailFolder.entries.forEach { item ->
-                                DropdownMenuItem({ Text(item.title) }, { folder = item; expanded = false })
-                            }
+                    DropdownMenu(expanded, { expanded = false }) {
+                        MailFolder.entries.forEach { item ->
+                            DropdownMenuItem({ Text(item.title) }, { folder = item; expanded = false })
                         }
                     }
-                    IconButton({ session.refresh.update { it + 1 } }) { Icon(Icons.Default.Refresh, "Sync") }
                 }
+                IconButton({ session.refresh.update { it + 1 } }) { Icon(Icons.Default.Refresh, "Sync") }
             }
-            error?.let { Text(it, Modifier.padding(12.dp), color = c.warning, style = FinalCloudType.meta) }
-            key(account, folder, term) {
-                PullToRefreshBox(isRefreshing = loading, onRefresh = { session.refresh.update { it + 1 } },
-                    modifier = Modifier.fillMaxSize()) {
-                    LazyColumn(Modifier.fillMaxSize()) {
-                        if (rows.isEmpty() && !loading) item {
-                            Text(if (term.isEmpty()) "No messages" else "No matches for “$term”",
-                                Modifier.padding(20.dp), color = c.textMuted)
-                        }
-                        items(rows, key = { it.id }) { mail ->
-                            val accountColor = color(mail.accountColor) ?: color(accounts.find { it.id == mail.accountId }?.color)
-                                ?: c.palette[Math.floorMod(mail.accountId.hashCode(), c.palette.size)]
-                            MailRow(mail, accountColor, term, { open(mail.id) }) { left ->
-                                scope.launch {
-                                    attempt({ error = "Change failed · Try again when connected" }) {
-                                        val change = when {
-                                            !left -> MailChange(read = !mail.read)
-                                            mail.deleted -> MailChange(deleted = false)
-                                            else -> MailChange(archived = !mail.archived)
-                                        }
-                                        session.patch(mail.id, change)
+        }
+        error?.let { Text(it, Modifier.padding(12.dp), color = c.warning, style = FinalCloudType.meta) }
+        key(account, folder, term) {
+            PullToRefreshBox(isRefreshing = loading, onRefresh = { session.refresh.update { it + 1 } },
+                modifier = Modifier.fillMaxSize()) {
+                LazyColumn(Modifier.fillMaxSize()) {
+                    if (rows.isEmpty() && !loading) item {
+                        Text(if (term.isEmpty()) "No messages" else "No matches for “$term”",
+                            Modifier.padding(20.dp), color = c.textMuted)
+                    }
+                    items(rows, key = { it.id }) { mail ->
+                        val accountColor = color(mail.accountColor) ?: color(accounts.find { it.id == mail.accountId }?.color)
+                            ?: c.palette[Math.floorMod(mail.accountId.hashCode(), c.palette.size)]
+                        MailRow(mail, accountColor, term, { open(mail.id) }) { left ->
+                            scope.launch {
+                                attempt({ error = "Change failed · Try again when connected" }) {
+                                    val change = when {
+                                        !left -> MailChange(read = !mail.read)
+                                        mail.deleted -> MailChange(deleted = false)
+                                        else -> MailChange(archived = !mail.archived)
                                     }
+                                    session.patch(mail.id, change)
                                 }
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+    if (pickingAccount) {
+        ModalBottomSheet(onDismissRequest = { pickingAccount = false }, containerColor = c.surfacePanel) {
+            Text("Accounts", Modifier.padding(horizontal = 20.dp, vertical = 8.dp), style = FinalCloudType.titleLg)
+            LazyColumn(Modifier.navigationBarsPadding().padding(bottom = 16.dp)) {
+                item {
+                    NavigationDrawerItem(
+                        label = { Text("All accounts (${accounts.size})") },
+                        selected = account == null,
+                        onClick = { account = null; pickingAccount = false },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
+                }
+                items(accounts, key = { it.id }) { item ->
+                    NavigationDrawerItem(
+                        label = { Text(item.address, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        selected = account == item.id,
+                        onClick = { account = item.id; pickingAccount = false },
+                        icon = { Text("●", color = color(item.color) ?: c.accent) },
+                        badge = { if (item.unread > 0) Text(item.unread.toString()) },
+                        modifier = Modifier.padding(horizontal = 12.dp),
+                    )
                 }
             }
         }

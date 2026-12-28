@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.finalcloud.app.*
@@ -15,7 +14,6 @@ import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlinx.serialization.json.JsonObject
 import de.finalcloud.app.ui.theme.*
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 @Composable
@@ -23,12 +21,6 @@ fun ApprovalsScreen(session: Session, approvals: List<Approval>, focus: String?)
     val skin = LocalSkin.current
     val scope = rememberCoroutineScope()
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(skin.gap)) {
-        item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Approvals", Modifier.weight(1f), style = FinalCloudType.headline)
-                TextButton({ session.refresh.update { it + 1 } }) { Text("Refresh") }
-            }
-        }
         if (approvals.isEmpty()) item { Text("No pending requests", color = skin.colors.textMuted) }
         items(approvals.sortedByDescending { it.id == focus }, key = { it.id }) { item ->
             var busy by remember { mutableStateOf(false) }

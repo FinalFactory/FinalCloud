@@ -1,0 +1,13 @@
+<resources>
+    <string name="shortcut_mail_short">Mail</string>
+    <string name="shortcut_mail_long">FinalCloud Mail</string>
+    <string name="shortcut_calendar_short">Calendar</string>
+    <string name="shortcut_calendar_long">FinalCloud Calendar</string>
+    <string name="shortcut_desk_short">Desk</string>
+    <string name="shortcut_desk_long">FinalCloud Desk</string>
+    <string name="widget_calendar_label">FinalCloud Calendar</string>
+    <string name="widget_calendar_title">Calendar</string>
+    <string name="widget_calendar_desc">Upcoming FinalCloud calendar events</string>
+    <string name="widget_calendar_empty">Loading upcoming events…</string>
+    <string name="widget_refresh">Refresh calendar</string>
+</resources>

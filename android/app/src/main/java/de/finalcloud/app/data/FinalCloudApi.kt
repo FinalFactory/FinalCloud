@@ -40,12 +40,17 @@ data class ModuleMenu(
 )
 
 fun moduleMenu(manifest: JsonObject, origin: HttpUrl): ModuleMenu {
+    fun validModulePath(moduleId: String, rawPath: String): Boolean {
+        val url = origin.moduleUrl(rawPath) ?: return false
+        return url.encodedPath.startsWith("/m/$moduleId/")
+    }
     fun entries(key: String) = (manifest[key] as? JsonArray).orEmpty().mapNotNull { item ->
         val module = runCatching { wire.decodeFromJsonElement<Module>(item) }.getOrNull() ?: return@mapNotNull null
-        val path = origin.moduleUrl(module.path) ?: return@mapNotNull null
-        module.takeIf {
-            it.id.matches(Regex("[a-z0-9]+\\.[a-z0-9-]+")) && path.encodedPath.startsWith("/m/${it.id}/")
+        if (!module.id.matches(Regex("[a-z0-9]+\\.[a-z0-9-]+")) || !validModulePath(module.id, module.path)) {
+            return@mapNotNull null
         }
+        val cleanItems = module.items.filter { validModulePath(module.id, it.path) }.distinctBy { it.path }
+        module.copy(items = cleanItems)
     }.distinctBy { it.path }
     return ModuleMenu(entries("nav"), entries("settings_sections"))
 }
@@ -110,6 +115,12 @@ class FinalCloudApi(
     suspend fun manifest() = call("api/ui/manifest")
     suspend fun approvals() = wire.decodeFromJsonElement<List<Approval>>(call("api/approvals").getValue("approvals"))
     suspend fun accounts() = wire.decodeFromJsonElement<List<Account>>(call("$MAIL/accounts").getValue("accounts"))
+    suspend fun calendars(): List<CalendarInfo> =
+        wire.decodeFromJsonElement(call("m/core.calendar/calendars").getValue("calendars"))
+    suspend fun calendarEvents(fromIso: String, toIso: String): List<CalendarEvent> =
+        wire.decodeFromJsonElement(
+            call("m/core.calendar/events", query = mapOf("from" to fromIso, "to" to toIso)).getValue("events")
+        )
 
     private fun segment(id: String) = id.also { require(validId(it)) }
 

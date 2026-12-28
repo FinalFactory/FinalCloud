@@ -1,0 +1,38 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_mail"
+        android:shortcutId="open_mail"
+        android:shortcutLongLabel="@string/shortcut_mail_long"
+        android:shortcutShortLabel="@string/shortcut_mail_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="finalcloud://mail"
+            android:targetClass="de.finalcloud.app.MainActivity"
+            android:targetPackage="de.finalfactory.finalcloud" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_calendar"
+        android:shortcutId="open_calendar"
+        android:shortcutLongLabel="@string/shortcut_calendar_long"
+        android:shortcutShortLabel="@string/shortcut_calendar_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="finalcloud://calendar"
+            android:targetClass="de.finalcloud.app.MainActivity"
+            android:targetPackage="de.finalfactory.finalcloud" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_desk"
+        android:shortcutId="open_desk"
+        android:shortcutLongLabel="@string/shortcut_desk_long"
+        android:shortcutShortLabel="@string/shortcut_desk_short">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="finalcloud://desk"
+            android:targetClass="de.finalcloud.app.MainActivity"
+            android:targetPackage="de.finalfactory.finalcloud" />
+    </shortcut>
+</shortcuts>

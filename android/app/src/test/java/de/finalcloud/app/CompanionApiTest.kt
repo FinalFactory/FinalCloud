@@ -18,6 +18,8 @@ class CompanionApiTest {
         calls.add(request)
         val data = when {
             request.url.encodedPath.endsWith("/messages") -> """{"messages":[]}"""
+            request.url.encodedPath.endsWith("/calendars") -> """{"calendars":[{"id":"default","name":"Personal","color":"#387858"}]}"""
+            request.url.encodedPath.endsWith("/events") -> """{"events":[{"id":"e1","calendar_id":"default","title":"Standup","start_iso":"2026-12-28T09:00:00Z","end_iso":"2026-12-28T09:30:00Z"}]}"""
             request.url.encodedPath.endsWith("/attachments/f1") -> "attachment data"
             request.url.encodedPath.endsWith("/remote-images") ->
                 """{"images":{"https://cdn.example.org/a.png":"data:image/png;base64,iVBORw0KGgo=","https://evil.example/bad":"data:text/html;base64,PHNjcmlwdD4="}}"""
@@ -102,5 +104,16 @@ class CompanionApiTest {
         assertEquals("/m/core.mail/remote-images", request.url.encodedPath)
         assertEquals("Bearer fixture", request.header("Authorization"))
         assertEquals(mapOf("https://cdn.example.org/a.png" to "data:image/png;base64,iVBORw0KGgo="), loaded)
+    }
+
+    @Test fun calendarEndpointsUseAuthenticatedQueries() = runBlocking {
+        val cals = api.calendars()
+        assertEquals("default", cals.single().id)
+        assertEquals("/m/core.calendar/calendars", calls.last().url.encodedPath)
+        val events = api.calendarEvents("2026-12-28T00:00:00Z", "2027-01-11T00:00:00Z")
+        assertEquals("Standup", events.single().title)
+        assertEquals("/m/core.calendar/events", calls.last().url.encodedPath)
+        assertEquals("2026-12-28T00:00:00Z", calls.last().url.queryParameter("from"))
+        assertEquals("2027-01-11T00:00:00Z", calls.last().url.queryParameter("to"))
     }
 }

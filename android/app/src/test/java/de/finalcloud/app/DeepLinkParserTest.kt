@@ -7,13 +7,17 @@ import org.junit.Test
 
 class DeepLinkParserTest {
     @Test fun routesOnlyKnownDestinations() {
+        assertEquals(Destination.Calendar(), DeepLinkParser.parse("finalcloud://calendar"))
         assertEquals(Destination.Calendar("a-123"), DeepLinkParser.parse("finalcloud://calendar/event/a-123"))
         assertNull(DeepLinkParser.parse("finalcloud://calendar/event/a%2Fb"))
+        assertEquals(Destination.Mail(), DeepLinkParser.parse("finalcloud://mail"))
         assertEquals(Destination.Mail("a-123"), DeepLinkParser.parse("finalcloud://mail/msg/a-123"))
+        assertEquals(Destination.Desk(), DeepLinkParser.parse("finalcloud://desk"))
         assertEquals(Destination.Desk("conv-99"), DeepLinkParser.parse("finalcloud://desk/conv/conv-99"))
         assertNull(DeepLinkParser.parse("finalcloud://desk/conv/a%2Fb"))
         assertEquals(Destination.Approvals(), DeepLinkParser.parse("finalcloud://approvals"))
         assertEquals(Destination.Approvals("42"), DeepLinkParser.parse("finalcloud://approvals/42"))
+        assertEquals(Destination.Settings, DeepLinkParser.parse("finalcloud://settings"))
     }
 
     @Test fun rejectsAmbiguousPathsAndCommands() {

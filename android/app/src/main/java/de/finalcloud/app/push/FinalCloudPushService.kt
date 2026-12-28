@@ -10,6 +10,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.net.toUri
 import de.finalcloud.app.*
 import de.finalcloud.app.data.*
+import de.finalcloud.app.widget.CalendarWidgetProvider
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
@@ -114,6 +115,9 @@ class FinalCloudPushService : Service() {
                         }
                         if (frame.string("event") == "approvals.resolved") {
                             payload?.string("approval_id")?.let { manager.cancel("approval/$it", 1) }
+                            CalendarWidgetProvider.requestRefresh(this@FinalCloudPushService)
+                        } else if (frame.string("event")?.startsWith("calendar.") == true) {
+                            CalendarWidgetProvider.requestRefresh(this@FinalCloudPushService)
                         }
                         session.refresh.update { it + 1 }
                         if (push == null) return@launch
@@ -194,13 +198,18 @@ class FinalCloudPushService : Service() {
                 .setAuthenticationRequired(true).build())
         }
         when (val dest = push.destination) {
-            is Destination.Calendar -> builder.setContentIntent(open("finalcloud://calendar/event/${dest.id}"))
-            is Destination.Desk -> builder.setContentIntent(open("finalcloud://desk/conv/${dest.id}"))
+            is Destination.Calendar -> {
+                builder.setContentIntent(open("finalcloud://calendar" + (dest.id?.let { "/event/$it" } ?: "")))
+                CalendarWidgetProvider.requestRefresh(this)
+            }
+            is Destination.Desk -> builder.setContentIntent(open("finalcloud://desk" + (dest.id?.let { "/conv/$it" } ?: "")))
             is Destination.Mail -> {
-                builder.setContentIntent(open("finalcloud://mail/msg/${dest.id}"))
-                if (push.code != null) button("Copy code", "copy", dest.id)
-                button("Mark read", "read", dest.id)
-                button("Archive", "archive", dest.id)
+                builder.setContentIntent(open("finalcloud://mail" + (dest.id?.let { "/msg/$it" } ?: "")))
+                dest.id?.let { id ->
+                    if (push.code != null) button("Copy code", "copy", id)
+                    button("Mark read", "read", id)
+                    button("Archive", "archive", id)
+                }
             }
             is Destination.Approvals -> {
                 builder.setContentIntent(open("finalcloud://approvals" + (dest.id?.let { "/$it" } ?: "")))
@@ -209,6 +218,7 @@ class FinalCloudPushService : Service() {
                     button("Reject", "reject", it)
                 }
             }
+            is Destination.Settings -> builder.setContentIntent(open("finalcloud://settings"))
         }
         manager.notify(push.tag, 1, builder.build())
     }

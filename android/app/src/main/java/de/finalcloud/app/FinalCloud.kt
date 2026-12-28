@@ -15,6 +15,7 @@ import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import de.finalcloud.app.data.*
 import de.finalcloud.app.push.FinalCloudPushService
+import de.finalcloud.app.widget.CalendarWidgetProvider
 import java.io.File
 import java.security.KeyStore
 import java.util.UUID
@@ -101,6 +102,7 @@ class FinalCloud : Application() {
             }
         }
         session.value = Session(this, origin.toString(), token, user, key)
+        CalendarWidgetProvider.requestRefresh(this)
     }
 
     fun setPush(enabled: Boolean) {
@@ -120,6 +122,7 @@ class FinalCloud : Application() {
         getSystemService(NotificationManager::class.java).cancelAll()
         CookieManager.getInstance().removeAllCookies(null)
         WebStorage.getInstance().deleteAllData()
+        CalendarWidgetProvider.clearCacheAndRefresh(this)
         CoroutineScope(Dispatchers.IO).launch {
             old.close()
             runCatching { old.api.logout() }
@@ -127,10 +130,10 @@ class FinalCloud : Application() {
     }
 }
 
-class Session(private val app: FinalCloud, url: String, token: String, val user: String, val key: String) {
+class Session(private val app: FinalCloud, url: String, val token: String, val user: String, val key: String) {
     val api = FinalCloudApi(serverOrigin(url), token)
     val attachments = File(app.cacheDir, "attachments/$key")
-    val cookie = "finalcloud_session=$token; Secure; HttpOnly; SameSite=Strict; Path=/"
+    val cookie = "finalcloud_session=$token; Secure; HttpOnly; SameSite=Lax; Path=/"
     private val db = Room.databaseBuilder(app, FinalCloudDatabase::class.java, "mail-$key.db")
         .fallbackToDestructiveMigration(dropAllTables = true)
         .build()
