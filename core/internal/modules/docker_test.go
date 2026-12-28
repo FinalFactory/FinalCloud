@@ -25,6 +25,15 @@ type fakeDocker struct {
 	imageEnv map[string][]string
 	// logQueries records the query string of every log request.
 	logQueries []string
+	// initRuns records ephemeral bind-ownership init containers executed.
+	initRuns []fakeInitRun
+}
+
+type fakeInitRun struct {
+	User   string
+	Cmd    []string
+	Binds  []string
+	CapAdd []string
 }
 
 // fakeLogLine is one line a container wrote to stdout (1) or stderr (2).
@@ -164,19 +173,30 @@ func (f *fakeDocker) handler() http.Handler {
 		case r.Method == http.MethodPost && p == "/containers/create":
 			var body struct {
 				Image      string            `json:"Image"`
+				User       string            `json:"User"`
+				Cmd        []string          `json:"Cmd"`
 				Env        []string          `json:"Env"`
 				Labels     map[string]string `json:"Labels"`
 				HostConfig struct {
 					Memory      int64    `json:"Memory"`
 					Binds       []string `json:"Binds"`
 					CapDrop     []string `json:"CapDrop"`
+					CapAdd      []string `json:"CapAdd"`
 					SecurityOpt []string `json:"SecurityOpt"`
 					NetworkMode string   `json:"NetworkMode"`
 				} `json:"HostConfig"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			f.nextID++
-			id := "mod-c-" + string(rune('0'+f.nextID))
+			id := "mod-c-" + strconv.Itoa(f.nextID)
+			if strings.HasSuffix(body.Labels[labelModuleID], ".init") {
+				f.initRuns = append(f.initRuns, fakeInitRun{
+					User:   body.User,
+					Cmd:    body.Cmd,
+					Binds:  body.HostConfig.Binds,
+					CapAdd: body.HostConfig.CapAdd,
+				})
+			}
 			f.containers[id] = &fakeContainer{
 				ID:       id,
 				Name:     "/" + r.URL.Query().Get("name"),
@@ -262,6 +282,10 @@ func (f *fakeDocker) handler() http.Handler {
 			case "stop":
 				c.State = "exited"
 				w.WriteHeader(http.StatusNoContent)
+			case "wait":
+				c.State = "exited"
+				w.WriteHeader(http.StatusOK)
+				_, _ = w.Write([]byte(`{"StatusCode":0}`))
 			default:
 				w.WriteHeader(http.StatusNotFound)
 			}
@@ -396,6 +420,14 @@ func TestSiblingModuleLifecycleAndSecurity(t *testing.T) {
 	mailC := fd.containers[rec.Container.ID]
 	if !slices.Contains(mailC.CapDrop, "ALL") || !slices.Contains(mailC.SecOpt, "no-new-privileges:true") {
 		t.Fatalf("missing security hardening on module container: %+v", mailC)
+	}
+	if len(fd.initRuns) != 1 || fd.initRuns[0].User != "0:0" || !slices.Contains(fd.initRuns[0].Cmd, "/data/mail-blobs") {
+		t.Fatalf("expected bind ownership init run for /data/mail-blobs, got %+v", fd.initRuns)
+	}
+	for _, c := range fd.containers {
+		if strings.HasSuffix(c.Labels[labelModuleID], ".init") {
+			t.Fatalf("ephemeral init container was not cleaned up: %+v", c)
+		}
 	}
 	if !slices.Contains(fd.connected["proxynet"], mailC.ID) {
 		t.Fatalf("expected mail container connected to extra bridge network proxynet")

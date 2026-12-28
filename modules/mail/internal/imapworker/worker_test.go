@@ -377,6 +377,7 @@ func TestFriendlySyncErrorAndSyncState(t *testing.T) {
 		err  error
 		want string
 	}{
+		{fmt.Errorf("mkdir /data/mail-blobs/88: %w", os.ErrPermission), "Storage permission denied"},
 		{fmt.Errorf("%w: bad credentials", errAuth), "Authentication failed"},
 		{fmt.Errorf("%w: bad cert", errTLS), "TLS handshake"},
 		{fmt.Errorf("%w: dial refused", errConnect), "Could not connect"},
@@ -455,6 +456,7 @@ func TestSyncStateAndFriendlyErrors(t *testing.T) {
 		err  error
 		want string
 	}{
+		{fmt.Errorf("mkdir /data/mail-blobs/88: %w", os.ErrPermission), "Storage permission denied"},
 		{fmt.Errorf("%w: bad credentials", errAuth), "Authentication failed"},
 		{fmt.Errorf("%w: bad cert", errTLS), "TLS handshake"},
 		{fmt.Errorf("%w: dial refused", errConnect), "Could not connect"},

@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net"
 	"net/http"
 	"net/url"
@@ -592,6 +593,10 @@ func (d *DockerClient) CreateAndStartModule(ctx context.Context, spec ContainerS
 		}
 	}
 
+	if len(spec.Binds) > 0 {
+		d.ensureBindOwnership(ctx, spec)
+	}
+
 	memMB := spec.MemoryLimitMB
 	if memMB <= 0 {
 		memMB = 256
@@ -720,4 +725,91 @@ func (d *DockerClient) RemoveContainer(ctx context.Context, containerID, expecte
 		return err
 	}
 	return nil
+}
+
+func writableBindTargets(binds []string) ([]string, []string) {
+	var writableBinds, targets []string
+	for _, b := range binds {
+		b = strings.TrimSpace(b)
+		if b == "" {
+			continue
+		}
+		parts := strings.Split(b, ":")
+		if len(parts) < 2 {
+			continue
+		}
+		target := parts[len(parts)-1]
+		if len(parts) >= 3 && !strings.HasPrefix(target, "/") {
+			opts := strings.Split(target, ",")
+			if slices.Contains(opts, "ro") {
+				continue
+			}
+			target = parts[len(parts)-2]
+		}
+		if !strings.HasPrefix(target, "/") {
+			continue
+		}
+		writableBinds = append(writableBinds, b)
+		targets = append(targets, target)
+	}
+	return writableBinds, targets
+}
+
+// ensureBindOwnership runs a short-lived, network-isolated init container using
+// the module's own image to make sure writable data volumes/host bind mounts
+// (e.g. Unraid appdata folders created as root:root) are owned by UID 10001
+// before the unprivileged CapDrop=ALL module container starts.
+func (d *DockerClient) ensureBindOwnership(ctx context.Context, spec ContainerSpec) {
+	writableBinds, targets := writableBindTargets(spec.Binds)
+	if len(targets) == 0 {
+		return
+	}
+	initCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+	defer cancel()
+
+	cmd := append([]string{`for d in "$@"; do mkdir -p "$d" && chown -R 10001:10001 "$d"; done`, "_"}, targets...)
+	createBody := map[string]any{
+		"Image":      spec.Image,
+		"User":       "0:0",
+		"Entrypoint": []string{"/bin/sh", "-c"},
+		"Cmd":        cmd,
+		"Labels": map[string]string{
+			labelManaged:  "true",
+			labelModuleID: spec.ModuleID + ".init",
+		},
+		"HostConfig": map[string]any{
+			"Binds":       writableBinds,
+			"NetworkMode": "none",
+			"CapDrop":     []string{"ALL"},
+			"CapAdd":      []string{"CHOWN", "FOWNER", "DAC_OVERRIDE"},
+			"SecurityOpt": []string{"no-new-privileges:true"},
+		},
+	}
+	var created struct {
+		ID string `json:"Id"`
+	}
+	if _, err := d.doJSON(initCtx, http.MethodPost, "/containers/create", createBody, &created); err != nil {
+		log.Printf("WARN: module %s bind ownership init create: %v", spec.ModuleID, err)
+		return
+	}
+	defer func() {
+		cleanupCtx, cleanupCancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cleanupCancel()
+		_ = d.RemoveContainer(cleanupCtx, created.ID, "", false)
+	}()
+
+	if _, err := d.doJSON(initCtx, http.MethodPost, "/containers/"+url.PathEscape(created.ID)+"/start", nil, nil); err != nil {
+		log.Printf("WARN: module %s bind ownership init start: %v", spec.ModuleID, err)
+		return
+	}
+	var waitResp struct {
+		StatusCode int `json:"StatusCode"`
+	}
+	if _, err := d.doJSON(initCtx, http.MethodPost, "/containers/"+url.PathEscape(created.ID)+"/wait", nil, &waitResp); err != nil {
+		log.Printf("WARN: module %s bind ownership init wait: %v", spec.ModuleID, err)
+		return
+	}
+	if waitResp.StatusCode != 0 {
+		log.Printf("WARN: module %s bind ownership init exited with code %d", spec.ModuleID, waitResp.StatusCode)
+	}
 }

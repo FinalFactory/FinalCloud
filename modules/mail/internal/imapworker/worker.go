@@ -266,6 +266,8 @@ func friendlySyncError(err error) string {
 		return ""
 	}
 	switch {
+	case errors.Is(err, os.ErrPermission):
+		return "Storage permission denied — blob directory is not writable (UID 10001)"
 	case errors.Is(err, errAuth):
 		return "Authentication failed — check username and password"
 	case errors.Is(err, errTLS):
