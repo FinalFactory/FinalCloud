@@ -37,7 +37,18 @@ func (s Server) resource(r *http.Request) (any, error) {
 		if id != "" {
 			return s.one(ctx, "select to_jsonb(t) from finance_"+table+" t where id=$1", id)
 		}
-		return s.one(ctx, "select coalesce(json_agg(t order by id),'[]') from finance_"+table+" t")
+		orderBy := "id"
+		switch table {
+		case "accounts":
+			orderBy = "archived asc, scope desc, name asc, id"
+		case "categories":
+			orderBy = "name asc, id"
+		case "rules":
+			orderBy = "priority desc, created_at desc, id"
+		case "recurring":
+			orderBy = "next_due asc, name asc, id"
+		}
+		return s.one(ctx, "select coalesce(json_agg(t order by "+orderBy+"),'[]') from finance_"+table+" t")
 	case "DELETE":
 		return s.one(ctx, "delete from finance_"+table+" where id=$1 returning json_build_object('id',id)", id)
 	}
@@ -103,6 +114,9 @@ func (s Server) write(r *http.Request, table, allowed, extra string, after func(
 		}
 		return nil
 	})
+	if err == nil && table == "accounts" && id != "" && v["scope"] != nil {
+		s.refreshAccountTransfers(ctx, id)
+	}
 	return out, err
 }
 

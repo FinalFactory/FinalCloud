@@ -60,6 +60,22 @@ CREATE INDEX IF NOT EXISTS finance_reference ON finance_transactions(account_id,
 CREATE INDEX IF NOT EXISTS finance_pending ON finance_transactions(account_id,amount_cents,booking_date);
 CREATE INDEX IF NOT EXISTS finance_feed ON finance_transactions(updated_at,id);
 CREATE INDEX IF NOT EXISTS finance_recent ON finance_transactions(booking_date,id);
+CREATE INDEX IF NOT EXISTS finance_tx_iban ON finance_transactions(counterparty_iban) WHERE counterparty_iban IS NOT NULL AND counterparty_iban <> '';
+CREATE INDEX IF NOT EXISTS finance_tx_category ON finance_transactions(category_id);
+CREATE INDEX IF NOT EXISTS finance_tx_llm ON finance_transactions(llm_status);
+CREATE TABLE IF NOT EXISTS finance_settings (
+ singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+ ai_enabled boolean NOT NULL DEFAULT true,
+ ai_provider text NOT NULL DEFAULT 'ollama' CHECK(ai_provider IN ('ollama','openai')),
+ ollama_url text NOT NULL DEFAULT '',
+ ollama_model text NOT NULL DEFAULT 'qwen3.5:4b',
+ openai_base_url text NOT NULL DEFAULT '',
+ openai_model text NOT NULL DEFAULT 'gpt-4o-mini',
+ openai_api_key_enc text NOT NULL DEFAULT '',
+ auto_tag_on_import boolean NOT NULL DEFAULT true,
+ updated_at timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO finance_settings DEFAULT VALUES ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS finance_rules (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), counterparty_iban text, substring text,
  CHECK(coalesce(nullif(trim(counterparty_iban),''),nullif(trim(substring),'')) IS NOT NULL),

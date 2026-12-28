@@ -1,7 +1,7 @@
 id: core.finance
 name: Finance Hub
-version: 0.4.0
-description: Unified personal & business bank sync (Sparkasse FinTS, PayPal, MoR/CSV), analytics, and local LLM auto-tagging.
+version: 0.5.0
+description: Unified personal & business bank sync (FinTS 3.0, PayPal, MoR/CSV), deep category & IBAN analytics, budgets, rules, and local/cloud LLM auto-tagging.
 
 runtime:
   type: container
@@ -47,6 +47,12 @@ search:
 
 ui:
   settings_path: /ui/?view=settings
+  settings_items:
+    - { id: accounts, label: "Accounts & scopes", icon: wallet, path: "/ui/?view=settings&panel=accounts" }
+    - { id: connections, label: "Bank & PayPal sync", icon: plug, path: "/ui/?view=settings&panel=fints" }
+    - { id: import, label: "Statement import", icon: upload, path: "/ui/?view=settings&panel=import" }
+    - { id: ai, label: "AI auto-tagging & rules", icon: sparkles, path: "/ui/?view=settings&panel=ai" }
+    - { id: categories, label: "Categories & budgets", icon: tag, path: "/ui/?view=settings&panel=categories" }
   widget:
     enabled: true
     endpoint: /widget

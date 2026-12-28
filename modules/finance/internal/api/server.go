@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/finalfactory/finalcloud/modules/finance/internal/fints"
+	"github.com/finalfactory/finalcloud/modules/finance/internal/tagger"
 	"github.com/finalfactory/finalcloud/modules/finance/internal/ui"
 	sdk "github.com/finalfactory/finalcloud/sdk/go"
 	"github.com/finalfactory/finalcloud/sdk/go/moduleui"
@@ -17,12 +18,22 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-type Server struct{ *fints.Service }
+type Server struct {
+	*fints.Service
+	Tagger *tagger.Tagger
+}
 type object = map[string]any
 type handler func(*http.Request) (any, error)
 type problem int
 
 func (p problem) Error() string { return http.StatusText(int(p)) }
+
+type msgErr struct {
+	code int
+	msg  string
+}
+
+func (m msgErr) Error() string { return m.msg }
 
 const (
 	bad    problem = 400
@@ -37,9 +48,14 @@ func serve(fn handler) http.HandlerFunc {
 		data, err := fn(r)
 		if err != nil {
 			code := 500
+			errMsg := ""
 			var p problem
+			var me msgErr
 			var dbErr *pgconn.PgError
 			switch {
+			case errors.As(err, &me):
+				code = me.code
+				errMsg = me.msg
 			case errors.As(err, &p):
 				code = int(p)
 			case errors.Is(err, pgx.ErrNoRows):
@@ -51,8 +67,11 @@ func serve(fn handler) http.HandlerFunc {
 			case dbErr != nil && strings.HasPrefix(dbErr.Code, "23"):
 				code = 409
 			}
+			if errMsg == "" {
+				errMsg = http.StatusText(code)
+			}
 			w.WriteHeader(code)
-			data = object{"error": http.StatusText(code)}
+			data = object{"error": errMsg}
 		}
 		_ = json.NewEncoder(w).Encode(data)
 	}
@@ -85,6 +104,14 @@ func (s Server) Routes(keys *sdk.PublicKeyProvider) http.Handler {
 	add("GET /widget", s.widget)
 	add("GET /search", s.search)
 	add("GET /overview", func(r *http.Request) (any, error) { return s.overview(r.Context(), r.URL.Query().Get("scope")) })
+	add("GET /analytics", s.analytics)
+	add("GET /settings/ai", s.getAISettings)
+	add("PUT /settings/ai", s.saveAISettings)
+	add("GET /ai/status", s.aiStatus)
+	add("GET /ai/models", s.aiModels)
+	add("POST /ai/test", s.aiTest)
+	add("POST /ai/run", s.aiRun)
+	add("POST /rules/run", s.runRules)
 	add("GET /banks/lookup", func(r *http.Request) (any, error) { return fints.Lookup(r.URL.Query().Get("blz")), nil })
 	add("GET /connections", s.connections)
 	add("GET /connections/{id}", s.connections)
@@ -109,12 +136,16 @@ func (s Server) Routes(keys *sdk.PublicKeyProvider) http.Handler {
 		}
 	}
 	add("GET /transactions", s.transactions)
+	mux.HandleFunc("GET /transactions/export.csv", s.exportCSV)
 	add("GET /transactions/{id}", s.detail)
 	add("POST /transactions", s.createEntry)
+	add("POST /transactions/bulk", s.bulkTransactions)
 	add("PATCH /transactions/{id}", s.edit)
 	add("PUT /transactions/{id}", s.edit)
 	add("DELETE /transactions/{id}", s.deleteEntry)
 	add("POST /transactions/{id}/promote", s.promote)
+	add("POST /transactions/{id}/reset", s.resetTransaction)
+	add("POST /transactions/{id}/retag", s.retagTransaction)
 	add("GET /feed/accounts", func(r *http.Request) (any, error) {
 		return s.one(r.Context(), `select json_build_object('accounts',coalesce(json_agg(a order by id),'[]')) from finance_accounts a where scope in ('business','mixed')`)
 	})

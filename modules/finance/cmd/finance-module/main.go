@@ -63,14 +63,14 @@ func main() {
 	if err != nil || h < 1 {
 		log.Fatal("invalid sync interval")
 	}
-	local := tagger.Tagger{Pool: pool, Client: client, Model: env("OLLAMA_MODEL", "qwen3.5:4b")}
+	local := &tagger.Tagger{Pool: pool, Box: box, Client: client, Model: env("OLLAMA_MODEL", "qwen3.5:4b")}
 	if enabled, _ := strconv.ParseBool(env("FINANCE_OLLAMA_ENABLED", "true")); enabled {
 		local.URL = os.Getenv("OLLAMA_URL")
 	}
 	go bank.Schedule(ctx, h)
 	go db.Publish(ctx, pool, js)
 	go local.Consume(ctx, js)
-	srv := api.Server{Service: bank}
+	srv := api.Server{Service: bank, Tagger: local}
 	httpSrv := http.Server{Addr: env("FINANCE_MODULE_ADDR", ":8085"), Handler: srv.Routes(sdk.NewCoreKeyProvider(env("CORE_URL", "http://core:8080"), nil)), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := httpSrv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {

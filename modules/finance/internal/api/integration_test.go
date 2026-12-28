@@ -71,7 +71,7 @@ func setup(t *testing.T) *fixture {
 		t.Fatal(err)
 	}
 	worker := &fake{}
-	server := Server{&fints.Service{Pool: pool, Box: box, Runner: worker}}
+	server := Server{Service: &fints.Service{Pool: pool, Box: box, Runner: worker}}
 	return &fixture{t, server, priv, server.Routes(sdk.NewStaticKeyProvider(pub)), worker}
 }
 
@@ -389,7 +389,7 @@ func TestJetStream(t *testing.T) {
 	defer cancel()
 	id := f.entry(f.account("business", "DE123"), "Vendor", 100, "2026-01-01", "", "booked", "")
 	go db.Publish(ctx, f.Pool, js)
-	go (tagger.Tagger{Pool: f.Pool}).Consume(ctx, js)
+	go (&tagger.Tagger{Pool: f.Pool}).Consume(ctx, js)
 	for deadline := time.Now().Add(8 * time.Second); time.Now().Before(deadline); {
 		if f.scalar("select llm_status from finance_transactions where id=$1", id) == "skipped" {
 			return
