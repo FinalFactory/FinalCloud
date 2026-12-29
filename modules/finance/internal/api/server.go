@@ -107,6 +107,7 @@ func (s Server) Routes(keys *sdk.PublicKeyProvider) http.Handler {
 	add("GET /analytics", s.analytics)
 	add("GET /settings/ai", s.getAISettings)
 	add("PUT /settings/ai", s.saveAISettings)
+	add("GET /ai/providers", s.aiProviders)
 	add("GET /ai/status", s.aiStatus)
 	add("GET /ai/models", s.aiModels)
 	add("POST /ai/test", s.aiTest)

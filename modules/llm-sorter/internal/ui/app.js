@@ -14,34 +14,24 @@ const DEFAULT_CATEGORIES = [
 ];
 
 let state,
-  drafts,
+  providers = [],
   categories = [],
   savedSnapshot = "",
   revision = 0,
-  activityID,
-  pullTimer,
-  wasPulling = false;
-const fmtBytes = (b) =>
-  b >= 1e9
-    ? (b / 1e9).toFixed(2) + " GB"
-    : b >= 1e6
-      ? (b / 1e6).toFixed(0) + " MB"
-      : b > 0
-        ? (b / 1e3).toFixed(0) + " KB"
-        : "";
-const providerName = (p) => (p === "ollama" ? "Ollama" : "OpenAI");
+  activityID;
+
+const selectedProvider = () => providers.find((p) => p.id === f.provider_id.value);
+
 function status(s) {
   state = s;
   $("#state").textContent = s.consumer_ready ? "Listening" : "Waiting";
   $("#state").className = "badge " + (s.consumer_ready ? "accent" : "warn");
-  $("#active").textContent = providerName(s.provider) + " · " + s.model;
-  $("#counts").textContent =
-    s.processed + " processed · " + s.retries + " retries";
+  $("#active").textContent = (s.provider_name || s.provider || "Unconfigured") + (s.model ? " · " + s.model : "");
+  $("#counts").textContent = s.processed + " processed · " + s.retries + " retries";
 }
 
 function activity({ recent, summary }) {
-  $("#totals").textContent =
-    summary.total + " recent · " + summary.suspicious + " flagged";
+  $("#totals").textContent = summary.total + " recent · " + summary.suspicious + " flagged";
   const id = recent[0]?.id || "empty";
   if (id === activityID) return;
   activityID = id;
@@ -53,7 +43,7 @@ function activity({ recent, summary }) {
  <div><strong>${esc(r.subject || "(No subject)")}</strong>
  <p>${esc(r.suspicious ? "Possible prompt injection. Extracted details suppressed." : r.summary)}</p>
  <div class="row">${r.labels.map((l) => `<span class="badge">${esc(l)}</span>`).join("")}</div></div>
- <small>${esc(stamp(r.created_at))}<br>${esc(providerName(r.provider))} · ${esc(r.model)} · ${r.latency_ms} ms</small>
+ <small>${esc(stamp(r.created_at))}<br>${esc(r.provider)} · ${esc(r.model)} · ${r.latency_ms} ms</small>
  </article>`,
       )
       .join("") || '<p class="empty">Processed mail will appear here.</p>';
@@ -62,14 +52,12 @@ function activity({ recent, summary }) {
 function invalidate() {
   revision++;
   $("#feedback").textContent = "";
-  $("#pull").className = "";
   updateDirtyState();
 }
 
 function snapshot() {
   return JSON.stringify({
-    provider: f.provider.value,
-    endpoint: f.endpoint.value.trim(),
+    provider_id: f.provider_id.value,
     model: f.model.value.trim(),
     fast: !!f.fast.checked,
     categories: categories.map((c) => ({
@@ -132,95 +120,96 @@ function renderCategories() {
     list.append(row);
   });
 }
-function provider() {
-  const cloud = f.provider.value === "openai";
-  $("#cloud").hidden = !cloud;
-  $("#local").hidden = $("#fetch").hidden = $("#pull").hidden = cloud;
-  if (cloud) $("#pull-box").hidden = true;
+
+function syncProviderUI(resetConsent = false) {
+  const p = selectedProvider();
+  const isOllama = p?.kind === "ollama";
+  const isCloud = !!p && !p.is_local;
+  $("#local").hidden = !isOllama;
+  $("#cloud").hidden = !isCloud;
+  f.consent.required = isCloud;
+  if (resetConsent && isCloud) f.consent.checked = false;
   $("#models").hidden = true;
-  f.consent.required = cloud;
-  f.endpoint.readOnly = cloud;
-  const draft = drafts[f.provider.value];
-  f.endpoint.value = draft.endpoint;
-  f.model.value = draft.model;
-  f.key.disabled = state.key_managed || f.clear.checked;
-  f.clear.disabled = state.key_managed;
-  f.key.placeholder = state.key_managed
-    ? "Managed by server"
-    : state.key_configured
-      ? "Saved · leave blank to keep"
-      : "Enter API key";
   invalidate();
 }
+
+function populateProviderSelect(selectedID) {
+  const sel = f.provider_id;
+  sel.innerHTML = '<option value="">Select a Core AI provider…</option>';
+  for (const p of providers) {
+    const opt = document.createElement("option");
+    opt.value = p.id;
+    opt.textContent = `${p.name} (${p.kind} · ${p.is_local ? "Local" : "Cloud"})`;
+    sel.append(opt);
+  }
+  sel.value = selectedID || "";
+  $("#no-providers").hidden = providers.length > 0;
+}
+
 function initialize(c) {
   config.reset();
-  drafts = {
-    ollama: { endpoint: state.ollama_url, model: "qwen3.5:4b" },
-    openai: { endpoint: state.openai_base_url, model: "" },
-  };
-  drafts[c.provider] = { endpoint: c.endpoint, model: c.model };
-  f.provider.value = c.provider;
+  populateProviderSelect(c.provider_id || "");
+  f.model.value = c.model || "";
   f.fast.checked = !!c.disable_thinking;
-  f.consent.checked = c.privacy_warning_acknowledged;
+  f.consent.checked = !!c.privacy_warning_acknowledged;
   categories = (
     Array.isArray(c.categories) && c.categories.length
       ? c.categories
       : DEFAULT_CATEGORIES
   ).map((cat) => ({ name: cat.name || "", description: cat.description || "" }));
   renderCategories();
-  provider();
+  syncProviderUI(false);
   savedSnapshot = snapshot();
   updateDirtyState();
   for (const el of [
-    f.provider,
+    f.provider_id,
     $("#save"),
     $("#fetch"),
-    $("#pull"),
     $("#probe"),
     $("#test button"),
     $("#cat-add"),
     $("#cat-reset"),
     $("#cat-save"),
-  ])
+  ]) {
     el.disabled = false;
+  }
 }
-config.oninput = ({ target }) => {
-  invalidate();
-  if (target === f.endpoint || target === f.model)
-    drafts[f.provider.value][target.name] = target.value;
-  if (target === f.endpoint) $("#models").hidden = true;
+
+config.oninput = () => invalidate();
+f.provider_id.onchange = () => {
+  const p = selectedProvider();
+  if (p?.default_model) {
+    f.model.value = p.default_model;
+  }
+  syncProviderUI(true);
 };
-f.provider.onchange = () => {
-  f.consent.checked = false;
-  provider();
-};
-f.clear.onchange = () => {
-  f.key.disabled = f.clear.checked || state.key_managed;
-  if (f.clear.checked) f.key.value = "";
+
+$("#open-core-ai").onclick = () => {
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: "finalcloud:navigate", path: "/settings/assistant" }, location.origin);
+  } else {
+    location.href = "/settings/assistant";
+  }
 };
 
 function payload() {
-  const cloud = f.provider.value === "openai";
-  const data = {
-    provider: f.provider.value,
-    endpoint: f.endpoint.value.trim(),
+  const p = selectedProvider();
+  const isCloud = !!p && !p.is_local;
+  return {
+    provider_id: f.provider_id.value,
     model: f.model.value.trim(),
-    disable_thinking: !cloud && f.fast.checked,
-    privacy_warning_acknowledged: cloud && f.consent.checked,
+    disable_thinking: p?.kind === "ollama" && f.fast.checked,
+    privacy_warning_acknowledged: isCloud && f.consent.checked,
     categories: categories.map((c) => ({
       name: (c.name || "").trim().toLowerCase().replace(/\s+/g, "_"),
       description: (c.description || "").trim(),
     })),
   };
-  if (cloud && (f.key.value || f.clear.checked))
-    data.api_key = f.clear.checked ? "" : f.key.value;
-  return data;
 }
 
 async function saveAll(message) {
   if (!config.reportValidity() || !$("#categories").reportValidity()) return;
   const c = await api("config", "PUT", payload());
-  f.key.value = "";
   status(await api("status"));
   initialize(c);
   notice(message);
@@ -244,20 +233,24 @@ $("#cat-reset").onclick = () => {
 };
 
 $("#fetch").onclick = run(async () => {
-  if (!f.endpoint.reportValidity()) return;
-  const el = $("#models"),
-    endpoint = f.endpoint.value;
+  const pid = f.provider_id.value;
+  if (!pid) return notice("Select an AI provider first", true);
+  const el = $("#models");
   el.hidden = false;
-  el.textContent = "Checking Ollama…";
+  el.textContent = "Loading models…";
   $("#fetch").disabled = true;
   try {
-    const { models } = await api("models?" + new URLSearchParams({ endpoint }));
-    if (endpoint !== f.endpoint.value) return;
-    el.textContent = models.length ? "" : "No models installed on this server.";
-    for (const model of models) {
+    const { models } = await api("models?" + new URLSearchParams({ provider_id: pid }));
+    if (pid !== f.provider_id.value) return;
+    $("#model-options").innerHTML = (models || [])
+      .map((m) => `<option value="${esc(m.id || m.name)}"></option>`)
+      .join("");
+    el.textContent = models.length ? "" : "No models reported by this provider.";
+    for (const model of models.slice(0, 40)) {
+      const id = model.id || model.name;
       const b = document.createElement("button");
       b.type = "button";
-      b.textContent = model.name;
+      b.textContent = id;
       const meta = document.createElement("small");
       meta.textContent = [
         model.family,
@@ -266,9 +259,9 @@ $("#fetch").onclick = run(async () => {
       ]
         .filter(Boolean)
         .join(" · ");
-      b.append(meta);
+      if (meta.textContent) b.append(meta);
       b.onclick = () => {
-        drafts.ollama.model = f.model.value = model.name;
+        f.model.value = id;
         invalidate();
         f.model.focus();
       };
@@ -279,84 +272,6 @@ $("#fetch").onclick = run(async () => {
   } finally {
     $("#fetch").disabled = false;
   }
-});
-function renderPull(p) {
-  const box = $("#pull-box");
-  if (!p || (!p.active && !p.done && !p.error && !p.status)) {
-    box.hidden = true;
-    return;
-  }
-  box.hidden = f.provider.value === "openai";
-  const bar = $("#pull-bar");
-  const cancelBtn = $("#pull-cancel");
-  const text = $("#pull-text");
-  cancelBtn.hidden = !p.active;
-  $("#pull").disabled = !!p.active;
-  if (p.active) {
-    if (p.total > 0) {
-      bar.value = p.percent || 0;
-      text.textContent = `Pulling ${p.model} · ${p.status} (${fmtBytes(p.completed)} / ${fmtBytes(p.total)} · ${p.percent}%)`;
-    } else {
-      bar.removeAttribute("value");
-      text.textContent = `Pulling ${p.model} · ${p.status || "starting…"}`;
-    }
-    text.className = "muted";
-    wasPulling = true;
-    clearTimeout(pullTimer);
-    pullTimer = setTimeout(pollPull, 1000);
-    return;
-  }
-  clearTimeout(pullTimer);
-  if (p.done) {
-    bar.value = 100;
-    text.className = "accent";
-    text.textContent = `Installed ${p.model} on Ollama.`;
-    if (wasPulling) {
-      wasPulling = false;
-      notice(`Model ${p.model} downloaded`);
-      $("#pull").className = "";
-      if (!$("#models").hidden) $("#fetch").click();
-      $("#probe").click();
-    }
-  } else if (p.error) {
-    bar.value = 0;
-    text.className = "danger";
-    text.textContent = p.error;
-    wasPulling = false;
-  } else {
-    bar.value = 0;
-    text.className = "muted";
-    text.textContent = p.status || "";
-    wasPulling = false;
-  }
-}
-
-async function pollPull() {
-  try {
-    renderPull(await api("models/pull"));
-  } catch {
-    clearTimeout(pullTimer);
-  }
-}
-
-$("#pull").onclick = run(async () => {
-  if (!f.endpoint.reportValidity() || !f.model.reportValidity()) return;
-  const endpoint = f.endpoint.value.trim();
-  const model = f.model.value.trim();
-  $("#pull").disabled = true;
-  try {
-    const st = await api("models/pull", "POST", { endpoint, model });
-    wasPulling = true;
-    renderPull(st);
-  } catch (e) {
-    $("#pull").disabled = false;
-    notice(e.message, true);
-    pollPull();
-  }
-});
-
-$("#pull-cancel").onclick = run(async () => {
-  renderPull(await api("models/pull", "DELETE"));
 });
 
 $("#probe").onclick = run(async () => {
@@ -370,8 +285,7 @@ $("#probe").onclick = run(async () => {
     const r = await api("test-connection", "POST", payload());
     if (seq !== revision) return;
     out.className = r.ok ? "accent" : "warn";
-    out.textContent = r.message + " · " + r.latency_ms + " ms";
-    $("#pull").className = r.model_installed === false ? "primary" : "";
+    out.textContent = r.message + (r.latency_ms ? " · " + r.latency_ms + " ms" : "");
   } catch (e) {
     if (seq === revision) {
       out.textContent = e.message;
@@ -393,55 +307,37 @@ $("#test").onsubmit = run(async () => {
       ["Category", r.category],
       ["Labels", r.labels?.join(", ")],
       ["Summary", r.summary],
-      [
-        "Carrier / tracking",
-        [x.carrier, x.tracking_number].filter(Boolean).join(" · "),
-      ],
+      ["Carrier / tracking", [x.carrier, x.tracking_number].filter(Boolean).join(" · ")],
       ["Invoice amount", x.invoice_amount],
       [
         "Appointment",
-        a
-          ? [a.title, stamp(a.start_iso) + " – " + stamp(a.end_iso), a.location]
-              .filter(Boolean)
-              .join(" · ")
-          : null,
+        a && [a.title, a.start_iso, a.location].filter(Boolean).join(" · "),
       ],
-      [
-        "Prompt injection",
-        r.possible_prompt_injection ? "⚠ Possible attempt" : "Not detected",
-      ],
-      ["Latency", r.latency_ms + " ms"],
-    ];
-    out.innerHTML =
-      "<dl>" +
-      rows
-        .map(
-          ([k, v]) =>
-            `<dt>${k}</dt><dd class="${k === "Prompt injection" && r.possible_prompt_injection ? "warn" : ""}">${esc(v == null || v === "" ? "—" : v)}</dd>`,
-        )
-        .join("") +
-      "</dl>";
+    ].filter(([, v]) => v || v === 0);
+    out.innerHTML = r.possible_prompt_injection
+      ? '<span class="badge warn">Possible prompt injection — extracted details suppressed.</span>'
+      : `<dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(String(v))}</dd>`).join("")}</dl>`;
   } catch (e) {
-    out.textContent = e.message;
+    out.innerHTML = `<span class="badge danger">${esc(e.message)}</span>`;
   }
 });
 
-async function refresh() {
-  try {
-    if (!document.hidden) {
-      status(await api("status"));
-      if (!drafts) {
-        initialize(await api("config"));
-        pollPull();
-      }
-      activity(await api("activity"));
-    }
-  } catch (e) {
-    $("#state").textContent = "Offline";
-    $("#state").className = "badge warn";
-    notice(e.message, true);
-  } finally {
-    setTimeout(refresh, 15000);
-  }
-}
-refresh();
+const refresh = () =>
+  Promise.all([
+    api("status").then(status),
+    api("activity").then(activity),
+  ]).catch(() => {});
+
+run(async () => {
+  const [st, cfg, provResp, act] = await Promise.all([
+    api("status"),
+    api("config"),
+    api("providers").catch(() => ({ providers: [] })),
+    api("activity"),
+  ]);
+  providers = provResp.providers || [];
+  status(st);
+  initialize(cfg);
+  activity(act);
+  setInterval(refresh, 5000);
+})();

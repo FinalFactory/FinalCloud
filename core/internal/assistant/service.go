@@ -13,6 +13,7 @@ import (
 	"sync"
 
 	"github.com/google/uuid"
+	"github.com/finalfactory/finalcloud/core/internal/ai"
 	"github.com/finalfactory/finalcloud/core/internal/auth"
 	"github.com/finalfactory/finalcloud/core/internal/modules"
 	"github.com/finalfactory/finalcloud/core/internal/vault"
@@ -25,13 +26,27 @@ import (
 type Service struct {
 	db      *pgxpool.Pool
 	vault   *vault.Vault
+	ai      *ai.Service
 	modules *modules.Manager
 	bus     *nats.Conn
 	busy    sync.Map
 }
 
 func New(db *pgxpool.Pool, v *vault.Vault, m *modules.Manager, bus *nats.Conn) *Service {
-	return &Service{db: db, vault: v, modules: m, bus: bus}
+	return &Service{db: db, vault: v, ai: ai.New(db, v), modules: m, bus: bus}
+}
+
+func (s *Service) SetAI(svc *ai.Service) {
+	if svc != nil {
+		s.ai = svc
+	}
+}
+
+func (s *Service) aiService() *ai.Service {
+	if s.ai == nil {
+		s.ai = ai.New(s.db, s.vault)
+	}
+	return s.ai
 }
 
 func digest(args, preview any) string {

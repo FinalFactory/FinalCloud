@@ -22,68 +22,42 @@
       </header>
       <div class="workspace">
         <form class="card" id="config">
-          <h2>Classification provider</h2>
+          <div class="row between">
+            <h2>Classification model</h2>
+            <button type="button" id="open-core-ai">Manage AI providers →</button>
+          </div>
+          <small>Pick an AI provider configured in Core → Settings → AI and choose which model classifies incoming mail.</small>
+          <div id="no-providers" class="stack" hidden>
+            <small class="warn">No AI providers are configured in Core yet. Add Ollama, OpenRouter, OpenAI, Claude, or Gemini in Settings → AI first.</small>
+          </div>
           <label
-            >Provider<select name="provider" disabled>
-              <option value="ollama">Local Ollama</option>
-              <option value="openai">Cloud OpenAI-compatible</option>
+            >AI Provider<select name="provider_id" required disabled>
+              <option value="">Select a Core AI provider…</option>
             </select></label
           >
-          <label
-            >Endpoint URL<input
-              name="endpoint"
-              type="url"
-              required
-              spellcheck="false"
-              placeholder="http://host.docker.internal:11434"
-          /></label>
           <div class="row model">
             <label
-              >Model<input name="model" required spellcheck="false"
+              >Model<input name="model" required spellcheck="false" list="model-options" placeholder="Model ID"
             /></label>
             <button type="button" id="fetch" disabled>
-              Fetch Ollama models
-            </button>
-            <button type="button" id="pull" disabled>
-              Pull model
+              Load models
             </button>
           </div>
-          <div id="pull-box" class="stack" aria-live="polite" hidden>
-            <div class="row between">
-              <small id="pull-text"></small>
-              <button type="button" id="pull-cancel" hidden>Cancel</button>
-            </div>
-            <progress id="pull-bar" max="100" value="0"></progress>
-          </div>
+          <datalist id="model-options"></datalist>
           <div id="models" class="row" aria-live="polite" hidden></div>
-          <div id="local" class="stack">
+          <div id="local" class="stack" hidden>
             <label class="row"
-              ><input type="checkbox" name="fast" />Fast mode (disable
-              thinking)</label
+              ><input type="checkbox" name="fast" />Fast mode (disable thinking)</label
             >
             <small
-              >Only use a trusted endpoint. Email subjects and body text are
-              sent there for classification.</small
+              >Email subjects and body text are sent to your local Ollama server for classification.</small
             >
           </div>
           <div id="cloud" class="stack" hidden>
-            <small
-              >Cloud credentials are bound to the server’s
-              OPENAI_BASE_URL.</small
-            >
-            <label
-              >API key<input
-                type="password"
-                name="key"
-                autocomplete="new-password"
-            /></label>
-            <label class="row"
-              ><input type="checkbox" name="clear" />Remove stored key</label
-            >
             <label class="privacy"
               ><input type="checkbox" name="consent" /><span
                 >I understand that email subjects and body text will be sent to
-                this external provider for classification.</span
+                this external cloud provider for classification.</span
               ></label
             >
           </div>

@@ -39,10 +39,63 @@ func admin(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
+func (s *service) providers(w http.ResponseWriter, r *http.Request) {
+	if s.ai == nil || !s.ai.Configured() {
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"providers": []sdk.AIProvider{}})
+		return
+	}
+	list, err := s.ai.ListProviders(r.Context())
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadGateway)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]any{"providers": list})
+}
+
 func (s *service) readProvider(w http.ResponseWriter, r *http.Request) (providerInput, bool) {
 	var input providerInput
 	if !decode(w, r, &input) {
 		return input, false
+	}
+	input.ProviderID = strings.TrimSpace(input.ProviderID)
+	if input.ProviderID != "" {
+		if s.ai == nil || !s.ai.Configured() {
+			http.Error(w, "Core AI gateway is not configured", 503)
+			return input, false
+		}
+		list, err := s.ai.ListProviders(r.Context())
+		if err != nil {
+			http.Error(w, err.Error(), 502)
+			return input, false
+		}
+		var found *sdk.AIProvider
+		for i := range list {
+			if list[i].ID == input.ProviderID {
+				found = &list[i]
+				break
+			}
+		}
+		if found == nil {
+			http.Error(w, "selected AI provider not found or disabled", 400)
+			return input, false
+		}
+		if !found.IsLocal && !input.Acknowledged {
+			http.Error(w, "cloud classification sends email plaintext to the provider; privacy_warning_acknowledged required", 400)
+			return input, false
+		}
+		input.ProviderName = found.Name
+		input.ProviderKind = found.Kind
+		input.Provider = found.Kind
+		if strings.TrimSpace(input.Model) == "" {
+			input.Model = found.DefaultModel
+		}
+		if err := s.validate(input.Config); err != nil {
+			http.Error(w, err.Error(), 400)
+			return input, false
+		}
+		return input, true
 	}
 	if input.Endpoint == "" {
 		input.Endpoint = s.local
@@ -67,6 +120,20 @@ func (s *service) readProvider(w http.ResponseWriter, r *http.Request) (provider
 
 func (s *service) models(w http.ResponseWriter, r *http.Request) {
 	if !admin(w, r) {
+		return
+	}
+	providerID := strings.TrimSpace(r.URL.Query().Get("provider_id"))
+	if providerID == "" {
+		providerID = s.client().Config.ProviderID
+	}
+	if providerID != "" && s.ai != nil && s.ai.Configured() {
+		models, err := s.ai.ListModels(r.Context(), providerID)
+		if err != nil {
+			http.Error(w, err.Error(), 502)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]any{"models": models})
 		return
 	}
 	endpoint := r.URL.Query().Get("endpoint")
@@ -104,6 +171,16 @@ func (s *service) testConnection(w http.ResponseWriter, r *http.Request) {
 		if input.APIKey != nil {
 			client.APIKey = *input.APIKey
 		}
+	}
+	if client.Config.ProviderID != "" && s.ai != nil && s.ai.Configured() {
+		res, err := s.ai.TestProvider(r.Context(), client.Config.ProviderID, client.Config.Model)
+		if err != nil {
+			http.Error(w, err.Error(), 502)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(res)
+		return
 	}
 	start := time.Now()
 	models, err := client.Models(r.Context())

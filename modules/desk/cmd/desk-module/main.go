@@ -75,7 +75,7 @@ func main() {
 	mail := &email.Adapter{Core: core, Mail: config.Env("MAIL_URL", config.Env("FINALCLOUD_MAIL_URL", "http://mail:8081")), Secret: secret, Service: svc, Config: settings}
 	bot := discord.New(svc, settings)
 	svc.Adapters = map[string]channel.ChannelAdapter{mail.Name(): mail, bot.Name(): bot}
-	server := api.Server{Service: svc, Mail: mail, Discord: bot, Settings: settings}
+	server := api.Server{Service: svc, Mail: mail, Discord: bot, Settings: settings, AI: sdk.NewAIClient(core, config.Env("FINALCLOUD_AI_TOKEN", secret))}
 	go mail.Consume(ctx, js)
 	go bot.Run(ctx)
 	go svc.RunScheduler(ctx, func(err error) { log.Printf("snooze: %v", err) })

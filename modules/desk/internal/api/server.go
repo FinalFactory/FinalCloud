@@ -29,6 +29,7 @@ type Server struct {
 	Mail     *email.Adapter
 	Discord  *discord.Adapter
 	Settings *config.Manager
+	AI       *sdk.AIClient
 }
 type object = map[string]any
 type handler func(http.ResponseWriter, *http.Request) (any, error)
@@ -48,7 +49,7 @@ func (s Server) Routes(keys *sdk.PublicKeyProvider) http.Handler {
 		"GET /intake-rules": s.rules, "POST /intake-rules": s.rules, "DELETE /intake-rules/{id}": s.rules,
 		"GET /canned-responses": s.canned, "POST /canned-responses": s.canned, "PUT /canned-responses/{id}": s.canned, "DELETE /canned-responses/{id}": s.canned,
 		"POST /discord/reconnect": s.reconnect, "POST /mail/import": s.importMail,
-		"GET /ai/models": s.models, "POST /ai/test": s.models,
+		"GET /ai/providers": s.aiProviders, "GET /ai/models": s.models, "POST /ai/test": s.testAI,
 		"POST /conversations/{id}/ai/summarize": s.assist, "POST /messages/{id}/ai/translate": s.assist, "POST /conversations/{id}/ai/draft": s.assist,
 	} {
 		mux.HandleFunc(pattern, func(w http.ResponseWriter, r *http.Request) {
@@ -275,9 +276,43 @@ func (s Server) download(w http.ResponseWriter, r *http.Request) (any, error) {
 	http.ServeContent(w, r, a.Filename, a.Created, f)
 	return nil, nil
 }
+func (s Server) aiProviders(_ http.ResponseWriter, r *http.Request) (any, error) {
+	if s.AI == nil || !s.AI.Configured() {
+		return object{"providers": []sdk.AIProvider{}}, nil
+	}
+	list, err := s.AI.ListProviders(r.Context())
+	if err != nil {
+		return nil, err
+	}
+	return object{"providers": list}, nil
+}
 func (s Server) models(_ http.ResponseWriter, r *http.Request) (any, error) {
-	models, e := (ai.Client{Config: s.Settings}).Models(r.Context())
+	models, e := (ai.Client{Config: s.Settings, Gateway: s.AI}).ModelsFor(r.Context(), r.URL.Query().Get("provider_id"))
 	return object{"models": models, "ok": e == nil}, e
+}
+func (s Server) testAI(w http.ResponseWriter, r *http.Request) (any, error) {
+	var in struct {
+		ProviderID string `json:"provider_id"`
+		Model      string `json:"model"`
+	}
+	if r.ContentLength != 0 && decode(w, r, &in) != nil {
+		return nil, db.ErrInvalid
+	}
+	res, e := (ai.Client{Config: s.Settings, Gateway: s.AI}).Test(r.Context(), in.ProviderID, in.Model)
+	if e != nil {
+		return nil, e
+	}
+	names := make([]string, 0, len(res.Models))
+	for _, m := range res.Models {
+		names = append(names, m.ID)
+	}
+	return object{
+		"ok":         res.OK,
+		"message":    res.Message,
+		"latency_ms": res.LatencyMS,
+		"models":     names,
+		"count":      res.ModelCount,
+	}, nil
 }
 func (s Server) assist(w http.ResponseWriter, r *http.Request) (any, error) {
 	var in ai.Request
@@ -299,5 +334,5 @@ func (s Server) assist(w http.ResponseWriter, r *http.Request) (any, error) {
 	if e != nil {
 		return nil, e
 	}
-	return (ai.Client{Config: s.Settings}).Assist(r.Context(), task, in, msgs)
+	return (ai.Client{Config: s.Settings, Gateway: s.AI}).Assist(r.Context(), task, in, msgs)
 }

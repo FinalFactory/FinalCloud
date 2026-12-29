@@ -3064,3 +3064,202 @@ dialog.aiDrawer[open] {
   }
   @media (hover: none) { .kbdHint, .privacy .keys { display: none; } }
 }
+
+/* --- Core AI Settings (Providers + Global Chat) --------------------------- */
+.aiSettingsStack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.aiGrid2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+@media (max-width: 640px) {
+  .aiGrid2 {
+    grid-template-columns: 1fr;
+  }
+}
+.aiProvForm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--border-strong);
+  background: var(--surface-base);
+}
+.aiProvForm h3 {
+  margin: 0;
+  font-size: var(--type-title-sm);
+}
+.aiPresets {
+  gap: 6px;
+}
+.aiEmptyBox {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-base);
+  color: var(--text-muted);
+}
+.aiEmptyBox p {
+  margin: 0;
+}
+.aiProvList {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.aiProvItem {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-base);
+}
+.aiProvItem.disabled {
+  opacity: 0.65;
+}
+.aiProvTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.aiProvMeta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 260px;
+}
+.aiProvSub {
+  color: var(--text-muted);
+  overflow-wrap: anywhere;
+}
+.aiProvSub code {
+  font-size: 12px;
+  color: var(--text);
+}
+.aiProvActions {
+  gap: 6px;
+}
+.aiBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 11.5px;
+  font-weight: var(--weight-semibold);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+.aiBadge svg {
+  width: 12px;
+  height: 12px;
+}
+.aiBadge.local {
+  color: var(--success);
+  border-color: color-mix(in srgb, var(--success) 35%, transparent);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+.aiBadge.cloud {
+  color: var(--ai);
+  border-color: color-mix(in srgb, var(--ai) 35%, transparent);
+  background: color-mix(in srgb, var(--ai) 10%, transparent);
+}
+.aiBadge.warn {
+  color: var(--warning);
+  border-color: color-mix(in srgb, var(--warning) 35%, transparent);
+}
+.aiTestLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--type-meta);
+}
+.aiTestLine svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+.aiTestLine.ok {
+  color: var(--success);
+}
+.aiTestLine.err {
+  color: var(--danger);
+}
+.aiModelsDrawer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+.aiModelChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.aiModelChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  padding: 2px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-panel);
+  color: var(--text);
+  font-size: 12px;
+  font-family: var(--font-mono);
+}
+.aiModelChip small {
+  font-family: var(--font-sans);
+  color: var(--text-muted);
+}
+.aiModelChip:hover {
+  border-color: var(--accent);
+}
+.aiModelChip.active {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent);
+}
+.aiPullRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin-top: 4px;
+}
+.aiPullRow input {
+  flex: 1 1 220px;
+}
+.aiPullStatus {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.aiPullStatus progress {
+  width: 100%;
+  height: 6px;
+}
+.aiPullStatus .ok {
+  color: var(--success);
+}
+.aiPullStatus .err {
+  color: var(--danger);
+}

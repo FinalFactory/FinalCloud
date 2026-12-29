@@ -10,17 +10,19 @@ import (
 	"strings"
 	"time"
 
+	"github.com/finalfactory/finalcloud/core/internal/ai"
 	"github.com/jackc/pgx/v5"
 )
 
 const scope = "core.assistant"
 
-var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,159}$`)
+var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_.:/@-]{0,199}$`)
 var ErrInvalid = errors.New("invalid assistant request")
 var ErrForbidden = errors.New("assistant permission denied")
 var ErrConflict = errors.New("assistant conversation busy or consent no longer valid")
 
 type Settings struct {
+	ProviderID      string          `json:"provider_id,omitempty"`
 	Provider        string          `json:"provider"`
 	Model           string          `json:"model"`
 	BaseURL         string          `json:"base_url"`
@@ -29,6 +31,7 @@ type Settings struct {
 }
 
 type SettingsUpdate struct {
+	ProviderID      *string            `json:"provider_id"`
 	Provider        *string            `json:"provider"`
 	Model           *string            `json:"model"`
 	BaseURL         *string            `json:"base_url"`
@@ -38,7 +41,7 @@ type SettingsUpdate struct {
 
 func validProvider(name string) bool {
 	switch name {
-	case "gemini", "claude", "openai", "openai_compat":
+	case "gemini", "claude", "openai", "openai_compat", "ollama", "openrouter":
 		return true
 	}
 	return false
@@ -81,11 +84,21 @@ func readSettings(ctx context.Context, q queryer, provider string) (Settings, st
 }
 
 func (s *Service) Settings(ctx context.Context) (Settings, error) {
+	s.aiService().EnsureMigrated(ctx)
 	cfg, _, err := readSettings(ctx, s.db, "")
 	return cfg, err
 }
 
 func (s *Service) UpdateSettings(ctx context.Context, in SettingsUpdate) (Settings, error) {
+	s.aiService().EnsureMigrated(ctx)
+	var selectedProvider *ai.Provider
+	if in.ProviderID != nil && strings.TrimSpace(*in.ProviderID) != "" {
+		p, err := s.aiService().Get(ctx, strings.TrimSpace(*in.ProviderID))
+		if err != nil {
+			return Settings{}, ErrInvalid
+		}
+		selectedProvider = &p
+	}
 	var cfg Settings
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		if _, err := tx.Exec(ctx, "SELECT pg_advisory_xact_lock(hashtext($1))", scope); err != nil {
@@ -96,16 +109,29 @@ func (s *Service) UpdateSettings(ctx context.Context, in SettingsUpdate) (Settin
 			return err
 		}
 		cfg = current
-		if in.Provider != nil {
+		if selectedProvider != nil {
+			cfg.ProviderID = selectedProvider.ID
+			cfg.Provider = selectedProvider.Kind
+			cfg.BaseURL = selectedProvider.BaseURL
+			if in.Model == nil && selectedProvider.DefaultModel != "" {
+				cfg.Model = selectedProvider.DefaultModel
+			}
+		} else if in.ProviderID != nil && strings.TrimSpace(*in.ProviderID) == "" {
+			cfg.ProviderID = ""
+		}
+		if in.Provider != nil && selectedProvider == nil {
 			cfg.Provider = *in.Provider
 		}
 		if in.Model != nil {
 			cfg.Model = strings.TrimSpace(*in.Model)
 		}
+		if cfg.Model == "" && selectedProvider != nil {
+			cfg.Model = selectedProvider.DefaultModel
+		}
 		if in.RequireApproval != nil {
 			cfg.RequireApproval = *in.RequireApproval
 		}
-		if in.BaseURL != nil {
+		if in.BaseURL != nil && selectedProvider == nil {
 			cfg.BaseURL = strings.TrimRight(strings.TrimSpace(*in.BaseURL), "/")
 			if cfg.BaseURL != "" && !validURL(cfg.BaseURL) {
 				return ErrInvalid
@@ -119,7 +145,7 @@ func (s *Service) UpdateSettings(ctx context.Context, in SettingsUpdate) (Settin
 				}
 			}
 		}
-		if !validModel(cfg.Provider, cfg.Model) || cfg.Provider == "openai_compat" && cfg.BaseURL == "" {
+		if !validModel(cfg.Provider, cfg.Model) || (selectedProvider == nil && cfg.Provider == "openai_compat" && cfg.BaseURL == "") {
 			return ErrInvalid
 		}
 		for provider, key := range in.Keys {
@@ -164,6 +190,34 @@ func (s *Service) provider(ctx context.Context, c Conversation) (Provider, Setti
 	if err != nil {
 		return nil, cfg, err
 	}
+	if c.ProviderID != "" {
+		p, key, err := s.aiService().ResolveCredentials(ctx, c.ProviderID)
+		if err != nil || !p.Enabled {
+			return nil, cfg, ErrProvider
+		}
+		if !validModel(p.Kind, c.Model) {
+			return nil, cfg, ErrInvalid
+		}
+		if ai.RequiresAPIKey(p.Kind) && key == "" {
+			return nil, cfg, ErrProvider
+		}
+		r := remote{key: key, client: &http.Client{Timeout: 90 * time.Second, CheckRedirect: noRedirect}}
+		switch p.Kind {
+		case ai.KindGemini:
+			r.endpoint = strings.TrimRight(p.BaseURL, "/") + "/v1beta/models/" + c.Model + ":generateContent"
+			return gemini{r}, cfg, nil
+		case ai.KindClaude:
+			r.endpoint = strings.TrimRight(p.BaseURL, "/") + "/v1/messages"
+			return claude{r, c.Model}, cfg, nil
+		default:
+			r.endpoint = ai.OpenAIV1Base(p.BaseURL) + "/chat/completions"
+			var extra map[string]string
+			if p.Kind == ai.KindOpenRouter {
+				extra = map[string]string{"HTTP-Referer": "https://finalcloud.local", "X-Title": "FinalCloud"}
+			}
+			return openAI{remote: r, model: c.Model, extraHeaders: extra}, cfg, nil
+		}
+	}
 	if !validModel(c.Provider, c.Model) {
 		return nil, cfg, ErrInvalid
 	}
@@ -177,7 +231,7 @@ func (s *Service) provider(ctx context.Context, c Conversation) (Provider, Setti
 			return nil, cfg, ErrProvider
 		}
 		r.key = string(key)
-	} else if c.Provider != "openai_compat" {
+	} else if c.Provider != "openai_compat" && c.Provider != "ollama" {
 		return nil, cfg, ErrProvider
 	}
 	switch c.Provider {
@@ -189,15 +243,14 @@ func (s *Service) provider(ctx context.Context, c Conversation) (Provider, Setti
 		return claude{r, c.Model}, cfg, nil
 	case "openai":
 		r.endpoint = "https://api.openai.com/v1/chat/completions"
-	case "openai_compat":
+	case "openrouter":
+		r.endpoint = "https://openrouter.ai/api/v1/chat/completions"
+		return openAI{remote: r, model: c.Model, extraHeaders: map[string]string{"HTTP-Referer": "https://finalcloud.local", "X-Title": "FinalCloud"}}, cfg, nil
+	case "openai_compat", "ollama":
 		if c.ProviderURL != cfg.BaseURL || !validURL(cfg.BaseURL) {
 			return nil, cfg, ErrConflict
 		}
-		base := cfg.BaseURL
-		if !strings.HasSuffix(base, "/v1") {
-			base += "/v1"
-		}
-		r.endpoint = base + "/chat/completions"
+		r.endpoint = ai.OpenAIV1Base(cfg.BaseURL) + "/chat/completions"
 	}
-	return openAI{r, c.Model}, cfg, nil
+	return openAI{remote: r, model: c.Model}, cfg, nil
 }

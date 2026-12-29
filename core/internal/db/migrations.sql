@@ -117,7 +117,19 @@ CREATE TABLE IF NOT EXISTS assistant_conversations (
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE assistant_conversations ADD COLUMN IF NOT EXISTS provider_id TEXT NOT NULL DEFAULT '';
 CREATE INDEX IF NOT EXISTS assistant_by_user ON assistant_conversations(user_id,updated_at DESC);
+
+CREATE TABLE IF NOT EXISTS ai_providers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    kind TEXT NOT NULL CHECK (kind IN ('ollama','openai','claude','gemini','openrouter','openai_compat')),
+    base_url TEXT NOT NULL DEFAULT '',
+    default_model TEXT NOT NULL DEFAULT '',
+    enabled BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
 
 CREATE TABLE IF NOT EXISTS assistant_messages (
     id TEXT PRIMARY KEY,

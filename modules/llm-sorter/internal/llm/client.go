@@ -154,6 +154,9 @@ func NormalizeCategories(in []Category) ([]Category, error) {
 }
 
 type Config struct {
+	ProviderID      string     `json:"provider_id,omitempty"`
+	ProviderName    string     `json:"provider_name,omitempty"`
+	ProviderKind    string     `json:"provider_kind,omitempty"`
 	Provider        string     `json:"provider"`
 	Endpoint        string     `json:"endpoint"`
 	Model           string     `json:"model"`
@@ -173,14 +176,20 @@ func (c Config) EffectiveCategories() []Category {
 }
 
 func (c Config) Validate() error {
-	u, err := url.Parse(c.Endpoint)
-	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(c.Endpoint, "?#") || (u.Scheme != "http" && u.Scheme != "https") || strings.TrimSpace(c.Model) == "" {
+	if strings.TrimSpace(c.Model) == "" {
 		return errors.New("valid endpoint and model required")
 	}
 	if len(c.Categories) > 0 {
 		if _, err := NormalizeCategories(c.Categories); err != nil {
 			return err
 		}
+	}
+	if strings.TrimSpace(c.ProviderID) != "" {
+		return nil
+	}
+	u, err := url.Parse(c.Endpoint)
+	if err != nil || u.Hostname() == "" || u.User != nil || strings.ContainsAny(c.Endpoint, "?#") || (u.Scheme != "http" && u.Scheme != "https") {
+		return errors.New("valid endpoint and model required")
 	}
 	switch c.Provider {
 	case "ollama":
@@ -220,8 +229,9 @@ type Result struct {
 }
 
 type Client struct {
-	Config Config
-	APIKey string `json:"-"`
+	Config  Config
+	APIKey  string        `json:"-"`
+	Gateway *sdk.AIClient `json:"-"`
 }
 
 type Mail struct {
@@ -332,59 +342,83 @@ func (c Client) Classify(ctx context.Context, m Mail) (Result, error) {
 		content = strings.ToValidUTF8(content[:32000], "")
 	}
 	input, _ := json.Marshal(Mail{Subject: m.Subject, Body: content})
-	request := map[string]any{
-		"model": c.Config.Model, "stream": false,
-		"messages": []map[string]string{
-			{"role": "system", "content": buildSystemPrompt(cats)},
-			{"role": "user", "content": string(input)},
-		},
-	}
-	base := strings.TrimRight(c.Config.Endpoint, "/")
-	endpoint := base + "/api/chat"
-	if c.Config.Provider == "openai" {
-		endpoint = c.openAIURL("/chat/completions")
-		request["response_format"] = map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": "mail", "strict": true, "schema": dynSchema}}
+	var rawContent string
+	if strings.TrimSpace(c.Config.ProviderID) != "" {
+		if c.Gateway == nil || !c.Gateway.Configured() {
+			return result, errors.New("Core AI gateway is not configured")
+		}
+		resp, err := c.Gateway.Chat(ctx, sdk.AIChatRequest{
+			ProviderID: c.Config.ProviderID,
+			Model:      c.Config.Model,
+			Messages: []sdk.AIMessage{
+				{Role: "system", Content: buildSystemPrompt(cats)},
+				{Role: "user", Content: string(input)},
+			},
+			JSONMode:        true,
+			JSONSchema:      dynSchema,
+			JSONSchemaName:  "mail",
+			DisableThinking: c.Config.DisableThinking,
+		})
+		if err != nil {
+			return result, err
+		}
+		rawContent = resp.Content
 	} else {
-		request["format"] = dynSchema
-		if c.Config.DisableThinking {
-			request["think"] = false
+		request := map[string]any{
+			"model": c.Config.Model, "stream": false,
+			"messages": []map[string]string{
+				{"role": "system", "content": buildSystemPrompt(cats)},
+				{"role": "user", "content": string(input)},
+			},
 		}
-	}
-	raw, err := json.Marshal(request)
-	if err != nil {
-		return result, err
-	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
-	if err != nil {
-		return result, err
-	}
-	req.Header.Set("Content-Type", "application/json")
-	resp, err := c.send(req)
-	if err != nil {
-		return result, err
-	}
-	defer resp.Body.Close()
-	type message struct {
-		Content string `json:"content"`
-	}
-	var out struct {
-		Message message
-		Choices []struct{ Message message }
-	}
-	data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
-	if err != nil {
-		return result, err
-	}
-	if json.Unmarshal(data, &out) != nil {
-		return result, fmt.Errorf("%w: invalid provider envelope", ErrSchema)
-	}
-	if c.Config.Provider == "openai" {
-		if len(out.Choices) == 0 {
-			return result, fmt.Errorf("%w: empty choices", ErrSchema)
+		base := strings.TrimRight(c.Config.Endpoint, "/")
+		endpoint := base + "/api/chat"
+		if c.Config.Provider == "openai" {
+			endpoint = c.openAIURL("/chat/completions")
+			request["response_format"] = map[string]any{"type": "json_schema", "json_schema": map[string]any{"name": "mail", "strict": true, "schema": dynSchema}}
+		} else {
+			request["format"] = dynSchema
+			if c.Config.DisableThinking {
+				request["think"] = false
+			}
 		}
-		out.Message = out.Choices[0].Message
+		raw, err := json.Marshal(request)
+		if err != nil {
+			return result, err
+		}
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+		if err != nil {
+			return result, err
+		}
+		req.Header.Set("Content-Type", "application/json")
+		resp, err := c.send(req)
+		if err != nil {
+			return result, err
+		}
+		defer resp.Body.Close()
+		type message struct {
+			Content string `json:"content"`
+		}
+		var out struct {
+			Message message
+			Choices []struct{ Message message }
+		}
+		data, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		if err != nil {
+			return result, err
+		}
+		if json.Unmarshal(data, &out) != nil {
+			return result, fmt.Errorf("%w: invalid provider envelope", ErrSchema)
+		}
+		if c.Config.Provider == "openai" {
+			if len(out.Choices) == 0 {
+				return result, fmt.Errorf("%w: empty choices", ErrSchema)
+			}
+			out.Message = out.Choices[0].Message
+		}
+		rawContent = out.Message.Content
 	}
-	data = stripMarkdownFence([]byte(out.Message.Content))
+	data := stripMarkdownFence([]byte(rawContent))
 	var value any
 	if json.Unmarshal(data, &value) != nil {
 		return result, fmt.Errorf("%w: model output is not valid JSON", ErrSchema)

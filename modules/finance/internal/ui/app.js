@@ -65,6 +65,7 @@ let accounts = [],
   recurring = [],
   aiSettings = null,
   aiStatus = null,
+  aiProviders = [],
   analyticsData = null,
   rows = [],
   txSummary = null,
@@ -231,10 +232,14 @@ async function navigate(tab) {
   if (view === "tx") return transactions();
   if (view === "conn") return connectionsView();
   if (view === "rules") {
-    [aiSettings, aiStatus] = await Promise.all([
+    const [settingsRes, statusRes, provRes] = await Promise.all([
       api("settings/ai"),
       api("ai/status"),
+      api("ai/providers").catch(() => ({ providers: [] })),
     ]);
+    aiSettings = settingsRes;
+    aiStatus = statusRes;
+    aiProviders = provRes.providers || [];
     return renderRulesAndAI();
   }
   await fetchAnalytics();
@@ -1173,15 +1178,16 @@ function renderRulesAndAI() {
   const root = $("#rulesRoot");
   const s = aiSettings || {
     ai_enabled: true,
-    ai_provider: "ollama",
-    ollama_url: "",
-    ollama_model: "qwen3.5:4b",
-    openai_base_url: "",
-    openai_model: "gpt-4o-mini",
-    openai_api_key_saved: false,
+    ai_provider_id: "",
+    ai_model: "",
     auto_tag_on_import: true,
   };
   const st = aiStatus || {};
+  const selectedProv = aiProviders.find((p) => p.id === s.ai_provider_id);
+  const activeModel = s.ai_model || selectedProv?.default_model || "";
+  const statusLabel = st.configured
+    ? `${st.provider_name || selectedProv?.name || st.provider} · ${st.model || activeModel}`
+    : "Not configured";
   const pct =
     st.running && st.total > 0
       ? Math.round((st.processed * 100) / st.total)
@@ -1193,9 +1199,9 @@ function renderRulesAndAI() {
         <header>
           <div class="grow">
             <h2>AI Auto-Tagging</h2>
-            <small>Automatically normalize merchants, assign categories, detect subscriptions, and add tags.</small>
+            <small>Automatically normalize merchants, assign categories, detect subscriptions, and add tags using a provider from Core → Settings → AI.</small>
           </div>
-          ${badge(st.configured ? `${st.provider} · ${st.model}` : "Not configured", st.configured ? "ok" : "wn")}
+          ${badge(statusLabel, st.configured ? "ok" : "wn")}
         </header>
         <div class="statStrip">
           <div><small>Untagged</small><b>${st.untagged ?? 0}</b></div>
@@ -1209,6 +1215,11 @@ function renderRulesAndAI() {
             : ""
         }
         ${st.last_error ? `<div class="callout dg">${icon("alert")}<div class="grow"><b>Last AI error</b><p>${esc(st.last_error)}</p></div></div>` : ""}
+        ${
+          aiProviders.length === 0
+            ? `<div class="callout">${icon("plug")}<div class="grow"><b>No AI providers configured in Core yet</b><p>Add Ollama, OpenRouter, OpenAI, Claude, or Gemini under Settings → AI first.</p></div><button type="button" class="btn sm primary" data-act="open-core-ai">Open Core AI Settings</button></div>`
+            : ""
+        }
         <div class="row wrap" style="margin:12px 0">
           <button type="button" class="btn primary" data-act="ai-run-now" ${st.running ? "disabled" : ""}>${icon("spark")} Run AI on untagged (${st.untagged ?? 0})</button>
           <button type="button" class="btn" data-act="rules-run-all">${icon("pin")} Run all rules retroactively</button>
@@ -1218,28 +1229,26 @@ function renderRulesAndAI() {
             <label class="chk"><input type="checkbox" name="ai_enabled" ${s.ai_enabled ? "checked" : ""}> Enable AI auto-tagging</label>
             <label class="chk"><input type="checkbox" name="auto_tag_on_import" ${s.auto_tag_on_import ? "checked" : ""}> Auto-tag newly synced transactions</label>
           </div>
-          <label class="field"><span>Provider</span>
-            <select name="ai_provider" id="aiProvSel">
-              <option value="ollama" ${s.ai_provider === "ollama" ? "selected" : ""}>Local Ollama</option>
-              <option value="openai" ${s.ai_provider === "openai" ? "selected" : ""}>OpenAI-compatible API</option>
-            </select>
-          </label>
-          <div id="aiOllamaFields" class="cols" ${s.ai_provider === "openai" ? "hidden" : ""}>
-            ${field("Ollama URL", "ollama_url", s.ollama_url, "url", 'placeholder="http://192.168.1.x:11434 or http://ollama:11434"')}
-            ${field("Ollama model", "ollama_model", s.ollama_model, "text", 'list="aiModelList" placeholder="qwen3.5:4b"')}
-          </div>
-          <div id="aiOpenAIFields" class="stack" ${s.ai_provider === "openai" ? "" : "hidden"}>
-            <div class="cols">
-              ${field("Base URL", "openai_base_url", s.openai_base_url, "url", 'placeholder="https://api.openai.com/v1"')}
-              ${field("Model", "openai_model", s.openai_model, "text", 'list="aiModelList" placeholder="gpt-4o-mini"')}
-            </div>
-            ${field("API Key", "openai_api_key", "", "password", `placeholder="${s.openai_api_key_saved ? "•••••••• stored (leave blank to keep)" : "sk-…"}"`)}
+          <div class="cols">
+            <label class="field"><span>AI Provider</span>
+              <select name="ai_provider_id" id="aiProvSel">
+                <option value="">Select a Core AI provider…</option>
+                ${aiProviders
+                  .map(
+                    (p) =>
+                      `<option value="${esc(p.id)}" ${s.ai_provider_id === p.id ? "selected" : ""}>${esc(p.name)} (${esc(p.kind)} · ${p.is_local ? "Local" : "Cloud"})</option>`,
+                  )
+                  .join("")}
+              </select>
+            </label>
+            ${field("Model", "ai_model", activeModel, "text", `list="aiModelList" placeholder="${esc(selectedProv?.default_model || "Select or type model ID")}"`)}
           </div>
           <datalist id="aiModelList"></datalist>
           <div class="row wrap">
-            <button class="btn primary">Save AI settings</button>
-            <button type="button" class="btn" data-act="ai-load-models">Load models</button>
-            <button type="button" class="btn ghost" data-act="ai-test">Test connection</button>
+            <button class="btn primary" ${aiProviders.length === 0 ? "disabled" : ""}>Save AI settings</button>
+            <button type="button" class="btn" data-act="ai-load-models" ${aiProviders.length === 0 ? "disabled" : ""}>Load models</button>
+            <button type="button" class="btn ghost" data-act="ai-test" ${aiProviders.length === 0 ? "disabled" : ""}>Test connection</button>
+            <button type="button" class="btn ghost" data-act="open-core-ai">${icon("sliders")} Manage AI providers</button>
           </div>
         </form>
       </article>
@@ -1303,22 +1312,27 @@ function renderRulesAndAI() {
     </div>`;
 
   const provSel = $("#aiProvSel");
+  const aiForm = $("#aiConfigForm");
   provSel.onchange = () => {
-    const isOpenAI = provSel.value === "openai";
-    $("#aiOllamaFields").hidden = isOpenAI;
-    $("#aiOpenAIFields").hidden = !isOpenAI;
+    const picked = aiProviders.find((p) => p.id === provSel.value);
+    if (picked?.default_model) {
+      aiForm.elements.ai_model.value = picked.default_model;
+      aiForm.elements.ai_model.placeholder = picked.default_model;
+    }
+    $("#aiModelList").innerHTML = "";
   };
-  $("#aiConfigForm").onsubmit = run(async (e) => {
+  aiForm.onsubmit = run(async (e) => {
     const f = e.target;
     const payload = {
       ai_enabled: f.elements.ai_enabled.checked,
       auto_tag_on_import: f.elements.auto_tag_on_import.checked,
-      ai_provider: f.elements.ai_provider.value,
-      ollama_url: f.elements.ollama_url.value.trim(),
-      ollama_model: f.elements.ollama_model.value.trim(),
-      openai_base_url: f.elements.openai_base_url.value.trim(),
-      openai_model: f.elements.openai_model.value.trim(),
-      openai_api_key: f.elements.openai_api_key.value.trim(),
+      ai_provider_id: f.elements.ai_provider_id.value,
+      ai_model: f.elements.ai_model.value.trim(),
+      ai_provider: aiSettings?.ai_provider || "ollama",
+      ollama_url: aiSettings?.ollama_url || "",
+      ollama_model: aiSettings?.ollama_model || "qwen3.5:4b",
+      openai_base_url: aiSettings?.openai_base_url || "",
+      openai_model: aiSettings?.openai_model || "gpt-4o-mini",
     };
     aiSettings = await api("settings/ai", "PUT", payload);
     aiStatus = await api("ai/status");
@@ -2044,8 +2058,23 @@ document.addEventListener("click", (e) => {
             notice(`Rules scanned ${res.scanned} · updated ${res.updated} transactions`);
             break;
           }
+          case "open-core-ai":
+            if (window.parent && window.parent !== window) {
+              window.parent.postMessage(
+                { type: "finalcloud:navigate", path: "/settings/assistant" },
+                location.origin,
+              );
+            } else {
+              location.href = "/settings/assistant";
+            }
+            break;
           case "ai-load-models": {
-            const res = await api("ai/models");
+            const pid = $("#aiProvSel")?.value || "";
+            if (!pid) {
+              notice("Select an AI provider first", true);
+              break;
+            }
+            const res = await api("ai/models?provider_id=" + encodeURIComponent(pid));
             $("#aiModelList").innerHTML = (res.models || [])
               .map((m) => `<option value="${esc(m)}"></option>`)
               .join("");
@@ -2053,11 +2082,22 @@ document.addEventListener("click", (e) => {
             break;
           }
           case "ai-test": {
-            const res = await api("ai/test", "POST", {});
-            $("#aiModelList").innerHTML = (res.models || [])
-              .map((m) => `<option value="${esc(m)}"></option>`)
-              .join("");
-            notice(`Connected · ${res.count} models (${res.elapsed_ms} ms)`);
+            const pid = $("#aiProvSel")?.value || "";
+            const model = $("#aiConfigForm")?.elements.ai_model.value.trim() || "";
+            if (!pid) {
+              notice("Select an AI provider first", true);
+              break;
+            }
+            const res = await api("ai/test", "POST", { provider_id: pid, model });
+            if (Array.isArray(res.models)) {
+              $("#aiModelList").innerHTML = res.models
+                .map((m) => `<option value="${esc(m)}"></option>`)
+                .join("");
+            }
+            notice(
+              `${res.message || "Connected"}${res.elapsed_ms ? ` (${res.elapsed_ms} ms)` : ""}`,
+              res.ok === false,
+            );
             break;
           }
           case "confirm":

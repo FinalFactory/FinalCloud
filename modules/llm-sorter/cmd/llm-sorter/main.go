@@ -49,6 +49,7 @@ type service struct {
 	db                               *pgxpool.Pool
 	js                               nats.JetStreamContext
 	local, cloud, mail, core, secret string
+	ai                               *sdk.AIClient
 	mu                               sync.RWMutex
 	config                           llm.Config
 	pullMu                           sync.Mutex
@@ -85,6 +86,7 @@ func main() {
 	if s.secret == "" {
 		log.Fatal("FINALCLOUD_INTERNAL_SECRET is required")
 	}
+	s.ai = sdk.NewAIClient(s.core, env("FINALCLOUD_AI_TOKEN", s.secret))
 	if _, err = db.Exec(ctx, `CREATE TABLE IF NOT EXISTS sorter_settings (singleton boolean PRIMARY KEY CHECK(singleton), config jsonb NOT NULL)`); err != nil {
 		log.Fatal(err)
 	}
@@ -152,7 +154,7 @@ func (s *service) validate(c llm.Config) error {
 	if err := c.Validate(); err != nil {
 		return err
 	}
-	if c.Provider == "openai" && c.Endpoint != s.cloud {
+	if strings.TrimSpace(c.ProviderID) == "" && c.Provider == "openai" && c.Endpoint != s.cloud {
 		return errors.New("cloud endpoint must match OPENAI_BASE_URL")
 	}
 	return nil
@@ -161,7 +163,7 @@ func (s *service) validate(c llm.Config) error {
 func (s *service) client() llm.Client {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return llm.Client{Config: s.config, APIKey: env("LLM_API_KEY", s.apiKey)}
+	return llm.Client{Config: s.config, APIKey: env("LLM_API_KEY", s.apiKey), Gateway: s.ai}
 }
 
 func decode(w http.ResponseWriter, r *http.Request, target any) bool {
@@ -176,6 +178,7 @@ func (s *service) routes(keys *sdk.PublicKeyProvider) http.Handler {
 	mux := http.NewServeMux()
 	moduleui.Mount(mux, ui.Assets)
 	mux.HandleFunc("GET /widget", s.widget)
+	mux.HandleFunc("GET /providers", s.providers)
 	mux.HandleFunc("GET /models", s.models)
 	mux.HandleFunc("GET /models/pull", s.pullModelStatus)
 	mux.HandleFunc("POST /models/pull", s.startPullModel)
@@ -186,7 +189,11 @@ func (s *service) routes(keys *sdk.PublicKeyProvider) http.Handler {
 	mux.HandleFunc("GET /status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		client := s.client()
-		json.NewEncoder(w).Encode(map[string]any{"key_configured": client.APIKey != "", "key_managed": os.Getenv("LLM_API_KEY") != "", "provider": client.Config.Provider, "model": client.Config.Model, "consumer_ready": s.ready.Load(), "processed": s.processed.Load(), "retries": s.retries.Load(), "ollama_url": s.local, "openai_base_url": s.cloud})
+		provLabel := client.Config.ProviderName
+		if provLabel == "" {
+			provLabel = client.Config.Provider
+		}
+		json.NewEncoder(w).Encode(map[string]any{"key_configured": client.APIKey != "", "key_managed": os.Getenv("LLM_API_KEY") != "", "provider_id": client.Config.ProviderID, "provider_name": client.Config.ProviderName, "provider_kind": client.Config.ProviderKind, "provider": provLabel, "model": client.Config.Model, "consumer_ready": s.ready.Load(), "processed": s.processed.Load(), "retries": s.retries.Load(), "ollama_url": s.local, "openai_base_url": s.cloud})
 	})
 	mux.HandleFunc("GET /config", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

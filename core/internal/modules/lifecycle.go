@@ -1,6 +1,9 @@
 package modules
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"context"
 	"errors"
 	"fmt"
@@ -41,9 +44,19 @@ var reservedEnvKeys = map[string]bool{
 	"DATABASE_URL":             true,
 	"FINALCLOUD_MASTER_KEY":      true,
 	"FINALCLOUD_INTERNAL_SECRET": true,
+	"FINALCLOUD_AI_TOKEN":        true,
 	"FINALCLOUD_MODULE_ID":       true,
 	"FINANCE_URL":              true,
 	"MAIL_URL":                 true,
+}
+
+// DeriveAIGatewayToken derives a least-privilege bearer token for Core's internal
+// AI gateway (/api/internal/ai/*) so modules like core.finance can call AI without
+// receiving FINALCLOUD_INTERNAL_SECRET (which can mint cross-module service tokens).
+func DeriveAIGatewayToken(internalSecret string) string {
+	mac := hmac.New(sha256.New, []byte(internalSecret))
+	mac.Write([]byte("finalcloud.ai.gateway.v1"))
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 func allowedUserEnvKeys(moduleID string) map[string]bool {
@@ -156,6 +169,9 @@ func (m *Manager) buildModuleEnv(rec *ModuleRecord, userEnv map[string]string) (
 	if rec.ID == "core.llm-sorter" || rec.ID == "core.finance" || rec.ID == "core.desk" {
 		envMap["OLLAMA_URL"] = firstNonEmpty(opts.DefaultOllamaURL, "http://host.docker.internal:11434")
 		envMap["OLLAMA_MODEL"] = firstNonEmpty(opts.DefaultOllamaModel, "qwen3.5:4b")
+		if opts.InternalSecret != "" {
+			envMap["FINALCLOUD_AI_TOKEN"] = DeriveAIGatewayToken(opts.InternalSecret)
+		}
 	}
 	switch rec.ID {
 	case "core.mail", "core.finance":

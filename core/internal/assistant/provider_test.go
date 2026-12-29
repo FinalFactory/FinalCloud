@@ -52,7 +52,7 @@ func TestNativeToolRoundTrips(t *testing.T) {
 			case "claude":
 				p = claude{r, "model"}
 			default:
-				p = openAI{r, "model"}
+				p = openAI{remote: r, model: "model"}
 			}
 			history := []Message{{Role: "user", Content: "Events?"}}
 			tools := []sdk.AssistantTool{{Name: "calendar.list_events", Description: "List events", ParametersSchema: schema("", "from")}}

@@ -196,12 +196,8 @@ export interface InstallField {
 // community modules take free-form keys instead.
 const installFieldsByModule: Record<string, InstallField[]> = {
   'core.mail': [{ env: 'MAIL_INITIAL_SYNC_DAYS', label: 'Initial sync window (days)', placeholder: '30' }],
-  'core.llm-sorter': [
-    { env: 'OLLAMA_URL', label: 'Ollama URL', placeholder: 'http://host.docker.internal:11434' },
-    { env: 'OLLAMA_MODEL', label: 'Ollama model', placeholder: 'qwen3.5:4b' },
-    { env: 'OPENAI_BASE_URL', label: 'OpenAI-compatible base URL', placeholder: 'https://api.openai.com' },
-    { env: 'LLM_API_KEY', label: 'LLM API key', secret: true, hint: 'Only needed for a cloud provider.' },
-  ],
+  'core.llm-sorter': [],
+  'core.finance': [{ env: 'FINANCE_SYNC_INTERVAL_HOURS', label: 'Bank sync interval (hours)', placeholder: '6' }],
   'core.tailscale': [
     {
       env: 'TAILSCALE_AUTH_KEY',
@@ -213,10 +209,6 @@ const installFieldsByModule: Record<string, InstallField[]> = {
   ],
   'core.desk': [
     { env: 'DESK_DISCORD_TOKEN', label: 'Discord Bot Token', secret: true, hint: 'Optional. Can also be configured in Desk Settings.' },
-    { env: 'OLLAMA_URL', label: 'Ollama URL', placeholder: 'http://host.docker.internal:11434' },
-    { env: 'OLLAMA_MODEL', label: 'Ollama model', placeholder: 'qwen3.5:4b' },
-    { env: 'OPENAI_BASE_URL', label: 'OpenAI-compatible base URL', placeholder: 'https://api.openai.com' },
-    { env: 'LLM_API_KEY', label: 'LLM API key', secret: true, hint: 'Only needed for a cloud AI Assist provider.' },
   ],
   'core.calendar': [],
 };

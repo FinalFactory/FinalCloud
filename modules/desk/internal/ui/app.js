@@ -34,6 +34,7 @@ const drafts = new Map(),
   summaries = new Map();
 let rules = [],
   CANNED = [],
+  aiProviders = [],
   settings,
   sources,
   current,
@@ -389,13 +390,27 @@ function badge(st) {
     el.textContent = "Discord · " + st.state + (st.user ? " · " + st.user : "");
   }
 }
+async function loadAIProviders() {
+  try {
+    aiProviders = (await api("ai/providers")).providers || [];
+  } catch {
+    aiProviders = [];
+  }
+}
 async function loadSettings() {
-  const data = await api("settings");
+  const [data] = await Promise.all([api("settings"), loadAIProviders()]);
   settings = data.settings;
   badge(data.discord_status);
   const prov = $(".aibar .prov");
   if (prov && settings?.ai) {
-    prov.textContent = settings.ai.provider + " · " + (settings.ai[settings.ai.provider + "_model"] || "");
+    const matched = aiProviders.find((p) => p.id === settings.ai.provider_id);
+    if (matched) {
+      prov.textContent = matched.name + " · " + (settings.ai.model || matched.default_model || "");
+    } else if (settings.ai.provider_id) {
+      prov.textContent = "Core AI · " + (settings.ai.model || "");
+    } else {
+      prov.textContent = "Not configured";
+    }
   }
 }
 async function loadRules() {
@@ -512,26 +527,38 @@ function renderSettings() {
     const p = e.target.value.replace(/[^A-Za-z0-9#_-]/g, "").slice(0, 12) || "#";
     $("#ar-preview").value = p + "1001";
   };
+  const selectedProv = aiProviders.find((p) => p.id === a.provider_id);
+  const activeModel = a.model || selectedProv?.default_model || "";
   $("#s-ai").innerHTML =
-    heading("sparkles", "AI Assist", "Summarize, translate or draft a reply on demand.") +
+    heading("sparkles", "AI Assist", "Summarize, translate or draft a reply on demand using a provider configured in Core → Settings → AI.") +
     `<div class="callout ai">${ic("lock")}AI never auto-replies. Review and send each draft yourself.</div>
- <div class="fgrid"><label>Provider<select id="provider"><option value="ollama">Local Ollama</option><option value="openai">OpenAI-compatible</option></select></label>
- <label>Translate to<select id="lang"><option value="auto">Auto · EN ↔ DE</option><option value="en">English</option><option value="de">Deutsch</option></select></label></div>
- ${["ollama", "openai"]
-   .map(
-     (
-       k,
-     ) => `<div class="fgrid" id="fields-${k}"><label>Endpoint<input type="url" id="${k}-url" value="${esc(k === "ollama" ? a.ollama_url : a.openai_base_url)}"></label><label>Model<input id="${k}-model" list="models" value="${esc(a[k + "_model"])}"></label>
- ${k === "openai" ? `<label>API key<input id="key" type="password" autocomplete="new-password" placeholder="${a.key_saved ? "•••••••• stored · bound to endpoint" : "Optional"}"></label>` : ""}</div>`,
-   )
-   .join("")}
- <datalist id="models"></datalist><div class="row"><button class="btn primary" data-act="save" data-v="ai">Save AI</button><button class="btn" data-act="models">Load models</button><button class="btn" data-act="test">Test connection</button></div>`;
-  $("#provider").value = a.provider;
+ ${
+   aiProviders.length === 0
+     ? `<div class="callout">${ic("plug")}<span class="grow">No AI providers configured yet. Add Ollama, OpenAI, Claude, Gemini, or OpenRouter in Core Settings first.</span><button class="btn sm primary" data-act="open-core-ai">Open Core AI Settings</button></div>`
+     : ""
+ }
+ <div class="fgrid">
+   <label>AI Provider<select id="provider_id">
+     <option value="">Select a Core AI provider…</option>
+     ${aiProviders.map((p) => `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.kind)} · ${p.is_local ? "Local" : "Cloud"})</option>`).join("")}
+   </select></label>
+   <label>Model<input id="ai-model" list="models" value="${esc(activeModel)}" placeholder="${esc(selectedProv?.default_model || "Select or type model ID")}"></label>
+ </div>
+ <div class="fgrid">
+   <label>Translate to<select id="lang"><option value="auto">Auto · EN ↔ DE</option><option value="en">English</option><option value="de">Deutsch</option></select></label>
+   <div style="display:flex;align-items:flex-end"><button type="button" class="btn ghost" data-act="open-core-ai">${ic("gear")}Manage AI providers in Core</button></div>
+ </div>
+ <datalist id="models"></datalist><div class="row"><button class="btn primary" data-act="save" data-v="ai" ${aiProviders.length === 0 ? "disabled" : ""}>Save AI</button><button class="btn" data-act="models" ${aiProviders.length === 0 ? "disabled" : ""}>Load models</button><button class="btn" data-act="test" ${aiProviders.length === 0 ? "disabled" : ""}>Test connection</button></div>`;
+  $("#provider_id").value = a.provider_id || "";
   $("#lang").value = a.default_translate_lang;
-  $("#provider").onchange = () => {
-    for (const k of ["ollama", "openai"]) $("#fields-" + k).hidden = k !== $("#provider").value;
+  $("#provider_id").onchange = () => {
+    const picked = aiProviders.find((p) => p.id === $("#provider_id").value);
+    if (picked?.default_model) {
+      $("#ai-model").value = picked.default_model;
+      $("#ai-model").placeholder = picked.default_model;
+    }
+    $("#models").innerHTML = "";
   };
-  $("#provider").onchange();
   renderRules();
 }
 async function saveSettings(k) {
@@ -554,12 +581,13 @@ async function saveSettings(k) {
       token: $("#token").value,
     },
     ai: {
-      provider: $("#provider").value,
-      ollama_url: $("#ollama-url").value,
-      ollama_model: $("#ollama-model").value,
-      openai_base_url: $("#openai-url").value,
-      openai_model: $("#openai-model").value,
-      api_key: $("#key").value,
+      provider_id: $("#provider_id")?.value || "",
+      model: $("#ai-model")?.value.trim() || "",
+      provider: settings.ai.provider,
+      ollama_url: settings.ai.ollama_url,
+      ollama_model: settings.ai.ollama_model,
+      openai_base_url: settings.ai.openai_base_url,
+      openai_model: settings.ai.openai_model,
       default_translate_lang: $("#lang").value,
     },
     auto_reply: {
@@ -584,10 +612,6 @@ async function saveSettings(k) {
     $("#token").value = "";
     $("#token").placeholder = settings.discord.token_saved ? "•••••••• stored" : "Bot token";
     if (!changed) await api("discord/reconnect", "POST", {});
-  }
-  if (k === "ai") {
-    $("#key").value = "";
-    $("#key").placeholder = settings.ai.key_saved ? "•••••••• stored" : "Optional";
   }
   notice("Settings saved");
   await loadSettings();
@@ -942,12 +966,30 @@ async function act(button) {
     case "import":
       await api("mail/import", "POST", { message_id: $("#import-id").value });
       return notice("Import checked against intake rules.");
+    case "open-core-ai":
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: "finalcloud:navigate", path: "/settings/assistant" }, location.origin);
+      } else {
+        location.href = "/settings/assistant";
+      }
+      return;
     case "test":
     case "models": {
-      await saveSettings("ai");
-      const res = act === "test" ? await api("ai/test", "POST", {}) : await api("ai/models");
-      $("#models").innerHTML = res.models.map((m) => `<option value="${esc(m)}"></option>`).join("");
-      notice("Connected · " + res.models.length + " models");
+      const pid = $("#provider_id")?.value || "";
+      const model = $("#ai-model")?.value.trim() || "";
+      if (!pid) return notice("Select an AI provider first", true);
+      const res =
+        act === "test"
+          ? await api("ai/test", "POST", { provider_id: pid, model })
+          : await api("ai/models?provider_id=" + encodeURIComponent(pid));
+      if (Array.isArray(res.models)) {
+        $("#models").innerHTML = res.models.map((m) => `<option value="${esc(m)}"></option>`).join("");
+      }
+      if (act === "test") {
+        notice((res.message || "Connected") + (res.latency_ms ? ` · ${res.latency_ms} ms` : ""), res.ok === false);
+      } else {
+        notice("Loaded " + (res.models?.length || 0) + " models");
+      }
       return;
     }
     case "cn-manage":

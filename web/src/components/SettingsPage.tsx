@@ -52,9 +52,9 @@ const core: Record<CoreSection, { label: string; icon: ReactNode; about: string 
     about: 'Install, update, configure and inspect what runs on your FinalCloud.',
   },
   assistant: {
-    label: 'AI Assistant',
+    label: 'AI',
     icon: <Sparkles />,
-    about: 'Set the provider, API keys and approval policy for this household.',
+    about: 'Manage AI providers (Ollama, OpenAI, Claude, Gemini, OpenRouter, custom hubs) and Global AI Chat defaults.',
   },
   system: {
     label: 'System & Engine',

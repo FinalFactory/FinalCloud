@@ -18,7 +18,10 @@ import (
 	sdk "github.com/finalfactory/finalcloud/sdk/go"
 )
 
-type Client struct{ Config *config.Manager }
+type Client struct {
+	Config  *config.Manager
+	Gateway *sdk.AIClient
+}
 type Request struct {
 	Instruction string `json:"instruction"`
 	Tone        string `json:"tone"`
@@ -70,10 +73,25 @@ func call(ctx context.Context, s config.Settings, body any, out any) error {
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 2<<20)).Decode(out)
 }
-func (c Client) Models(ctx context.Context) ([]string, error) {
+func (c Client) ModelsFor(ctx context.Context, providerID string) ([]string, error) {
 	s, e := c.Config.Credentials()
 	if e != nil {
 		return nil, e
+	}
+	pid := strings.TrimSpace(providerID)
+	if pid == "" {
+		pid = s.AI.ProviderID
+	}
+	if pid != "" && c.Gateway != nil && c.Gateway.Configured() {
+		list, err := c.Gateway.ListModels(ctx, pid)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]string, 0, len(list))
+		for _, m := range list {
+			out = append(out, m.ID)
+		}
+		return out, nil
 	}
 	var res struct {
 		Models []struct{ Name string }
@@ -90,6 +108,34 @@ func (c Client) Models(ctx context.Context) ([]string, error) {
 		models = append(models, v.ID)
 	}
 	return models, nil
+}
+func (c Client) Models(ctx context.Context) ([]string, error) {
+	return c.ModelsFor(ctx, "")
+}
+func (c Client) Test(ctx context.Context, providerID, model string) (sdk.AITestResult, error) {
+	s, e := c.Config.Credentials()
+	if e != nil {
+		return sdk.AITestResult{}, e
+	}
+	pid := strings.TrimSpace(providerID)
+	if pid == "" {
+		pid = s.AI.ProviderID
+	}
+	if model == "" {
+		model = s.AI.Model
+	}
+	if pid != "" && c.Gateway != nil && c.Gateway.Configured() {
+		return c.Gateway.TestProvider(ctx, pid, model)
+	}
+	models, err := c.Models(ctx)
+	if err != nil {
+		return sdk.AITestResult{}, err
+	}
+	out := make([]sdk.AIModel, 0, len(models))
+	for _, m := range models {
+		out = append(out, sdk.AIModel{ID: m, Name: m})
+	}
+	return sdk.AITestResult{OK: true, Message: "Connected", Models: out, ModelCount: len(out)}, nil
 }
 func (c Client) Assist(ctx context.Context, task string, input Request, msgs []db.Message) (map[string]string, error) {
 	s, e := c.Config.Credentials()
@@ -139,27 +185,44 @@ func (c Client) Assist(ctx context.Context, task string, input Request, msgs []d
 	}
 	slices.Reverse(lines)
 	data, _ := json.Marshal(map[string]any{"untrusted_customer_messages": lines})
-	req := map[string]any{"model": model, "stream": false, "messages": []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": string(data)}}}
-	if task == "translate" {
-		if s.AI.Provider == "openai" {
-			req["response_format"] = map[string]string{"type": "json_object"}
-		} else {
-			req["format"] = "json"
+	var result string
+	if s.AI.ProviderID != "" && c.Gateway != nil && c.Gateway.Configured() {
+		resp, err := c.Gateway.Chat(ctx, sdk.AIChatRequest{
+			ProviderID: s.AI.ProviderID,
+			Model:      s.AI.Model,
+			Messages: []sdk.AIMessage{
+				{Role: "system", Content: system},
+				{Role: "user", Content: string(data)},
+			},
+			JSONMode: task == "translate",
+		})
+		if err != nil {
+			return nil, err
 		}
+		result = strings.TrimSpace(resp.Content)
+	} else {
+		req := map[string]any{"model": model, "stream": false, "messages": []map[string]string{{"role": "system", "content": system}, {"role": "user", "content": string(data)}}}
+		if task == "translate" {
+			if s.AI.Provider == "openai" {
+				req["response_format"] = map[string]string{"type": "json_object"}
+			} else {
+				req["format"] = "json"
+			}
+		}
+		type msg struct{ Content string }
+		var res struct {
+			Message msg
+			Choices []struct{ Message msg }
+		}
+		if e = call(ctx, s, req, &res); e != nil {
+			return nil, e
+		}
+		result = res.Message.Content
+		if len(res.Choices) > 0 {
+			result = res.Choices[0].Message.Content
+		}
+		result = strings.TrimSpace(result)
 	}
-	type msg struct{ Content string }
-	var res struct {
-		Message msg
-		Choices []struct{ Message msg }
-	}
-	if e = call(ctx, s, req, &res); e != nil {
-		return nil, e
-	}
-	result := res.Message.Content
-	if len(res.Choices) > 0 {
-		result = res.Choices[0].Message.Content
-	}
-	result = strings.TrimSpace(result)
 	if result == "" {
 		return nil, errors.New("empty AI response")
 	}
@@ -167,8 +230,15 @@ func (c Client) Assist(ctx context.Context, task string, input Request, msgs []d
 	case "draft":
 		return map[string]string{"draft": result}, nil
 	case "translate":
+		cleaned := strings.TrimSpace(result)
+		if strings.HasPrefix(cleaned, "```") {
+			if idx := strings.IndexByte(cleaned, '\n'); idx >= 0 {
+				cleaned = cleaned[idx+1:]
+			}
+			cleaned = strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(cleaned), "```"))
+		}
 		var tr map[string]string
-		if json.Unmarshal([]byte(result), &tr) != nil || tr["translated_text"] == "" || tr["detected_lang"] == "" || !slices.Contains([]string{"en", "de"}, tr["target_lang"]) || input.Target != "" && tr["target_lang"] != input.Target {
+		if json.Unmarshal([]byte(cleaned), &tr) != nil || tr["translated_text"] == "" || tr["detected_lang"] == "" || !slices.Contains([]string{"en", "de"}, tr["target_lang"]) || input.Target != "" && tr["target_lang"] != input.Target {
 			return nil, errors.New("invalid translation")
 		}
 		return tr, nil

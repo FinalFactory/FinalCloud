@@ -16,6 +16,7 @@ import (
 type Conversation struct {
 	ID          string    `json:"id"`
 	Title       string    `json:"title"`
+	ProviderID  string    `json:"provider_id,omitempty"`
 	Provider    string    `json:"provider"`
 	Model       string    `json:"model"`
 	ProviderURL string    `json:"-"`
@@ -51,13 +52,13 @@ type Consent struct {
 	ExpiresAt      time.Time  `json:"expires_at"`
 }
 
-const conversations = `SELECT id,title,provider,model,provider_url,created_at,updated_at,
+const conversations = `SELECT id,title,provider_id,provider,model,provider_url,created_at,updated_at,
  (SELECT count(*) FROM assistant_tool_consents WHERE conversation_id=c.id AND status='pending' AND expires_at>now())
  FROM assistant_conversations c WHERE user_id=$1`
 
 func readConversation(r pgx.Row) (Conversation, error) {
 	var c Conversation
-	err := r.Scan(&c.ID, &c.Title, &c.Provider, &c.Model, &c.ProviderURL, &c.CreatedAt, &c.UpdatedAt, &c.Pending)
+	err := r.Scan(&c.ID, &c.Title, &c.ProviderID, &c.Provider, &c.Model, &c.ProviderURL, &c.CreatedAt, &c.UpdatedAt, &c.Pending)
 	return c, err
 }
 
@@ -69,35 +70,59 @@ func (s *Service) List(ctx context.Context, u *auth.User) ([]Conversation, error
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (Conversation, error) { return readConversation(row) })
 }
 
-type CreateRequest struct{ Title, Provider, Model string }
+type CreateRequest struct {
+	Title      string `json:"title"`
+	ProviderID string `json:"provider_id"`
+	Provider   string `json:"provider"`
+	Model      string `json:"model"`
+}
 
 func (s *Service) Create(ctx context.Context, u *auth.User, in CreateRequest) (Conversation, error) {
 	cfg, err := s.Settings(ctx)
 	if err != nil {
 		return Conversation{}, err
 	}
-	if in.Provider == "" {
-		in.Provider = cfg.Provider
+	var base string
+	if in.ProviderID == "" && in.Provider == "" && cfg.ProviderID != "" {
+		in.ProviderID = cfg.ProviderID
 	}
-	if in.Model == "" && in.Provider == cfg.Provider {
-		in.Model = cfg.Model
+	if in.ProviderID != "" {
+		p, err := s.aiService().Get(ctx, in.ProviderID)
+		if err != nil || !p.Enabled {
+			return Conversation{}, ErrInvalid
+		}
+		in.Provider = p.Kind
+		base = p.BaseURL
+		if in.Model == "" {
+			if cfg.ProviderID == p.ID && cfg.Model != "" {
+				in.Model = cfg.Model
+			} else {
+				in.Model = p.DefaultModel
+			}
+		}
+	} else {
+		if in.Provider == "" {
+			in.Provider = cfg.Provider
+		}
+		if in.Model == "" && in.Provider == cfg.Provider {
+			in.Model = cfg.Model
+		}
+		if in.Provider == "openai_compat" || in.Provider == "ollama" {
+			base = cfg.BaseURL
+			if !validURL(base) {
+				return Conversation{}, ErrInvalid
+			}
+		}
 	}
 	if !validModel(in.Provider, in.Model) {
 		return Conversation{}, ErrInvalid
-	}
-	var base string
-	if in.Provider == "openai_compat" {
-		base = cfg.BaseURL
-		if !validURL(base) {
-			return Conversation{}, ErrInvalid
-		}
 	}
 	title := sdk.TruncateRunes(strings.TrimSpace(in.Title), 100)
 	if title == "" {
 		title = "Neue Unterhaltung"
 	}
 	id := uuid.NewString()
-	_, err = s.db.Exec(ctx, `INSERT INTO assistant_conversations(id,user_id,title,provider,model,provider_url) VALUES($1,$2,$3,$4,$5,$6)`, id, u.ID, title, in.Provider, in.Model, base)
+	_, err = s.db.Exec(ctx, `INSERT INTO assistant_conversations(id,user_id,title,provider_id,provider,model,provider_url) VALUES($1,$2,$3,$4,$5,$6,$7)`, id, u.ID, title, in.ProviderID, in.Provider, in.Model, base)
 	if err != nil {
 		return Conversation{}, err
 	}

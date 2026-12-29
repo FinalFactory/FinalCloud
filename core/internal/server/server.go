@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/finalfactory/finalcloud/core/internal/ai"
 	"github.com/finalfactory/finalcloud/core/internal/assistant"
 	"github.com/finalfactory/finalcloud/core/internal/auth"
 	"github.com/finalfactory/finalcloud/core/internal/bus"
@@ -27,6 +28,7 @@ import (
 )
 
 type Server struct {
+	ai         *ai.Service
 	assistant  *assistant.Service
 	cfg        config.Config
 	logins     loginLimiter
@@ -44,9 +46,13 @@ type Server struct {
 
 func New(cfg config.Config, pool *pgxpool.Pool, v *vault.Vault, b *bus.Bus, modMgr *modules.Manager) *Server {
 	authSvc := auth.NewService(pool)
+	aiSvc := ai.New(pool, v)
+	asst := assistant.New(pool, v, modMgr, b.Conn)
+	asst.SetAI(aiSvc)
 	return &Server{
 		cfg:        cfg,
-		assistant:  assistant.New(pool, v, modMgr, b.Conn),
+		ai:         aiSvc,
+		assistant:  asst,
 		started:    time.Now(),
 		challenges: auth.NewChallengeStore(),
 		db:         pool,
@@ -79,12 +85,14 @@ func (s *Server) Routes() http.Handler {
 
 	mux.HandleFunc("GET /api/auth/module-pubkey", s.handlePublicKey)
 	mux.HandleFunc("POST /api/internal/service-token", s.handleServiceToken)
+	s.internalAIRoutes(mux)
 
 	// WebSocket (session cookie or Bearer header)
 	mux.Handle("/api/ws", s.wsHub)
 
 	// Authenticated Core API
 	authed := http.NewServeMux()
+	s.aiRoutes(authed)
 	s.assistantRoutes(authed)
 	authed.HandleFunc("GET /api/auth/me", s.handleMe)
 	authed.HandleFunc("GET /api/auth/passkeys", s.handleListPasskeys)

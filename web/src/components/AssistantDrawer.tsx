@@ -16,10 +16,12 @@ import {
   X,
 } from 'lucide-react';
 import {
+  aiProviders,
   assistant,
   localNames,
-  providerIDs,
-  providers,
+  providerDisplayName,
+  providerKinds,
+  type AIModelInfo,
   type Model,
   type Consent,
   type Conversation,
@@ -52,6 +54,7 @@ export function AssistantDrawer({ admin, settings }: { admin: boolean; settings:
   const [picker, pick] = useState(false);
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
+  const [pickerModels, setPickerModels] = useState<AIModelInfo[]>([]);
   const [local, reveal] = useState<{ chat: string; card: string; names: Record<string, string> }>();
   const stream = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
@@ -69,9 +72,10 @@ export function AssistantDrawer({ admin, settings }: { admin: boolean; settings:
   );
   const chat = details.data;
   const config = useResource('assistant-settings', assistant.settings, rev);
+  const provRes = useResource('ai-providers', aiProviders.list, rev);
+  const configuredProviders = (provRes.data ?? []).filter((p) => p.enabled);
   const selection = chat ?? choice ?? config.data;
-  const provider = selection?.provider ?? 'gemini';
-  const label = providers[provider].label;
+  const label = providerDisplayName(selection ?? {}, configuredProviders);
   const pending = chat?.consents?.some((c) => c.status === 'pending' && Date.parse(c.expires_at) > Date.now());
   const message = error || list.error || details.error || config.error;
 
@@ -220,7 +224,7 @@ export function AssistantDrawer({ admin, settings }: { admin: boolean; settings:
                   {chats.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.pending ? '● ' : ''}
-                      {c.title} · {providers[c.provider].label}
+                      {c.title} · {providerDisplayName(c, configuredProviders)}
                     </option>
                   ))}
                 </select>
@@ -295,36 +299,56 @@ export function AssistantDrawer({ admin, settings }: { admin: boolean; settings:
                     </small>
                   )}
                   <div className="row wrap">
-                    {providerIDs.map((p) => (
-                      <button
-                        key={p}
-                        aria-pressed={p === provider}
-                        className="act-secondary"
-                        disabled={busy}
-                        onClick={() => {
-                          select('');
-                          reveal(undefined);
-                          choose({
-                            provider: p,
-                            model: p === config.data?.provider ? config.data.model : providers[p].model,
-                          });
-                        }}
-                      >
-                        {providers[p].label}
-                      </button>
-                    ))}
+                    {configuredProviders.length > 0 ? (
+                      configuredProviders.map((p) => (
+                        <button
+                          key={p.id}
+                          aria-pressed={p.id === selection?.provider_id}
+                          className="act-secondary"
+                          disabled={busy}
+                          onClick={() => {
+                            select('');
+                            reveal(undefined);
+                            setPickerModels([]);
+                            choose({
+                              provider_id: p.id,
+                              provider: p.kind,
+                              model:
+                                p.id === config.data?.provider_id
+                                  ? config.data.model
+                                  : p.default_model || providerKinds[p.kind].defaultModel,
+                            });
+                            void aiProviders.models(p.id).then(setPickerModels).catch(() => {});
+                          }}
+                        >
+                          {p.name}
+                        </button>
+                      ))
+                    ) : (
+                      <small>No AI providers configured yet. Add one in Settings → AI.</small>
+                    )}
                   </div>
                   <label>
                     Modell
                     <input
+                      list="drawer-ai-models"
                       value={selection?.model ?? ''}
                       disabled={busy}
                       onChange={(e) => {
                         select('');
                         reveal(undefined);
-                        choose({ provider, model: e.target.value });
+                        choose({
+                          provider_id: selection?.provider_id,
+                          provider: selection?.provider ?? 'openai',
+                          model: e.target.value,
+                        });
                       }}
                     />
+                    <datalist id="drawer-ai-models">
+                      {pickerModels.map((m) => (
+                        <option key={m.id} value={m.id} />
+                      ))}
+                    </datalist>
                   </label>
                 </div>
               )}

@@ -63,7 +63,15 @@ func main() {
 	if err != nil || h < 1 {
 		log.Fatal("invalid sync interval")
 	}
-	local := &tagger.Tagger{Pool: pool, Box: box, Client: client, Model: env("OLLAMA_MODEL", "qwen3.5:4b")}
+	coreURL := env("CORE_URL", "http://core:8080")
+	aiToken := env("FINALCLOUD_AI_TOKEN", os.Getenv("FINALCLOUD_INTERNAL_SECRET"))
+	local := &tagger.Tagger{
+		Pool:    pool,
+		Box:     box,
+		Gateway: sdk.NewAIClient(coreURL, aiToken),
+		Client:  client,
+		Model:   env("OLLAMA_MODEL", "qwen3.5:4b"),
+	}
 	if enabled, _ := strconv.ParseBool(env("FINANCE_OLLAMA_ENABLED", "true")); enabled {
 		local.URL = os.Getenv("OLLAMA_URL")
 	}
@@ -71,7 +79,7 @@ func main() {
 	go db.Publish(ctx, pool, js)
 	go local.Consume(ctx, js)
 	srv := api.Server{Service: bank, Tagger: local}
-	httpSrv := http.Server{Addr: env("FINANCE_MODULE_ADDR", ":8085"), Handler: srv.Routes(sdk.NewCoreKeyProvider(env("CORE_URL", "http://core:8080"), nil)), ReadHeaderTimeout: 10 * time.Second}
+	httpSrv := http.Server{Addr: env("FINANCE_MODULE_ADDR", ":8085"), Handler: srv.Routes(sdk.NewCoreKeyProvider(coreURL, nil)), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		if err := httpSrv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 			log.Fatal(err)

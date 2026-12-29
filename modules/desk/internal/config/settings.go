@@ -34,6 +34,8 @@ type Settings struct {
 		Saved        bool     `json:"token_saved"`
 	} `json:"discord"`
 	AI struct {
+		ProviderID  string `json:"provider_id"`
+		Model       string `json:"model"`
 		Provider    string `json:"provider"`
 		OllamaURL   string `json:"ollama_url"`
 		OllamaModel string `json:"ollama_model"`
@@ -206,17 +208,21 @@ func (m *Manager) Credentials() (Settings, error) {
 func (m *Manager) Save(ctx context.Context, s Settings) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if s.AI.Provider != "ollama" && s.AI.Provider != "openai" {
-		return db.ErrInvalid
+	s.AI.ProviderID = strings.TrimSpace(s.AI.ProviderID)
+	s.AI.Model = strings.TrimSpace(s.AI.Model)
+	if s.AI.ProviderID == "" {
+		if s.AI.Provider != "ollama" && s.AI.Provider != "openai" {
+			return db.ErrInvalid
+		}
+		for _, addr := range []string{s.AI.OllamaURL, s.AI.OpenAIURL} {
+			u, e := url.Parse(addr)
+			if e != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "http" && u.Scheme != "https") {
+				return db.ErrInvalid
+			}
+		}
 	}
 	if s.AI.Language != "auto" && s.AI.Language != "de" && s.AI.Language != "en" {
 		return db.ErrInvalid
-	}
-	for _, addr := range []string{s.AI.OllamaURL, s.AI.OpenAIURL} {
-		u, e := url.Parse(addr)
-		if e != nil || u.Hostname() == "" || u.User != nil || u.RawQuery != "" || u.Fragment != "" || (u.Scheme != "http" && u.Scheme != "https") {
-			return db.ErrInvalid
-		}
 	}
 	if s.Discord.DMTags == nil {
 		s.Discord.DMTags = []string{}

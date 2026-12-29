@@ -67,6 +67,8 @@ CREATE TABLE IF NOT EXISTS finance_settings (
  singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
  ai_enabled boolean NOT NULL DEFAULT true,
  ai_provider text NOT NULL DEFAULT 'ollama' CHECK(ai_provider IN ('ollama','openai')),
+ ai_provider_id text NOT NULL DEFAULT '',
+ ai_model text NOT NULL DEFAULT '',
  ollama_url text NOT NULL DEFAULT '',
  ollama_model text NOT NULL DEFAULT 'qwen3.5:4b',
  openai_base_url text NOT NULL DEFAULT '',
@@ -75,6 +77,8 @@ CREATE TABLE IF NOT EXISTS finance_settings (
  auto_tag_on_import boolean NOT NULL DEFAULT true,
  updated_at timestamptz NOT NULL DEFAULT now()
 );
+ALTER TABLE finance_settings ADD COLUMN IF NOT EXISTS ai_provider_id text NOT NULL DEFAULT '';
+ALTER TABLE finance_settings ADD COLUMN IF NOT EXISTS ai_model text NOT NULL DEFAULT '';
 INSERT INTO finance_settings DEFAULT VALUES ON CONFLICT DO NOTHING;
 CREATE TABLE IF NOT EXISTS finance_rules (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(), counterparty_iban text, substring text,
