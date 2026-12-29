@@ -353,7 +353,9 @@ test('module state reads status first, then health, then the container', () => {
 });
 
 test('first-party modules get the install fields Core accepts; others are free-form', () => {
-  assert.deepEqual(installFields('core.llm-sorter').map((f) => f.env), ['OLLAMA_URL', 'OLLAMA_MODEL', 'OPENAI_BASE_URL', 'LLM_API_KEY']);
+  assert.deepEqual(installFields('core.llm-sorter'), []);
+  assert.deepEqual(installFields('core.finance').map((f) => f.env), ['FINANCE_SYNC_INTERVAL_HOURS']);
+  assert.deepEqual(installFields('core.desk').map((f) => f.env), ['DESK_DISCORD_TOKEN']);
   assert.deepEqual(installFields('core.tailscale').map((f) => f.env), ['TAILSCALE_AUTH_KEY']);
   assert.ok(installFields('core.tailscale')[0].secret);
   assert.deepEqual(installFields('core.calendar'), []);
@@ -397,23 +399,35 @@ const sorterConfig = {
   free_form: false,
 };
 
-test('the local model placeholder names the default Core ships', () => {
-  assert.equal(installFields('core.llm-sorter').find((f) => f.env === 'OLLAMA_MODEL').placeholder, 'qwen3.5:4b');
+test('module install field placeholders match Core defaults', () => {
+  assert.equal(installFields('core.mail').find((f) => f.env === 'MAIL_INITIAL_SYNC_DAYS').placeholder, '30');
+  assert.equal(installFields('core.finance').find((f) => f.env === 'FINANCE_SYNC_INTERVAL_HOURS').placeholder, '6');
 });
 
 test('configuration fields keep the install order and never carry a secret value', () => {
   const fields = configFields('core.llm-sorter', sorterConfig);
-  assert.deepEqual(fields.map((f) => f.env), ['OLLAMA_URL', 'OLLAMA_MODEL', 'OPENAI_BASE_URL', 'LLM_API_KEY']);
+  assert.deepEqual(fields.map((f) => f.env), ['LLM_API_KEY', 'OLLAMA_MODEL', 'OLLAMA_URL', 'OPENAI_BASE_URL']);
   assert.deepEqual(
     fields.map((f) => [f.value, f.secret, f.configured, f.overridden]),
     [
-      ['http://ollama:11434', false, false, true],
-      ['qwen3.5:4b', false, false, false],
-      ['', false, false, false],
       ['', true, true, true],
+      ['qwen3.5:4b', false, false, false],
+      ['http://ollama:11434', false, false, true],
+      ['', false, false, false],
     ],
   );
-  assert.equal(fields[0].label, 'Ollama URL');
+  const deskFields = configFields('core.desk', {
+    module_id: 'core.desk',
+    image: 'ghcr.io/finalfactory/finalcloud-desk:0.5.0',
+    env: {},
+    secrets: { DESK_DISCORD_TOKEN: { configured: true } },
+    keys: ['DESK_DISCORD_TOKEN'],
+    overridden: ['DESK_DISCORD_TOKEN'],
+    free_form: false,
+  });
+  assert.equal(deskFields[0].label, 'Discord Bot Token');
+  assert.equal(deskFields[0].secret, true);
+  assert.equal(deskFields[0].value, '');
 });
 
 test('a free-form module lists what it has, by name', () => {
