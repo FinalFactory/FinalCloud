@@ -22,8 +22,30 @@ class PushActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext as FinalCloud
         val session = app.session.value ?: return
-        if (intent.getStringExtra("key") != session.key || session.expired.value ||
-            app.getSystemService(KeyguardManager::class.java).isDeviceLocked) return
+        if (intent.getStringExtra("key") != session.key || session.expired.value) return
+        if (intent.action == DisconnectedNotification.ACTION_REPOST) {
+            if (DisconnectedNotification.shouldShow(
+                    hasSession = true,
+                    sessionExpired = session.expired.value,
+                    pushEnabled = app.pushEnabled.value,
+                    alertEnabled = app.offlineAlertEnabled.value,
+                    connected = session.connected.value,
+                )
+            ) {
+                DisconnectedNotification.show(
+                    app,
+                    session,
+                    noNetwork = intent.getBooleanExtra("no_network", false),
+                    silent = true,
+                )
+            }
+            return
+        }
+        if (app.getSystemService(KeyguardManager::class.java).isDeviceLocked) return
+        if (intent.action == DisconnectedNotification.ACTION_DISABLE) {
+            app.setOfflineAlert(false)
+            return
+        }
         val id = intent.data?.lastPathSegment?.takeIf(::validId) ?: return
         val tag = intent.getStringExtra("tag") ?: return
         val pending = goAsync()

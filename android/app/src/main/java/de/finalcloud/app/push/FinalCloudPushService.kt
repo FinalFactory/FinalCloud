@@ -14,6 +14,7 @@ import de.finalcloud.app.widget.CalendarWidgetProvider
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.jsonObject
@@ -25,6 +26,8 @@ class FinalCloudPushService : Service() {
     private val manager get() = getSystemService(NotificationManager::class.java)
     private var running: Session? = null
     private var connection: Job? = null
+    private var disconnectAlertJob: Job? = null
+    private var disconnectAlertShowing = false
     private val connectivity by lazy { getSystemService(ConnectivityManager::class.java) }
     private val network = MutableStateFlow<Network?>(null)
     private val callback = object : ConnectivityManager.NetworkCallback() {
@@ -47,6 +50,7 @@ class FinalCloudPushService : Service() {
             NotificationChannel("session", "Session status", NotificationManager.IMPORTANCE_DEFAULT),
             NotificationChannel("approvals", "Approvals", NotificationManager.IMPORTANCE_HIGH),
         ))
+        DisconnectedNotification.ensureChannel(this)
         startForeground(100, status("Connecting to FinalCloud"))
         network.value = connectivity.activeNetwork
         connectivity.registerDefaultNetworkCallback(callback)
@@ -56,14 +60,54 @@ class FinalCloudPushService : Service() {
         .setSmallIcon(R.drawable.ic_finalcloud).setContentTitle(text).setOngoing(true)
         .setOnlyAlertOnce(true).setContentIntent(open(null)).build()
 
+    private fun scheduleDisconnectedAlert(session: Session, noNetwork: Boolean) {
+        if (!DisconnectedNotification.shouldShow(
+                hasSession = app.session.value === session,
+                sessionExpired = session.expired.value,
+                pushEnabled = app.pushEnabled.value,
+                alertEnabled = app.offlineAlertEnabled.value,
+                connected = session.connected.value,
+            )
+        ) {
+            clearDisconnectedAlert()
+            return
+        }
+        if (disconnectAlertShowing) {
+            DisconnectedNotification.show(this, session, noNetwork = noNetwork, silent = true)
+            return
+        }
+        if (disconnectAlertJob?.isActive == true) return
+        disconnectAlertJob = scope.launch {
+            delay(DisconnectedNotification.DISCONNECT_GRACE_MS)
+            if (app.session.value !== session || session.connected.value || session.expired.value) return@launch
+            if (!app.pushEnabled.value || !app.offlineAlertEnabled.value) return@launch
+            disconnectAlertShowing = true
+            DisconnectedNotification.show(
+                this@FinalCloudPushService,
+                session,
+                noNetwork = network.value == null,
+                silent = false,
+            )
+        }
+    }
+
+    private fun clearDisconnectedAlert() {
+        disconnectAlertJob?.cancel()
+        disconnectAlertJob = null
+        disconnectAlertShowing = false
+        DisconnectedNotification.clear(this)
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val session = app.session.value
         if (session == null || session.expired.value || !app.pushEnabled.value) {
+            clearDisconnectedAlert()
             stopSelf()
             return START_NOT_STICKY
         }
         if (running !== session) {
             connection?.cancel()
+            clearDisconnectedAlert()
             recent.clear()
             running = session
             connection = scope.launch {
@@ -71,9 +115,30 @@ class FinalCloudPushService : Service() {
                     session.expired.first { it }
                     stopExpired(session)
                 }
+                launch {
+                    app.offlineAlertEnabled.drop(1).collect { alertOn ->
+                        if (!alertOn) {
+                            clearDisconnectedAlert()
+                        } else if (!session.connected.value && !session.expired.value && app.pushEnabled.value) {
+                            disconnectAlertShowing = true
+                            DisconnectedNotification.show(
+                                this@FinalCloudPushService,
+                                session,
+                                noNetwork = network.value == null,
+                                silent = false,
+                            )
+                        }
+                    }
+                }
                 network.collectLatest { current ->
-                    if (current != null) connect(session)
-                    else manager.notify(100, status("Waiting for network"))
+                    if (current != null) {
+                        scheduleDisconnectedAlert(session, noNetwork = false)
+                        connect(session)
+                    } else {
+                        session.connected.value = false
+                        manager.notify(100, status("Waiting for network"))
+                        scheduleDisconnectedAlert(session, noNetwork = true)
+                    }
                 }
             }
         }
@@ -91,6 +156,7 @@ class FinalCloudPushService : Service() {
                     scope.launch {
                         if (end.isCompleted || app.session.value !== session) return@launch
                         session.connected.value = true
+                        clearDisconnectedAlert()
                         session.refresh.update { it + 1 }
                         manager.notify(100, status("FinalCloud connected"))
                     }
@@ -153,6 +219,7 @@ class FinalCloudPushService : Service() {
             }
             if (SystemClock.elapsedRealtime() - start > 60_000) backoff = 1000L
             manager.notify(100, status("Offline · reconnecting"))
+            scheduleDisconnectedAlert(session, noNetwork = network.value == null)
             delay(backoff)
             backoff = (2 * backoff).coerceAtMost(60_000L)
         }
@@ -161,6 +228,7 @@ class FinalCloudPushService : Service() {
     private fun stopExpired(session: Session) {
         if (app.session.value !== session) return
         connection?.cancel()
+        clearDisconnectedAlert()
         if (manager.areNotificationsEnabled()) {
             manager.notify(101, NotificationCompat.Builder(this, "session")
                 .setSmallIcon(R.drawable.ic_finalcloud)
@@ -224,6 +292,7 @@ class FinalCloudPushService : Service() {
     }
 
     override fun onDestroy() {
+        clearDisconnectedAlert()
         connectivity.unregisterNetworkCallback(callback)
         scope.cancel()
         super.onDestroy()

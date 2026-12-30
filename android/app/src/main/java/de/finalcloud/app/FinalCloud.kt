@@ -13,7 +13,9 @@ import androidx.core.content.edit
 import androidx.room.Room
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import android.net.ConnectivityManager
 import de.finalcloud.app.data.*
+import de.finalcloud.app.push.DisconnectedNotification
 import de.finalcloud.app.push.FinalCloudPushService
 import de.finalcloud.app.widget.CalendarWidgetProvider
 import java.io.File
@@ -37,6 +39,7 @@ class FinalCloud : Application() {
 
     val session = MutableStateFlow<Session?>(null)
     val pushEnabled = MutableStateFlow(false)
+    val offlineAlertEnabled = MutableStateFlow(true)
 
     private fun resetEncryptedStorage() {
         stored = null
@@ -51,6 +54,7 @@ class FinalCloud : Application() {
         super.onCreate()
         runCatching {
             pushEnabled.value = prefs.getBoolean("push", true)
+            offlineAlertEnabled.value = prefs.getBoolean("offline_alert", true)
             prefs.getString("token", null)?.let { token ->
                 session.value = Session(this, requireNotNull(prefs.getString("url", null)), token,
                     requireNotNull(prefs.getString("user", null)), requireNotNull(prefs.getString("key", null)))
@@ -60,6 +64,7 @@ class FinalCloud : Application() {
             // A restored keyset may no longer be readable by this device's Keystore.
             session.value = null
             pushEnabled.value = false
+            offlineAlertEnabled.value = true
             resetEncryptedStorage()
             runCatching { CookieManager.getInstance().removeAllCookies(null) }
         }
@@ -87,6 +92,7 @@ class FinalCloud : Application() {
             fun write() {
                 prefs.edit(commit = true) {
                     putBoolean("push", pushEnabled.value)
+                    putBoolean("offline_alert", offlineAlertEnabled.value)
                     putString("url", origin.toString())
                     putString("token", token)
                     putString("user", user)
@@ -108,16 +114,35 @@ class FinalCloud : Application() {
     fun setPush(enabled: Boolean) {
         prefs.edit { putBoolean("push", enabled) }
         pushEnabled.value = enabled
-        if (!enabled) stopService(pushIntent)
+        if (!enabled) {
+            stopService(pushIntent)
+            DisconnectedNotification.clear(this)
+        }
+    }
+
+    fun setOfflineAlert(enabled: Boolean) {
+        prefs.edit { putBoolean("offline_alert", enabled) }
+        offlineAlertEnabled.value = enabled
+        if (!enabled) {
+            DisconnectedNotification.clear(this)
+        } else {
+            val active = session.value
+            if (active != null && !active.connected.value && !active.expired.value && pushEnabled.value) {
+                val noNetwork = getSystemService(ConnectivityManager::class.java).activeNetwork == null
+                DisconnectedNotification.show(this, active, noNetwork = noNetwork)
+            }
+        }
     }
 
     fun logout() {
         val old = session.value ?: return
         session.value = null
         stopService(pushIntent)
+        DisconnectedNotification.clear(this)
         prefs.edit {
             clear()
             putBoolean("push", pushEnabled.value)
+            putBoolean("offline_alert", offlineAlertEnabled.value)
         }
         getSystemService(NotificationManager::class.java).cancelAll()
         CookieManager.getInstance().removeAllCookies(null)

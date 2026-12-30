@@ -34,6 +34,7 @@ fun SettingsScreen(
     val skin = LocalSkin.current
     val c = skin.colors
     val enabled by app.pushEnabled.collectAsState()
+    val offlineAlert by app.offlineAlertEnabled.collectAsState()
     val expired by session.expired.collectAsState()
     val connected by session.connected.collectAsState()
     var confirm by remember { mutableStateOf(false) }
@@ -188,6 +189,20 @@ fun SettingsScreen(
                         }
                     }
                     Switch(enabled, app::setPush, enabled = !expired)
+                }
+                Row(
+                    Modifier.fillMaxWidth().padding(top = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text("Disconnected alert", style = FinalCloudType.titleSm)
+                        Text(
+                            "Persistent notification while unreachable — clears automatically when reconnected",
+                            style = FinalCloudType.meta,
+                            color = c.textMuted,
+                        )
+                    }
+                    Switch(offlineAlert, app::setOfflineAlert, enabled = enabled && !expired)
                 }
                 if (enabled && !app.getSystemService(PowerManager::class.java).isIgnoringBatteryOptimizations(app.packageName)) {
                     Text(

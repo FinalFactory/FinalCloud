@@ -216,4 +216,19 @@ class CompanionTest {
         assertEquals(Destination.Calendar(create = true), DeepLinkParser.parse("finalcloud://calendar/create"))
         assertEquals(Destination.Calendar(date = "2026-12-28"), DeepLinkParser.parse("finalcloud://calendar/date/2026-12-28"))
     }
+
+    @Test fun disconnectedAlertOnlyShowsWhenConfiguredEnabledAndOffline() {
+        // Missing server setup -> never show
+        assertFalse(DisconnectedNotification.shouldShow(hasSession = false, sessionExpired = false, pushEnabled = true, alertEnabled = true, connected = false))
+        // Connected -> clears automatically / never show
+        assertFalse(DisconnectedNotification.shouldShow(hasSession = true, sessionExpired = false, pushEnabled = true, alertEnabled = true, connected = true))
+        // Disabled by user -> never show
+        assertFalse(DisconnectedNotification.shouldShow(hasSession = true, sessionExpired = false, pushEnabled = true, alertEnabled = false, connected = false))
+        // Push service off -> never show
+        assertFalse(DisconnectedNotification.shouldShow(hasSession = true, sessionExpired = false, pushEnabled = false, alertEnabled = true, connected = false))
+        // Expired session -> handled by session-expired notification instead
+        assertFalse(DisconnectedNotification.shouldShow(hasSession = true, sessionExpired = true, pushEnabled = true, alertEnabled = true, connected = false))
+        // Configured, active, enabled, and offline -> show persistent alert
+        assertTrue(DisconnectedNotification.shouldShow(hasSession = true, sessionExpired = false, pushEnabled = true, alertEnabled = true, connected = false))
+    }
 }
